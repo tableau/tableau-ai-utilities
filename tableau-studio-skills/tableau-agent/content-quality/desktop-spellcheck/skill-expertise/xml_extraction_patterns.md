@@ -47,7 +47,7 @@ Only `caption` is stakeholder-visible. Skip `name`.
 
 ## Dashboard-bound worksheet detection
 
-Sheets that are placed on any dashboard are "dashboard-bound." These are the sheets where `get-worksheet-xml` documented as flaky. Detect them by:
+Sheets that are placed on any dashboard are "dashboard-bound." These are the sheets where `get-xml` (`kind: worksheet`) documented as flaky. Detect them by:
 
 ```
 //dashboard//zone[@name] → the @name values are the dashboard-bound sheets
@@ -70,16 +70,16 @@ When Tier 1 fails, you can predict this list up front and go straight to Tier 2 
 ```
 For each worksheet W in inventory:
   If W is dashboard-bound:
-    Try get-worksheet-xml(W)
+    Try get-xml(kind=worksheet, sheetId=W)
     If fails:
       Add W to "needs disk fallback" list
     Else:
       Extract text via XML tool response
   Else (standalone):
-    Use get-worksheet-xml(W). This path is reliable.
+    Use get-xml(kind=worksheet, sheetId=W). This path is reliable.
 
 For each dashboard D in inventory:
-  Try get-worksheet-xml(D)
+  Try get-xml(kind=dashboard, sheetId=D)
   If fails:
     Add D to "needs disk fallback" list
 

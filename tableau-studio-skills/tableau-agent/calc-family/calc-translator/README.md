@@ -45,7 +45,7 @@ After a verified translation, it optionally hands off to Calc Optimizer for a pe
 
 - Tableau Studio with the target datasource actively connected
 - The source expression pasted verbatim, and the dialect stated (SQL and which vendor, Excel, or DAX)
-- The MCP tools Calc Translator uses: `list-workbook-datasources`, `list-available-fields`, `resolve-field`, `author-calc`, `add-worksheet`, `rename-sheet`, `add-field`, `get-summary-data`, `get-workbook-inventory`
+- The MCP tools Calc Translator uses: `get-datasources`, `list-available-fields`, `resolve-field`, `author-calc`, `add-worksheet`, `rename-sheet`, `add-field`, `get-summary-data`, `get-sheets`
 - One expression per invocation. Multiple expressions run as separate cycles.
 
 ## Example walkthrough

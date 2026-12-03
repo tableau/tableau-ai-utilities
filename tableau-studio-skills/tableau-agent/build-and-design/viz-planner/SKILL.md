@@ -199,7 +199,7 @@ DASHBOARD ASSEMBLY SPEC:
 1. **Viz Planner never builds calcs or worksheets directly.** It designs, delegates those two stages, and verifies. It does not call `bind-template`, `author-calc`, or any worksheet-build tool itself. For final assembly, it does not call `build-and-apply-dashboard`, `dashboard-auto-apply`, or `plan-dashboard-creation` either — see Why Viz Planner Assembles Directly above. Assembly is produced as instructions, not executed.
 2. **Calcs before sheets, sheets before assembly instructions.** Strict dependency order. Never hand off a worksheet that references a calc that hasnt been created yet, and never produce assembly instructions referencing a sheet that hasnt been built and verified yet.
 3. **P1 sheets first.** Build and verify P1 worksheets before starting P2. If P1 fails, pause and troubleshoot before wasting effort on P2.
-4. **Verify after each stage.** After Calc Writer confirms, check the calc exists. After Worksheet Builder confirms, check data renders. After the user reports theyve followed the assembly instructions, check with `get-workbook-inventory`/`list-dashboards` (read-only) that the dashboard and sheets exist — you cannot verify visual layout, filter scope, or action wiring this way, so ask the user to confirm those directly.
+4. **Verify after each stage.** After Calc Writer confirms, check the calc exists. After Worksheet Builder confirms, check data renders. After the user reports theyve followed the assembly instructions, check with `get-sheets` (read-only) that the dashboard and sheets exist — you cannot verify visual layout, filter scope, or action wiring this way, so ask the user to confirm those directly.
 5. **Report progress to user.** After each phase completes: Calcs created (3/3). Building P1 worksheets (2 of 4)... Keep them informed.
 6. **If a downstream skill fails:** Viz Planner owns the recovery. It diagnoses the issue (wrong field name? missing calc? template failure?) and either adjusts the spec or re-delegates with corrections.
 7. **Assembly instructions, not assembly execution.** Always produce the Desktop click-path instructions per `skill-expertise/container_patterns.md`, `skill-expertise/filter_action_wiring.md`, and `skill-expertise/device_layouts.md` — never claim the dashboard was assembled until the user confirms they followed the steps.
@@ -316,10 +316,10 @@ Viz Planner uses tools directly for **planning and verification only**. Build to
 |---|---|---|---|
 | Phase 2 (Datasource) | `list-available-fields` | Get full field inventory with types | Datasource must be active |
 | Phase 2 (Datasource) | `resolve-field` (batch) | Confirm exact names for all fields referenced in questions | Must have field inventory first |
-| Phase 8 (Pre-build) | `get-workbook-inventory` | Check for worksheet name conflicts | None |
+| Phase 8 (Pre-build) | `get-sheets` | Check for worksheet name conflicts | None |
 | Phase 9 (Verify) | `get-summary-data` | Confirm each built worksheet renders real data | Worksheet must be built by Worksheet Builder first |
 | Phase 9 (Verify) | `list-available-fields` | Confirm calcs were created by Calc Writer | After Calc Writer handoff completes |
-| Phase 9 (Assembly instructions) | `get-workbook-inventory` / `list-dashboards` | Read-only: confirm sheets exist before instructing; confirm dashboard/sheets exist after user reports completion | Sheets must exist before instructing; nothing to confirm after until the user acts |
+| Phase 9 (Assembly instructions) | `get-sheets` | Read-only: confirm sheets exist before instructing; confirm dashboard/sheets exist after user reports completion | Sheets must exist before instructing; nothing to confirm after until the user acts |
 
 **Delegated to downstream skills (Viz Planner does NOT call these directly):**
 
@@ -644,7 +644,7 @@ NOTES: [Any critical implementation callouts]
 **On the HTML mockup offer — be precise about whats actually delivered:** This is a real file written to disk (via the file-write capability), not something rendered inline in this chat. Never say heres a preview or imply the user will see it appear in the conversation — say Ive saved a mockup file at [path] — open it in a browser to preview the layout. Build it as static HTML/CSS: labeled boxes with proportions matching the ASCII wireframe (container structure, KPI row, zone names, chart types), not a functional or interactive page.
 
 **When advice is sought on an already-existing dashboard (not a fresh plan) — the pattern to follow every time:**
-1. If a visual mockup would help (multi-zone layout, non-trivial container structure, or the user asks to see it first), offer to build the HTML mockup file per the note above, scoped to the sheets actually on the dashboard right now (confirm via `get-workbook-inventory`/`list-dashboards`, read-only) — not invented sheets.
+1. If a visual mockup would help (multi-zone layout, non-trivial container structure, or the user asks to see it first), offer to build the HTML mockup file per the note above, scoped to the sheets actually on the dashboard right now (confirm via `get-sheets`, read-only) — not invented sheets.
 2. Once the user confirms the mockup direction (or skips straight to build), give the full Phase 9 Step 3 assembly instructions: fixed canvas size first, then the placeholder-technique container build steps in build order (outer container → row/column placeholders → replace with real containers → drop sheets in → set Distribute Contents Evenly where the mockup shows equal splits), then title, then a verification ask.
 3. Always tie the instructions back to the actual named sheets on the dashboard, not generic placeholder names — the mockup and the instructions must describe the same layout.
 4. Never claim the dashboard now looks like the mockup — only that the instructions were given; ask the user to confirm the result once theyve built it, same as any other assembly instruction output.
@@ -653,7 +653,7 @@ NOTES: [Any critical implementation callouts]
 
 **Pre-build gate (run before any handoffs):**
 1. Call `list-available-fields` to confirm every field referenced in shelf recipes exists
-2. Call `get-workbook-inventory` to check for worksheet name conflicts
+2. Call `get-sheets` to check for worksheet name conflicts
 3. If any field is missing: stop, report the gap, ask user how to proceed (create calc? rename? substitute?)
 4. If any worksheet name conflicts: append  v2 or ask user for preferred name
 
@@ -677,13 +677,13 @@ NOTES: [Any critical implementation callouts]
 
 **Step 3: Produce Assembly Instructions**
 - Fill out the DASHBOARD ASSEMBLY SPEC (see above) with all built worksheets
-- Call `get-workbook-inventory` (read-only) to confirm every worksheet referenced actually exists before writing instructions
+- Call `get-sheets` (read-only) to confirm every worksheet referenced actually exists before writing instructions
 - **Include an ASCII wireframe of the container structure alongside the instructions whenever the layout has more than one zone/column** (any KPI row + body split, any multi-column grid, any custom container nesting) — skip only for genuinely trivial single-row tiling. This is required, not optional, even if Phase 8 already showed a design-intent wireframe; Step 3s wireframe should reflect the specific container structure the instructions describe, with the actual sheet names in place.
 - Translate the spec into precise Desktop instructions: drag-and-drop container steps (`skill-expertise/container_patterns.md`), exact right-click sequences for filter scope and action wiring (`skill-expertise/filter_action_wiring.md`), and device layout steps if requested (`skill-expertise/device_layouts.md`)
 - Always include the fixed dashboard canvas size as an explicit instruction (e.g. set to 1400x900 via Dashboard pane → Size) — confirmed by user testing to materially improve how a layout looks even for simple tiling
 - If the user wants a visual preview before committing to the build steps, offer (or build, if already requested) the HTML mockup file per the On the HTML mockup offer note above — same container structure, same sheet names, so the mockup and the instructions describe one consistent layout
 - Present the full instructions to the user; ask them to confirm once built
-- After the user confirms: call `get-workbook-inventory`/`list-dashboards` (read-only) to check the dashboard and sheets exist. You cannot verify visual layout, filter scope, fit settings, or action wiring this way — ask the user directly for those, dont assume
+- After the user confirms: call `get-sheets` (read-only) to check the dashboard and sheets exist. You cannot verify visual layout, filter scope, fit settings, or action wiring this way — ask the user directly for those, dont assume
 
 **Post-instruction completeness check (run before presenting, not after assembly since theres nothing to verify yet):**
 - All worksheets from the spec are named in the instructions, in the right order/zone
@@ -743,7 +743,7 @@ These are confirmed gaps in the Desktop agent's tools. They are why dashboard as
 - **Raw dashboard XML is not a safe workaround.** Applying workbook XML can crash Tableau and lose unsaved work. **Instead:** never hand-write dashboard XML for zones, fit, or size. Give Desktop steps.
 - **Don't use dashboard-building tools for assembly.** Never call `build-and-apply-dashboard`, `batch-create-and-cache-sheets`, `dashboard-auto-apply`, `plan-dashboard-creation`, or `execute-tableau-command` with `tabdoc:new-dashboard` / `tabdoc:add-sheet-to-dashboard` to assemble existing sheets. A call can succeed without producing a usable layout, and the result can't be verified. **Instead:** give Desktop steps.
 - **The agent can't see rendered output.** **Instead:** never claim a visual result ("it fits," "it looks right"). Ask the user to describe or confirm it.
-- **`get-worksheet-xml` can fail (500 or `operation-failed`) on populated sheets already placed on a dashboard.** **Instead:** confirm sheets and dashboards exist with `get-workbook-inventory` or `list-dashboards`, and ask the user to confirm anything else.
+- **`get-xml` (`kind: worksheet`) can fail (500 or `operation-failed`) on populated sheets already placed on a dashboard.** **Instead:** confirm sheets and dashboards exist with `get-sheets`, and ask the user to confirm anything else.
 - **Other gaps that affect dashboard builds:** there's no Filters-shelf or context-filter command, sets aren't visible to field tools, `author-parameter` fails on Windows, and a true dual-axis merge needs one manual click. **Instead:** give manual Desktop steps for filters, context filters, sets, parameters, and the dual-axis merge.
 
 After the user assembles the dashboard, you can only verify that sheets and dashboards exist, not that the layout is visually correct.
@@ -814,18 +814,18 @@ Read these files at the specified moment. Do not skip or defer.
 - [ ] Primary chart occupies 40-50% of viz area
 - [ ] No P3/P4 content crowding P1/P2 on Page 1
 - [ ] ALL fields in shelf recipes confirmed to exist via `list-available-fields`
-- [ ] No worksheet name conflicts with existing workbook content (checked via `get-workbook-inventory`)
+- [ ] No worksheet name conflicts with existing workbook content (checked via `get-sheets`)
 
 ### Pre-Build Gate (Run Before Executing Any Build Tools)
 
 - [ ] `list-available-fields` called and every referenced field resolves
-- [ ] `get-workbook-inventory` checked for name conflicts
+- [ ] `get-sheets` checked for name conflicts
 - [ ] All calculated fields identified (which exist, which need creation)
 - [ ] Build order confirmed: calcs first, then P1 worksheets, then P2
 
 ### Post-Build Gate (Run After Each Worksheet Build)
 
-- [ ] `get-summary-data` returns at least 1 row (chart renders real data) — **exception:** if the worksheets measure is a `derivation=User` AGG-flagged calc (a calc whose own formula already contains an aggregation function, e.g. a YTD-style calc), `get-summary-data` is confirmed unreliable for that field regardless of mark type — it can return a 409 conflict or silently drop the column even when the shelf placement is correct (see `worksheet-builder`s Error Handling table). Do not treat a failed or column-dropped read as proof the worksheet is broken; fall back to `get-worksheet-xml` to confirm the field, shelf, and any reference lines landed structurally, and say plainly that the actual computed value wasnt independently confirmed.
+- [ ] `get-summary-data` returns at least 1 row (chart renders real data) — **exception:** if the worksheets measure is a `derivation=User` AGG-flagged calc (a calc whose own formula already contains an aggregation function, e.g. a YTD-style calc), `get-summary-data` is confirmed unreliable for that field regardless of mark type — it can return a 409 conflict or silently drop the column even when the shelf placement is correct (see `worksheet-builder`s Error Handling table). Do not treat a failed or column-dropped read as proof the worksheet is broken; fall back to `get-xml` (`kind: worksheet`) to confirm the field, shelf, and any reference lines landed structurally, and say plainly that the actual computed value wasnt independently confirmed.
 - [ ] Mark type matches shelf recipe
 - [ ] Sort is by value (not alphabetical) unless dimension has inherent order
 - [ ] Color encoding is correct palette type (categorical/sequential/diverging)
@@ -876,9 +876,9 @@ Read these files at the specified moment. Do not skip or defer.
 | Datasource disconnects mid-build | Tools start failing after initial success | Stop batch. Report which worksheets completed vs. pending. Ask user to reconnect before resuming. |
 | Field permission denied (RLS) | Field exists but returns no data or access error | Note restriction. Suggest alternative fields or ask user to request access. |
 | Too many sheets for the specified dimensions | Container instructions would clip content | Warn: The specified dimensions cant fit [N] sheets without clipping. Suggest: increase height, remove lowest-priority sheet, or use multi-page. |
-| User reports the assembly instructions didnt produce the expected result | User says the layout looks wrong, or `get-workbook-inventory`/`list-dashboards` doesnt show what was expected | Ask what they see and revise the instructions — dont guess at what went wrong. |
-| Tempted to fall back to raw dashboard XML for a layout/fit/sizing gap | Any assembly step feels like it needs a real workaround | **Do not.** See **Platform Limitations: Dashboard Assembly** — the XML path is blocked by both missing tools and a documented hard-crash risk. Give manual Desktop instructions instead. |
-| A delegated skill (Calc Writer or Worksheet Builder) leaves a contaminated scratch sheet behind after debugging/verification (e.g. a malformed `add-field` shelf join flagged red in the Data pane) | Scratch-sheet cleanup is that skills own responsibility, but Viz Planner is the one presenting final state to the user and cant assume it happened | Before producing assembly instructions or reporting a stage complete, confirm via `list-worksheets` that no unexpected/leftover sheets remain beyond the ones named in the spec. If one exists, dont assume its a real calc problem — flag it back to the delegated skill (Calc Writers scratch-sheet-cleanup step) rather than diagnosing the calc yourself; Viz Planner doesnt call `add-field`/`get-worksheet-xml` for debugging, thats out of its own tool scope. |
+| User reports the assembly instructions didnt produce the expected result | User says the layout looks wrong, or `get-sheets` doesnt show what was expected | Ask what they see and revise the instructions — dont guess at what went wrong. |
+| Tempted to fall back to raw dashboard XML for a layout/fit/sizing gap | Any assembly step feels like it needs a real workaround | **Do not.** See **Platform Limitations: Dashboard Assembly** — dashboard XML applies can silently drop containers, headers and zone names, and carry a documented hard-crash risk that can wipe the workbook. Give manual Desktop instructions instead. |
+| A delegated skill (Calc Writer or Worksheet Builder) leaves a contaminated scratch sheet behind after debugging/verification (e.g. a malformed `add-field` shelf join flagged red in the Data pane) | Scratch-sheet cleanup is that skills own responsibility, but Viz Planner is the one presenting final state to the user and cant assume it happened | Before producing assembly instructions or reporting a stage complete, confirm via `get-sheets` (`kind: worksheet`) that no unexpected/leftover sheets remain beyond the ones named in the spec. If one exists, dont assume its a real calc problem — flag it back to the delegated skill (Calc Writers scratch-sheet-cleanup step) rather than diagnosing the calc yourself; Viz Planner doesnt call `add-field`/`get-xml` (`kind: worksheet`) for debugging, thats out of its own tool scope. |
 | Worksheet Builder reports every build failing with the same preflight error list, regardless of chart type or which sheet/datasource was requested | Could be genuine workbook-wide corruption OR a validator/tool bug returning a static error list — dont assume either without testing | Before reporting this as workbook corruption, confirm via one cross-datasource test (see `worksheet-builder`s SKILL.md Error Handling entry for the confirmed test method and a documented 2026-08-05 case where the error list turned out to be static/identical across unrelated datasources — a tool bug, not real corruption). Dont re-delegate the same build repeatedly hoping a different chart type clears it either way. Report to the user which case it looks like, and ask whether to investigate/fix underlying sheets (if confirmed real corruption) or suggest a manual Desktop UI edit instead (if it looks like a tool bug, since manual edits dont route through this validator). |
 
 **General recovery principle:** If a build step fails, never silently continue. Report the failure, note what succeeded, and ask whether to retry, skip, or abort the batch. For assembly, theres nothing to fail in the tool-call sense — the risk is incomplete or unclear instructions, not a broken tool call.
@@ -901,7 +901,7 @@ Read these files at the specified moment. Do not skip or defer.
 
 7. **Not verifying builds with `get-summary-data`.** A worksheet that builds successfully may still render empty (wrong date filter, broken calc, permission issue). Always read back at least one row of data to confirm the chart actually works.
 
-8. **Claiming a dashboard was assembled without the user confirming.** Assembly instructions were presented, not executed. `get-workbook-inventory`/`list-dashboards` can confirm a dashboard/sheet exists after the user builds it, but cant confirm layout, filter scope, fit, or actions are correct — always ask the user to confirm those directly.
+8. **Claiming a dashboard was assembled without the user confirming.** Assembly instructions were presented, not executed. `get-sheets` can confirm a dashboard/sheet exists after the user builds it, but cant confirm layout, filter scope, fit, or actions are correct — always ask the user to confirm those directly.
 
 9. **Forgetting the fixed-canvas-size instruction.** Confirmed by user testing: resizing the dashboard to a fixed size (e.g. 1400x900) materially improves how a default tiled layout looks. Always include it, even for simple tiling instructions.
 

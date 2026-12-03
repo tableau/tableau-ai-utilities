@@ -54,7 +54,7 @@ notes: {optional_free_text}
 - **complexity.branch_depth:** deepest IF/ELSEIF nesting depth. 0 for calcs with no IF branches. Counts nested IF-inside-IF, not sibling ELSEIFs (a 7-branch ELSEIF chain has branch_depth 1).
 - **complexity.nested_lod_depth:** 0 for non-LOD calcs, 1 for a flat LOD, 2+ for nested LODs. Cited in `perf_advisory_flags` as PA-LOD-NESTED-DEPTH-2 when >=2.
 - **usage.shelf_placements:** count of worksheets where this calc appears on any shelf or mark encoding (Rows, Columns, Marks, Filters, Detail, etc.). From `search-workbook-fields`. Sentinel `"unavailable_this_run"` if that tool call failed.
-- **usage.dashboards:** list of dashboard names that reference this calc (directly or transitively through worksheets). Empty list if unused. From `get-workbook-inventory`. Sentinel `"unavailable_this_run"` if that tool call failed.
+- **usage.dashboards:** list of dashboard names that reference this calc (directly or transitively through worksheets). Empty list if unused. From `get-sheets`. Sentinel `"unavailable_this_run"` if that tool call failed.
 - **usage.flag:** derived from shelf_placements and dashboards. `unused` if both are zero/empty. `low_usage` if placed on 1-2 worksheets and 0-1 dashboards. `in_use` otherwise. `unavailable_this_run` if either source tool failed for this entry.
 - **notes:** optional. Common uses: cycle detection (`"cycle: A → B → A"`), external-reference rationale, style/perf-advisory caveats.
 

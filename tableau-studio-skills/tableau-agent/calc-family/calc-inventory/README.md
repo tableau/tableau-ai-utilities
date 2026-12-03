@@ -6,7 +6,7 @@ Catalogs every calculated field in one Tableau data source per run. Delivers a s
 
 ## What it does
 
-Fires standalone on a data-source-wide inventory ask, or consumes any upstream calc-family handoff (`calc_write_handoff/1` / `calc_debug_handoff/1` / `calc_optimize_handoff/1` / `calc_lint_handoff/1`) for single-calc catalog inclusion. Enumerates via `list-available-fields`, resolves derivation prefixes via `resolve-field`, fetches usage metadata via `get-workbook-inventory`, applies flag heuristics from calc-linter's and calc-optimizer's locked catalogs (read-only reference), computes complexity, reconciles batched pagination results, runs a 3-check read-only V-gate, and emits the handoff.
+Fires standalone on a data-source-wide inventory ask, or consumes any upstream calc-family handoff (`calc_write_handoff/1` / `calc_debug_handoff/1` / `calc_optimize_handoff/1` / `calc_lint_handoff/1`) for single-calc catalog inclusion. Enumerates via `list-available-fields`, resolves derivation prefixes via `resolve-field`, fetches usage metadata via `get-sheets`, applies flag heuristics from calc-linter's and calc-optimizer's locked catalogs (read-only reference), computes complexity, reconciles batched pagination results, runs a 3-check read-only V-gate, and emits the handoff.
 
 ## When to use it
 

@@ -72,7 +72,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` — Phase 1 (verify all referenced fields exist; resolve AGG-flag for each). Default practice, not just the >100-field edge case: batch calls in groups of ~10 with inline progress notes whenever the workbooks field count makes a single call unwieldy.
 - `resolve-field` — Phase 1 (resolve derivation prefix per fields actual AGG-flag; never string-match the formula).
 - `author-calc` — Phase 5 (author the rewritten calc, only on user opt-in).

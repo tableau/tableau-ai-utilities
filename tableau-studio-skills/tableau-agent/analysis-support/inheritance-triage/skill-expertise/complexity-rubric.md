@@ -45,7 +45,7 @@ Sheets scoring 11-12 clamp to 10. In practice very few sheets hit above 10.
 - 0 points: no table calcs on the sheet.
 - 1 point: at least one table calc on the sheet (quick table calcs count: Running Total, Difference From, Percent Difference, etc.).
 
-**Evidence source.** `get-worksheet-xml` on the worksheet itself. Table-calc pills are marked with a delta glyph in the per-worksheet XML. Note: `get-dashboard-xml` returns zone layout only and does not carry shelf-level pill annotations; use `get-worksheet-xml` for this check.
+**Evidence source.** `get-xml` (`kind: worksheet`) on the worksheet itself. Table-calc pills are marked with a delta glyph in the per-worksheet XML. Note: `get-xml` (`kind: dashboard`) returns zone layout only and does not carry shelf-level pill annotations; use `get-xml` (`kind: worksheet`) for this check.
 
 **Why it matters.** Table calcs operate on viz state, not underlying data. Order-of-operations surprises are common when inheriting a sheet with table calcs.
 
@@ -67,7 +67,7 @@ Sheets scoring 11-12 clamp to 10. In practice very few sheets hit above 10.
 - 1 point: 3-5 filters.
 - 2 points: 6+ filters.
 
-**Evidence source.** `get-worksheet-xml` filters-shelf field count on the worksheet. Include quick filters, context filters, and dimension/measure filters. Note: `get-dashboard-xml` returns zone layout only and does not carry filter-shelf data; use `get-worksheet-xml` for this count.
+**Evidence source.** `get-xml` (`kind: worksheet`) filters-shelf field count on the worksheet. Include quick filters, context filters, and dimension/measure filters. Note: `get-xml` (`kind: dashboard`) returns zone layout only and does not carry filter-shelf data; use `get-xml` (`kind: worksheet`) for this count.
 
 **Why it matters.** More filters means more interaction surface for the next user to reason about. Also indicates the sheet is doing heavy work.
 

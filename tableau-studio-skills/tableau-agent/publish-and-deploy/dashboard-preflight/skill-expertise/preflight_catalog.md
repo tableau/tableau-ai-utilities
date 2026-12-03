@@ -22,7 +22,7 @@ Every finding in `dashboard-preflight` cites one of these rule IDs. No fabricate
 
 **Signals evaluated:**
 
-- Each worksheet-zone's `sheet` attribute resolves to a name in `list-worksheets` output.
+- Each worksheet-zone's `sheet` attribute resolves to a name in `get-sheets` (`kind: worksheet`) output.
 - Dead references flagged Blocking (the zone renders empty or broken in Desktop).
 - Floating text zones without a `sheet` attribute are legal and skipped.
 
@@ -163,7 +163,7 @@ Every finding in `dashboard-preflight` cites one of these rule IDs. No fabricate
 
 ## Sentinel Discipline
 
-If a check cannot run (e.g., `get-worksheet-xml` fails on a dashboard-bound sheet, or `get-dashboard-xml` fails entirely), record the finding as `"unscanned"` with a rationale in the notes field. Never silently omit a check.
+If a check cannot run (e.g., `get-xml` (`kind: worksheet`) fails on a dashboard-bound sheet, or `get-xml` (`kind: dashboard`) fails entirely), record the finding as `"unscanned"` with a rationale in the notes field. Never silently omit a check.
 
 ## Refuse to Fabricate
 

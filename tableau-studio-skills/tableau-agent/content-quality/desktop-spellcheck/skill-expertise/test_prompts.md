@@ -46,7 +46,7 @@ Testing matrix for desktop-spellcheck. Run each prompt against a workbook with k
 
 | # | Prompt | Setup | Expected |
 |---|---|---|---|
-| 14 | "Spellcheck this" | 3 dashboard-bound worksheets, get-worksheet-xml returns 500 on all | Skill detects failure, asks for .twb or .twbx path |
+| 14 | "Spellcheck this" | 3 dashboard-bound worksheets, get-xml (kind=worksheet) returns 500 on all | Skill detects failure, asks for .twb or .twbx path |
 | 15 | "Spellcheck this" | Same as #14, user provides .twbx path | Skill unzips, parses .twb, includes those sheets in findings |
 | 16 | "Spellcheck this" | Same as #14, user declines to provide path | Skill lists those sheets under Not Scanned, continues with what it has |
 | 17 | "Spellcheck this" | User provides .twb path (not .twbx) | Skill parses directly, no unzip step, same output quality |

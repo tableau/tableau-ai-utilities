@@ -56,7 +56,7 @@ notes: {optional_free_text}
 
 - **schema_version.** Always exactly `chart_swap_recommendation/1`.
 - **workbook_name / worksheet_name / worksheet_id.** Identifies the target worksheet.
-- **current_chart.** Snapshot of what was audited. `mark_type` from `get-worksheet-xml` mark declaration; `shelf_placement_summary` is a short human-readable summary; `view_fit` from the same XML; counts from `list-available-fields`.
+- **current_chart.** Snapshot of what was audited. `mark_type` from `get-xml` (`kind: worksheet`) mark declaration; `shelf_placement_summary` is a short human-readable summary; `view_fit` from the same XML; counts from `list-available-fields`.
 - **classification.** Question-type assignment plus confidence tag plus supporting signals. `classification_notes` required when confidence is Low.
 - **anti_patterns_matched.** Every anti-pattern that fired. Empty list `[]` when none fired.
 - **verdict.** Exactly one of `Keep`, `Swap Recommended`, `Anti-Pattern Block`.

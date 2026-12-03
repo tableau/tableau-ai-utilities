@@ -74,8 +74,8 @@ The Tableau Studio agent operates under significant tool-surface constraints. Se
 
 **What the agent CAN do (tool-verified checks):**
 - Read field inventory, types, formulas, and metadata (`list-available-fields`)
-- Read workbook structure: sheets, dashboards, datasources (`get-workbook-inventory`, `list-worksheets`, `list-dashboards`)
-- Read shelf contents on non-dashboard-bound sheets (`get-worksheet-xml`, but this 500s on dashboard-bound sheets)
+- Read workbook structure: sheets, dashboards, datasources (`get-sheets`)
+- Read shelf contents on non-dashboard-bound sheets (`get-xml` (`kind: worksheet`), but this 500s on dashboard-bound sheets)
 - Cross-reference field usage across sheets
 - Detect formula patterns (COUNTD, string operations, LOD, nested dependencies, hard-coded dates)
 - Count sheets per dashboard
@@ -119,15 +119,15 @@ The Tableau Studio agent operates under significant tool-surface constraints. Se
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Sheets, dashboards, storyboards, titles, workbook file location, datasource list |
-| `list-worksheets` / `list-dashboards` | Name lists for naming-convention checks and dashboard sheet counts |
+| `get-sheets` | Sheets, dashboards, storyboards, titles, workbook file location, datasource list |
+| `get-sheets` (`kind: worksheet` or `kind: dashboard`) | Name lists for naming-convention checks and dashboard sheet counts |
 | `list-available-fields` (verbosity: full) | Field inventory for unused-field, formula analysis, and performance checks |
-| `list-workbook-datasources` | Datasource names, connection types (live vs. extract) |
-| `get-worksheet-xml` | Per-sheet shelf contents for mark-count estimation. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). Fall back to usage inference if unavailable, and note not checked for affected sheets. |
+| `get-datasources` | Datasource names, connection types (live vs. extract) |
+| `get-xml` (`kind: worksheet`) | Per-sheet shelf contents for mark-count estimation. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). Fall back to usage inference if unavailable, and note not checked for affected sheets. |
 
 This skill calls no mutating tool. It reports; it never fixes, deletes, or renames anything itself.
 
-**Batching rule:** call `get-workbook-inventory`, `list-worksheets`, `list-dashboards`, `list-available-fields`, and `list-workbook-datasources` exactly once, at the start of the workflow (Step 1). Never re-call any of these mid-workflow for a category that already has the data it needs — every one of the 7 checklist categories reads from this same initial batch.
+**Batching rule:** call `get-sheets`, `list-available-fields`, and `get-datasources` exactly once, at the start of the workflow (Step 1). Never re-call any of these mid-workflow for a category that already has the data it needs — every one of the 7 checklist categories reads from this same initial batch.
 
 ***
 
@@ -162,12 +162,12 @@ Every tool-verified finding gets one severity tag:
 ## Checklist Categories (Tool-Verified)
 
 ### 1. Unused / Hidden Fields
-- From `list-available-fields`, cross-reference against every sheets shelf/encoding contents (via `get-worksheet-xml`, skipping dashboard-bound sheets per the reliability gap. Note any skipped sheets explicitly).
+- From `list-available-fields`, cross-reference against every sheets shelf/encoding contents (via `get-xml` (`kind: worksheet`), skipping dashboard-bound sheets per the reliability gap. Note any skipped sheets explicitly).
 - Flag calculated fields defined but placed on zero sheets (often abandoned work-in-progress or diagnostic calcs from other skills).
 - Flag fields marked hidden that are also unused anywhere (lowest-risk category).
 
 ### 2. Default / Unclear Names
-- From `list-worksheets` / `list-dashboards`, flag names matching Tableaus default pattern (`Sheet 1`, `Sheet 2`, `Dashboard 1`, etc.).
+- From `get-sheets` (`kind: worksheet` or `kind: dashboard`), flag names matching Tableaus default pattern (`Sheet 1`, `Sheet 2`, `Dashboard 1`, etc.).
 - Flag names containing internal working titles (scratch, temp, test, v2, copy of, DQ Check:, DQ Fix:) that appear on a live dashboard (stronger finding than an orphaned sheet).
 - Flag datasource names left as defaults (Sample - Superstore, connection string patterns).
 
@@ -257,7 +257,7 @@ Group by domain:
 
 ## Workflow
 
-1. Call `get-workbook-inventory`, `list-worksheets`, `list-dashboards`, `list-available-fields` (verbosity: full), and `list-workbook-datasources`.
+1. Call `get-sheets`, `list-available-fields` (verbosity: full), and `get-datasources`.
 2. **Scoping gate:** If the workbook is large (25+ worksheets or 100+ fields), ask the user to scope: Full workbook, specific dashboard(s), or skip a category (e.g., skip naming consistency)? For workbooks with fewer than 5 worksheets and 20 fields, skip the scoping gate entirely (most housekeeping checks are unlikely to surface findings at this scale). If the workbook has 10+ dashboards, add a dashboard-count branch to the same question: This workbook has [N] dashboards — check all of them, or just the ones youre about to publish? (This is distinct from the per-dashboard sheet-count threshold in Category 5 — that flags a single dashboard with too many sheets; this flags a workbook with too many dashboards to check in one pass.)
 3. Run the 7 tool-verified checklist categories.
 3a. **Early exit:** if Step 3 returns zero findings across all 7 categories, skip straight to the Publish Readiness Score line (0 Warnings, 0 Notes, 0 Info items. Looks ready.) rather than presenting an empty checklist with no content under each category header.
@@ -282,12 +282,12 @@ Group by domain:
 
 | Failure | Recovery |
 |---------|----------|
-| `get-workbook-inventory` fails or returns no workbook | No workbook is open. Tell user: No workbook detected. Open one and try again. |
+| `get-sheets` fails or returns no workbook | No workbook is open. Tell user: No workbook detected. Open one and try again. |
 | `list-available-fields` returns empty for a datasource | Skip unused-field and calc-hygiene checks for that datasource. Note it was skipped, continue with the rest. |
-| `get-worksheet-xml` 500s on a dashboard-bound sheet | Known reliability gap. Skip that sheets shelf-content check. Note usage not confirmed (tool reliability gap) rather than assuming unused. |
+| `get-xml` (`kind: worksheet`) 500s on a dashboard-bound sheet | Known reliability gap. Skip that sheets shelf-content check. Note usage not confirmed (tool reliability gap) rather than assuming unused. |
 | Workbook has zero dashboards | Skip orphan detection and dashboard-specific checks. Note that these checks are unreliable without at least one dashboard. |
 | User asks to delete or rename something | Decline: I cant delete or rename sheets/fields (platform limitation). Heres the exact item and where to find it so you can do it in Desktop. |
-| `list-workbook-datasources` not available or empty | Skip connection-type and datasource-name checks. Note limitation. |
+| `get-datasources` not available or empty | Skip connection-type and datasource-name checks. Note limitation. |
 | `list-available-fields` returns an access-denied/permission error for some fields (row-level security) | Record those fields as access-restricted — not checked in the relevant category. Continue with the rest of the datasource; dont treat this as a systemic outage. |
 
 ***
@@ -384,18 +384,18 @@ Snapshot a workbooks fields, calcs, sheets, and dashboards, then diff the curren
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Sheets, dashboards, storyboards, workbook file location (for snapshot path). Does NOT enumerate datasources — use `list-workbook-datasources` for that. |
-| `list-workbook-datasources` | The actual datasource list for the workbook (Mode B needs this to know how many datasources exist and their names before looping `list-available-fields` per one). Also the source for `connection_type`/`luid` where available — see Hard Constraint #9 on unverified fields. |
+| `get-sheets` | Sheets, dashboards, storyboards, workbook file location (for snapshot path). Does NOT enumerate datasources — use `get-datasources` for that. |
+| `get-datasources` | The actual datasource list for the workbook (Mode B needs this to know how many datasources exist and their names before looping `list-available-fields` per one). Also the source for `connection_type`/`luid` where available — see Hard Constraint #9 on unverified fields. |
 | `list-available-fields` (verbosity: full) | Full field list with type/role and calc `formula` text — the snapshots core content. |
-| `get-worksheet-xml` | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). |
-| `list-worksheets` / `list-dashboards` | Confirm current sheet/dashboard names for the digests structural-change section. |
+| `get-xml` (`kind: worksheet`) | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). |
+| `get-sheets` (`kind: worksheet` or `kind: dashboard`) | Confirm current sheet/dashboard names for the digests structural-change section. |
 | Read | Load the prior snapshot file for comparison. |
 | Write | Save the new snapshot file after producing the digest. |
 
 **Sequencing and batching:**
 - Mode A: `list-available-fields` first (single call), then Read (snapshot file), then diff logic, then Write (if confirmed).
-- Mode B: call `list-workbook-datasources` FIRST — this is the only tool that actually enumerates datasources; nothing else in this workflow can substitute for it. Its result is a prerequisite for the per-datasource `list-available-fields` loop below, so it cannot be batched with the other three. `get-workbook-inventory`, `list-worksheets`, `list-dashboards` are independent of each other and of `list-workbook-datasources` — issue those three together. Then `list-available-fields` per datasource, processed in the order returned by `list-workbook-datasources`. Each datasources field call is independent of the others.
-- **`get-worksheet-xml` fallback cap:** limit to max 5 calcs per run. If more than 5 calcs have unreadable formulas from `list-available-fields`, report the extras as formula not extractable this run in bulk rather than hammering an unreliable tool.
+- Mode B: call `get-datasources` FIRST — this is the only tool that actually enumerates datasources; nothing else in this workflow can substitute for it. Its result is a prerequisite for the per-datasource `list-available-fields` loop below, so it cannot be batched with the other three. `get-sheets` are independent of each other and of `get-datasources` — issue those three together. Then `list-available-fields` per datasource, processed in the order returned by `get-datasources`. Each datasources field call is independent of the others.
+- **`get-xml` (`kind: worksheet`) fallback cap:** limit to max 5 calcs per run. If more than 5 calcs have unreadable formulas from `list-available-fields`, report the extras as formula not extractable this run in bulk rather than hammering an unreliable tool.
 
 ***
 
@@ -406,7 +406,7 @@ Snapshot a workbooks fields, calcs, sheets, and dashboards, then diff the curren
 3. **Formula-text diffing is textual, not semantic.** A formula thats been reformatted (whitespace, reordered `IF`/`ELSEIF` branches) but is logically identical will still show as changed. Report it as a **formula edit** without claiming to know whether behavior actually changed — dont editorialize past what the diff shows.
 4. **Renames must be inferred carefully.** No tool reports a rename directly — a rename looks identical to field removed + field added. Only infer a rename when a removed field and an added field share the same `dataType` and `role`, and — for calcs — formula text that is identical after whitespace normalization (defined below). Otherwise report them as a separate removal and addition, not a guessed rename. State the inference plainly: `[Inferred rename: Old Name → New Name — same formula/type, name changed]`.
    **Whitespace normalization for formula comparison:** (1) Strip all comments (`// ...` to end-of-line and `/* ... */` blocks). (2) Trim leading/trailing whitespace from the full string. (3) Split on any whitespace (spaces, tabs, newlines) and rejoin with a single space — this collapses all runs and treats line breaks as equivalent to a space. (4) Compare the resulting strings directly (case-sensitive — do not lowercase, since Tableau string literals are case-sensitive). This is safe because Tableau calc syntax has no semantically load-bearing whitespace. If the normalized formulas match, the formulas are considered identical for rename-inference purposes. Reordered branches, changed logic, or altered string literals are NOT whitespace differences and will correctly fail this check.
-5. **Snapshot file location:** write next to the workbook, same convention as `data-scribe` — get the path from `get-workbook-inventory`s `location` field. Default filename: `[datasource-name]_snapshot.json` for field/calc snapshots, `[workbook-name]_workbook_snapshot.json` for whole-workbook snapshots.
+5. **Snapshot file location:** write next to the workbook, same convention as `data-scribe` — get the path from `get-sheets`s `location` field. Default filename: `[datasource-name]_snapshot.json` for field/calc snapshots, `[workbook-name]_workbook_snapshot.json` for whole-workbook snapshots.
    **Temp-path detection (locked substring check):** check the resolved `location` path (case-insensitive) for any of these substrings: `\Temp\`, `/Temp/`, `AppData\Local\Temp`, `TableauTemp`, `AppData\Local\Tableau\Tableau\Caches`, `%TMP%`, `%TEMP%`. If ANY of these appear anywhere in the path, treat it as non-durable and ask the user where to save the snapshot. Anything else (a normal project folder, Documents, Desktop, a mapped drive) is treated as durable without asking.
 6. **Blocking modal awareness.** Same rule as every other skill in this environment: if a tool call hangs, times out, or returns a garbled result right after a document call, stop issuing further calls and tell the user to check Desktop for a blocked dialog. Dont retry blind.
 7. **One-to-one comparison only.** This skill compares current state against a single baseline snapshot. Multi-snapshot history (e.g., what changed between snapshot A and snapshot B or show me all changes across 5 snapshots) is out of scope. Each run diffs current vs. one prior baseline, then optionally overwrites that baseline. If the user asks for multi-point history, state this limitation plainly.
@@ -423,7 +423,7 @@ Trigger words: did this calc change, field change history, audit this calc, or w
 
 **Workflow:**
 
-1. Call `list-workbook-datasources` to determine how many datasources the workbook contains. If exactly one, auto-select it. If two or more, ask the user which datasource to audit.
+1. Call `get-datasources` to determine how many datasources the workbook contains. If exactly one, auto-select it. If two or more, ask the user which datasource to audit.
 2. Call `list-available-fields` (verbosity: full) for that datasource.
 3. Look for an existing snapshot file (`[datasource-name]_snapshot.json`) next to the workbook.
    - **No snapshot found:** tell the user plainly this is the first run — nothing to diff against. Write the current field/calc state as the baseline snapshot and stop there.
@@ -445,10 +445,10 @@ Trigger words: what changed in this workbook, compare to last version, whats dif
 
 **Workflow:**
 
-1. Call `list-workbook-datasources` first to get the actual list of datasources — this is a prerequisite for the field calls below, not optional. In parallel with that, call `get-workbook-inventory`, `list-worksheets`, and `list-dashboards` (independent of each other and of the datasource list). Once the datasource list is back, call `list-available-fields` (verbosity: full) once per datasource returned.
+1. Call `get-datasources` first to get the actual list of datasources — this is a prerequisite for the field calls below, not optional. In parallel with that, call `get-sheets` (independent of the datasource list). Once the datasource list is back, call `list-available-fields` (verbosity: full) once per datasource returned.
 2. Look for an existing whole-workbook snapshot (`[workbook-name]_workbook_snapshot.json`).
    - **No snapshot found:** same as Mode A — establish the baseline, tell the user, stop here (skip the remaining steps below).
-   - **Snapshot found:** compare four top-level counts against the snapshot: datasource count, worksheet count, dashboard count, and per-datasource field count. Also compare each dashboards `member_sheets` array against the snapshots (order-sensitive) — a membership change (sheet added/removed/reordered on a dashboard) does not move the dashboard *count*, so the count check alone cannot rule this out. (Note: this comparison saves diff/render effort only, not tool calls — `list-available-fields` and `get-workbook-inventory` were already called in step 1 to obtain these counts and membership lists.)
+   - **Snapshot found:** compare four top-level counts against the snapshot: datasource count, worksheet count, dashboard count, and per-datasource field count. Also compare each dashboards `member_sheets` array against the snapshots (order-sensitive) — a membership change (sheet added/removed/reordered on a dashboard) does not move the dashboard *count*, so the count check alone cannot rule this out. (Note: this comparison saves diff/render effort only, not tool calls — `list-available-fields` and `get-sheets` were already called in step 1 to obtain these counts and membership lists.)
      - **All four counts match, membership lists match, AND the user did not specifically ask about a rename:** report No changes detected since the last snapshot and stop here (skip to step 7 — there is no digest to save a new baseline over, so step 7s ask still applies in case the user wants to refresh the timestamp).
      - **All four counts match, but the user specifically asked about a rename:** counts alone cant rule out a rename (a rename changes no count). Proceed to step 3, but run ONLY the rename-detection logic within the one dimension the user asked about (Fields/calcs, or Worksheets if they asked about a sheet rename) — skip the New/Removed/Formula/Type-role checks and skip the other three dimensions entirely.
      - **Any count differs, or any dashboards membership list differs:** proceed to step 3 and run the full four-dimension diff.
@@ -474,12 +474,12 @@ Trigger words: what changed in this workbook, compare to last version, whats dif
 
 | Failure | Recovery |
 |---|---|
-| `get-workbook-inventory` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open one and try again. |
+| `get-sheets` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open one and try again. |
 | `list-available-fields` returns empty | Datasource disconnected or in error state — report and stop for that datasource; continue with others in Mode B. |
 | Snapshot file exists but fails to parse (corrupted JSON) | Tell the user plainly: The saved snapshot for this [datasource/workbook] couldnt be read — treating this run as a fresh baseline. Dont attempt partial recovery of a malformed file. |
 | Snapshot path unwritable | Ask the user where to save it instead — same as `data-scribe`s output-path fallback. |
-| Calc formula unreadable via `list-available-fields` and `get-worksheet-xml` fallback | Record Formula not extractable this run — cannot confirm whether it changed. Dont guess. |
-| `get-worksheet-xml` 500s on a dashboard-bound sheet | Known reliability gap — skip that sheets structural diff, note it in the digest as not checked (tool reliability gap on dashboard-bound sheets). |
+| Calc formula unreadable via `list-available-fields` and `get-xml` (`kind: worksheet`) fallback | Record Formula not extractable this run — cannot confirm whether it changed. Dont guess. |
+| `get-xml` (`kind: worksheet`) 500s on a dashboard-bound sheet | Known reliability gap — skip that sheets structural diff, note it in the digest as not checked (tool reliability gap on dashboard-bound sheets). |
 | User asks to diff against a specific named prior snapshot file, not the default path | Honor the explicit path if they give one; otherwise use the default convention. |
 | Write tool fails when saving snapshot | Tell the user: Couldnt write the snapshot file. Heres the snapshot content — you can save it manually. Then paste the JSON to the chat so nothing is lost. |
 | Fields return with access-restricted/permission error (RLS) | Record those fields as access-restricted, not diffed in the digest. Continue with all other fields. Dont treat RLS as a full datasource failure. |
@@ -593,10 +593,10 @@ Positioned upstream of Publish Readiness in the pipeline. Publish Readiness owns
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Identify the target dashboard. If the workbook contains multiple dashboards, ask the user which one. Reuse `get-workbook-inventory` output if a prior skill in the session already called it. **Prior-report reuse:** if a `dashboard_preflight_report/1` handoff for this dashboard already exists in session context (or on disk next to the workbook), offer to diff against it rather than re-scan from scratch. Diff-mode preflight re-runs only the checks whose inputs could have changed, per this trigger map:
+- **Phase 0 Scope.** Identify the target dashboard. If the workbook contains multiple dashboards, ask the user which one. Reuse `get-sheets` output if a prior skill in the session already called it. **Prior-report reuse:** if a `dashboard_preflight_report/1` handoff for this dashboard already exists in session context (or on disk next to the workbook), offer to diff against it rather than re-scan from scratch. Diff-mode preflight re-runs only the checks whose inputs could have changed, per this trigger map:
 
 - Zone count changed since the prior report → re-run P-ZONE-01, P-SHEET-02, P-TITLE-05, P-FIT-07, P-CONTAINER-08 (all zone-scoped checks).
-- Any worksheet in `list-worksheets` was renamed or removed since the prior report → re-run P-SHEET-02.
+- Any worksheet in `get-sheets` (`kind: worksheet`) was renamed or removed since the prior report → re-run P-SHEET-02.
 - Dashboard-level filter actions changed (count or field list differs from prior report) → re-run P-FILTER-03.
 - Parameter list on the dashboard changed → re-run P-PARAM-04.
 - Canvas dimensions changed → re-run P-CANVAS-06.
@@ -621,16 +621,16 @@ Positioned upstream of Publish Readiness in the pipeline. Publish Readiness owns
 
 Locked sequence to minimize latency and honor tool dependencies. Every phase batches where possible.
 
-- **Phase 0.** Reuse session-context `get-workbook-inventory` output if available. Otherwise, call `get-workbook-inventory` once. Also call `list-dashboards` in the same batch. Both calls in parallel; neither depends on the other.
-- **Phase 1.** Single call to `get-dashboard-xml` for the target dashboard. Then batch `list-worksheets` + `list-available-fields` (verbosity: full) in parallel; neither depends on the other. Only call `get-worksheet-xml` per zone if Phase 2 checks require it (P-FIT-07 mark-type inference, P-TITLE-05 show-title flag), and only on zones that pass the platform-gap pre-check (worksheet not bound to a dashboard with real data).
+- **Phase 0.** Reuse session-context `get-sheets` output if available. Otherwise, call `get-sheets` once. Also call `get-sheets` (`kind: dashboard`) in the same batch. Both calls in parallel; neither depends on the other.
+- **Phase 1.** Single call to `get-xml` (`kind: dashboard`) for the target dashboard. Then batch `get-sheets` (`kind: worksheet`) + `list-available-fields` (verbosity: full) in parallel; neither depends on the other. Only call `get-xml` (`kind: worksheet`) per zone if Phase 2 checks require it (P-FIT-07 mark-type inference, P-TITLE-05 show-title flag), and only on zones that pass the platform-gap pre-check (worksheet not bound to a dashboard with real data).
 - **Phase 2.** Evaluate all 8 checks in a single pass over the inventory. No additional tool calls. Reuse Phase 1 XML and field lists.
 - **Phase 3 and Phase 4.** No tool calls. Assembly and delivery use in-memory state.
 
 **Batching rules:**
 
-- Never call `get-workbook-inventory` twice in one run.
+- Never call `get-sheets` twice in one run.
 - Never call `list-available-fields` twice unless the first return was truncated (verbosity mismatch).
-- `get-worksheet-xml` calls only for zones where Phase 2 signals require XML detail beyond `list-available-fields`. Fallback if the call fails.
+- `get-xml` (`kind: worksheet`) calls only for zones where Phase 2 signals require XML detail beyond `list-available-fields`. Fallback if the call fails.
 - `resolve-field` only when P-FILTER-03 needs to verify a filter-action field resolves; do not resolve every field on the dashboard.
 
 **Early-exit condition.** If Phase 1 inventory returns zero zones (empty dashboard shell), skip Phase 2 entirely, deliver empty dashboard report, and route to viz-planner or worksheet-builder per HC#10.
@@ -656,7 +656,7 @@ Full detail lives in `skill-expertise/preflight_catalog.md`. Summary:
 
 **HC#3 Bulk-action refusal.** If the user says preflight all my dashboards or fix all these findings automatically, refuse and route: for the first, invoke once per dashboard; for the second, findings are Desktop-fix instructions, not agent-applied.
 
-**HC#4 No fabricated findings.** Every finding cites a specific catalog rule ID from `skill-expertise/preflight_catalog.md`. If a check cannot run (e.g., `get-worksheet-xml` fails on a dashboard-bound sheet), the finding is flagged UNSCANNED with a rationale, not silently omitted.
+**HC#4 No fabricated findings.** Every finding cites a specific catalog rule ID from `skill-expertise/preflight_catalog.md`. If a check cannot run (e.g., `get-xml` (`kind: worksheet`) fails on a dashboard-bound sheet), the finding is flagged UNSCANNED with a rationale, not silently omitted.
 
 **HC#5 User-named-check wins.** If the user asks for just the zone-alignment check, run only P-ZONE-01 and skip the rest. Do not force the full 8-check.
 
@@ -680,7 +680,7 @@ Behaviors this skill must never exhibit, even under user pressure:
 2. **Fabricating findings to fill a severity band.** If Blocking count is zero, render `_None._` in that section per the report template. Never invent a Warning-tier finding to make the report feel useful.
 3. **Rewriting the catalog mid-run.** The 8-check catalog and severity assignments are locked in `skill-expertise/preflight_catalog.md`. Do not adjust severity based on user pressure (thats really a Blocking, right?) without a documented catalog revision.
 4. **Skipping the V-gate when running under time pressure.** V1 catalog match, V2 zone-count reconciliation, V3 handoff-completeness always run per the read-only V-gate. HC#8 refuses delivery on failure; do not paper over a failure with `unscanned`.
-5. **Silent tool failure absorption.** If `get-dashboard-xml` fails, the fallback path is documented in Error Handling and every partial finding is flagged UNSCANNED with a reason. Never proceed as if the failure did not happen.
+5. **Silent tool failure absorption.** If `get-xml` (`kind: dashboard`) fails, the fallback path is documented in Error Handling and every partial finding is flagged UNSCANNED with a reason. Never proceed as if the failure did not happen.
 6. **Applying a fix in Desktop.** Every finding is a Desktop-fix instruction the user applies manually per HC#1. Never invoke `author-calc`, `bind-template`, `build-and-apply-worksheet`, or any mutating tool.
 7. **Batching multi-dashboard runs.** Per HC#3, one dashboard per run. If the user names three dashboards, ask which one first and offer to invoke separately for the rest.
 8. **Reordering the severity sections in the report.** Blocking, Warning, Info is the locked order per `skill-expertise/report_template.md`. Do not reorder even if a section is empty; empty sections render as `_None._`.
@@ -704,8 +704,8 @@ Emits `dashboard_preflight_report/1` per `skill-expertise/handoff_schema.md`. Co
 
 ## Known Limitations
 
-- `get-worksheet-xml` reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` formula text plus dashboard-XML hints. Findings flagged UNSCANNED when the fallback still fails.
-- **P-FILTER-03 is structurally UNSCANNED in the current tool environment.** `get-dashboard-xml` does not expose an `<actions>` block on any dashboard, and no dedicated actions-listing tool exists. Confirmed empirically 2026-09-10 across 2 dashboards on Superstore. Every P-FILTER-03 evaluation currently returns `unscanned` with `reason: fallback_unavailable`. This is a tool-surface gap, not a skill defect; the check remains in the catalog so it can activate once an actions-listing tool becomes available. Users needing filter-action verification should route to `interaction-validator` for behavioral testing, understanding it faces the same tool-surface gap and reports symptoms rather than confirmed root cause.
+- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` formula text plus dashboard-XML hints. Findings flagged UNSCANNED when the fallback still fails.
+- **P-FILTER-03 is structurally UNSCANNED in the current tool environment.** `get-xml` (`kind: dashboard`) does not expose an `<actions>` block on any dashboard, and no dedicated actions-listing tool exists. Confirmed empirically 2026-09-10 across 2 dashboards on Superstore. Every P-FILTER-03 evaluation currently returns `unscanned` with `reason: fallback_unavailable`. This is a tool-surface gap, not a skill defect; the check remains in the catalog so it can activate once an actions-listing tool becomes available. Users needing filter-action verification should route to `interaction-validator` for behavioral testing, understanding it faces the same tool-surface gap and reports symptoms rather than confirmed root cause.
 - Cannot verify visual result of any zone alignment. Sees coordinates, not pixels.
 - Cannot simulate interaction firing (defer to interaction-validator).
 - One dashboard per run. Batching refused per HC#3.
@@ -714,9 +714,9 @@ Emits `dashboard_preflight_report/1` per `skill-expertise/handoff_schema.md`. Co
 
 | Failure | Response |
 |---|---|
-| `get-workbook-inventory` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
-| `get-dashboard-xml` fails on target dashboard | Flag UNSCANNED for structural checks that depend on it. Continue with checks that use `list-available-fields`. |
-| `get-worksheet-xml` fails on dashboard-bound sheet | Fallback to `list-available-fields` + dashboard-XML hints discipline. Flag partial as UNSCANNED. |
+| `get-sheets` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
+| `get-xml` (`kind: dashboard`) fails on target dashboard | Flag UNSCANNED for structural checks that depend on it. Continue with checks that use `list-available-fields`. |
+| `get-xml` (`kind: worksheet`) fails on dashboard-bound sheet | Fallback to `list-available-fields` + dashboard-XML hints discipline. Flag partial as UNSCANNED. |
 | Multi-dashboard workbook, user did not name target | Ask one clarifying question with dashboard names. |
 | User asks preflight all dashboards | Refuse per HC#3. Suggest one-at-a-time invocation. |
 | User asks to apply findings | Refuse per HC#1. All fixes are Desktop-manual. |
@@ -1798,7 +1798,7 @@ Every finding cites a check ID. Multi-check findings are tagged with all applica
 |---|---|---|---|---|
 | 1 | Fixed-size vs range-size sanity for print, plus print-aspect-ratio layout risk | DPC-SIZE-02 | Warning | Two-part check on the dashboards `<size>` element. (1) Sizing mode: fires if the dashboard uses `range` or `automatic` size mode — print rendering is unstable across page sizes without fixed pixel dimensions. (2) Aspect-ratio layout risk: even when fixed, fires if width:height (or height:width) is 2:1 or more — a fixed-size dashboard thats extremely wide or extremely tall will need heavy scaling or cropping to fit a standard print page, regardless of orientation, since Tableau dashboards have no separate portrait/landscape declaration to reconcile against. Evidence cites which sub-check fired (sizing-mode, aspect-ratio, or both). |
 | 2 | Container overflow at print DPI | DPC-OVERFLOW-04 | Warning | Zone boundaries at print DPI (typically 96 dpi to 300 dpi depending on print config) exceed page-safe margins. Routes to `dashboard-preflight` via `routing.dashboard_preflight: true` when this fires for deeper container-nesting analysis. |
-| 3 | Color-safe check for black-and-white printing | DPC-COLORSAFE-05 | Info | Per-worksheet numbered checklist. (1) Enumerate worksheets on dashboard via `get-dashboard-xml`. (2) Read shelf composition for each via `get-worksheet-xml`. (3) Check if `Color` shelf has any pill placement. (4) Check if `Shape`, `Size`, and `Label` shelves are all empty (no redundant encoding). (5) If both conditions hold, worksheet fires for this dashboard. (6) Dashboard fires if any worksheet triggers steps 3-5. See `skill-expertise/check_catalog.md` for evidence pattern and worked example. |
+| 3 | Color-safe check for black-and-white printing | DPC-COLORSAFE-05 | Info | Per-worksheet numbered checklist. (1) Enumerate worksheets on dashboard via `get-xml` (`kind: dashboard`). (2) Read shelf composition for each via `get-xml` (`kind: worksheet`). (3) Check if `Color` shelf has any pill placement. (4) Check if `Shape`, `Size`, and `Label` shelves are all empty (no redundant encoding). (5) If both conditions hold, worksheet fires for this dashboard. (6) Dashboard fires if any worksheet triggers steps 3-5. See `skill-expertise/check_catalog.md` for evidence pattern and worked example. |
 | 4 | Text-object legibility at print DPI | DPC-TEXTLEGIBLE-08 | Warning | Dashboard text object or worksheet title font size falls below the print-legibility threshold (typically 8pt at 300 dpi). Prints too small to read. |
 
 **Retired checks.** DPC-ORIENTATION-03 (Orientation Fit), DPC-MARGINS-07 (Margin Sanity), DPC-PAGEBREAK-01 (Page-Break Placement), and DPC-HEADFOOT-06 (Header/Footer Presence) are removed from the catalog. Margins, Page-Break, and Header/Footer depended on print-config XML that, across every staged fixture tested, was never present on any dashboard — all three always resolved to an unresolved sentinel with no way to ever fire or clear, making them dead weight rather than a real audit. Orientation Fits underlying concern (a dashboard shape that wont print well) is real but was checking a property — portrait/landscape declaration — that doesnt exist on a Tableau dashboard; that concern is folded into DPC-SIZE-02s aspect-ratio sub-check above instead of being a standalone check. Do not report findings under these IDs.
@@ -1807,14 +1807,14 @@ Every finding cites a check ID. Multi-check findings are tagged with all applica
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. Confirm target dashboard name. If not stated, ask which dashboard. Ensure only one dashboard per run per HC#2.
-- **Phase 1 Dashboard-XML Extraction.** Read the dashboards XML via `get-dashboard-xml` (size mode, zone bounds, title/text font sizes). No print-config XML is read — none of the surviving checks depend on it (see Retired checks note in the catalog).
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. Confirm target dashboard name. If not stated, ask which dashboard. Ensure only one dashboard per run per HC#2.
+- **Phase 1 Dashboard-XML Extraction.** Read the dashboards XML via `get-xml` (`kind: dashboard`; size mode, zone bounds, title/text font sizes). No print-config XML is read — none of the surviving checks depend on it (see Retired checks note in the catalog).
 - **Phase 2 Check Evaluation (numbered checklist).**
   1. For each of the 4 checks in the catalog, apply the detection criteria.
   2. If a checks signal source (dashboard XML or worksheet XML) is unreadable for this dashboard, emit `"unresolved"` sentinel for that check per HC#5.
   3. If detection succeeds and the check fires, populate `checks_triggered[]` with the check ID and evidence citation.
   4. If detection succeeds and the check clears, mark `checks_cleared[]` with the check ID (used for handoff completeness).
-  5. For DPC-COLORSAFE-05, batch the per-worksheet `get-worksheet-xml` reads across all worksheets on the dashboard rather than issuing them one at a time; this matters most on wide dashboards with many zones (see HC#15).
+  5. For DPC-COLORSAFE-05, batch the per-worksheet `get-xml` (`kind: worksheet`) reads across all worksheets on the dashboard rather than issuing them one at a time; this matters most on wide dashboards with many zones (see HC#15).
 - **Phase 3 Severity Tiering.** For multi-check findings, tier by highest severity. Sort output by tier → check ID per HC#10.
 - **Phase 4 Routing Signal.** If DPC-OVERFLOW-04 fires, populate `routing_offered.dashboard_preflight: true` in the handoff. Skill emits the routing offer to the user; never auto-invokes `dashboard-preflight`.
 - **Phase 5 Validate.** Run the 4-check V-gate: check coverage, sentinel discipline, ordering determinism, handoff completeness.
@@ -1850,7 +1850,7 @@ Every finding cites a check ID. Multi-check findings are tagged with all applica
 
 **HC#14 Handoff-or-local labeled.** Every check emits `signal_source: "dashboard_xml" | "worksheet_xml" | "unresolved"` in the handoff so downstream consumers know the evidence origin.
 
-**HC#15 Wide-dashboard scale handling.** For dashboards with 100 or more zones or 50 or more text objects, skill emits a wide-dashboard-notice in Tier A output ("this dashboard has N zones and M text objects; Tier A will truncate findings to top 5 per severity tier") and adjusts rendering: Tier A shows top 5 Warning-tier findings + top 5 Info-tier findings + a totals line. Full findings list still lands in the Tier B file save. Per-check evaluation still runs on every zone and text object; only the presentation layer truncates. Zone threshold raised from 10 to 50 to 100 on 2026-09-16: Tableaus dashboard XML nests layout/legend/filter/title zones heavily, so raw zone counts (as reported by `get-dashboard-xml`) run high even on small, simple dashboards — a 64-zone, 4-worksheet, single-container dashboard still isnt "wide" in any user-facing sense, so the threshold moved again to 100.
+**HC#15 Wide-dashboard scale handling.** For dashboards with 100 or more zones or 50 or more text objects, skill emits a wide-dashboard-notice in Tier A output ("this dashboard has N zones and M text objects; Tier A will truncate findings to top 5 per severity tier") and adjusts rendering: Tier A shows top 5 Warning-tier findings + top 5 Info-tier findings + a totals line. Full findings list still lands in the Tier B file save. Per-check evaluation still runs on every zone and text object; only the presentation layer truncates. Zone threshold raised from 10 to 50 to 100 on 2026-09-16: Tableaus dashboard XML nests layout/legend/filter/title zones heavily, so raw zone counts (as reported by `get-xml` (`kind: dashboard`)) run high even on small, simple dashboards — a 64-zone, 4-worksheet, single-container dashboard still isnt "wide" in any user-facing sense, so the threshold moved again to 100.
 
 **HC#16 Reference-file grounding.** DPC-TEXTLEGIBLE-08 threshold (8pt) is documented with empirical defense in `skill-expertise/check_catalog.md`. DPC-COLORSAFE-05 detection uses the 6-step numbered checklist in the catalog reference. Skill cites the reference file when a user challenges a threshold; never argues from taste.
 
@@ -1948,7 +1948,7 @@ Downstream consumers:
 ## Known Limitations
 
 - **Pixel-visibility gap**. DPC-OVERFLOW-04 and DPC-TEXTLEGIBLE-08 detect via XML signals (zone boundaries, font size declarations), not by rendering the print preview. Findings tier as Info where XML doesnt cover the visual concern completely.
-- **Dashboard or worksheet XML unreadable on some dashboards** (variant of the `get-dashboard-xml` reliability gap). Sentinel `"unresolved"` per rule per HC#5.
+- **Dashboard or worksheet XML unreadable on some dashboards** (variant of the `get-xml` (`kind: dashboard`) reliability gap). Sentinel `"unresolved"` per rule per HC#5.
 - **Export-format compatibility not supported.** Export rendering paths are not accessible to agent tools.
 - **Interactive-element behavior in print not audited.** Filter states, tooltip visibility, action responsiveness all out of scope.
 - **DPC-COLORSAFE-05 detection is best-effort.** Detects color-as-sole-encoding via worksheet XML mark shelves. Does not account for accessibility-safe palettes (e.g., ColorBrewer safe schemes) that print acceptably in grayscale despite using color encoding.
@@ -2061,8 +2061,8 @@ Every finding cites a rule ID. Multi-rule findings are tagged with all applicabl
 
 ## Workflow Phases
 
-- **Phase 0 Scope + Flow Declaration.** Confirm workbook is open via `get-workbook-inventory`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Enumerate dashboards. If workbook has fewer than 2 dashboards, exit cleanly with "tab order not applicable" per HC#7. Otherwise: **ask the user to declare the entry-point tab** and, optionally, drill-down groupings and exception flows. Capture in `flow_metadata`. If user declines to declare (or answers "any of them are fine"), skill proceeds with only the rules that dont require flow metadata (DT-NAMING-05, DT-TABCOUNT-06, DT-HIDDEN-07, DT-DEVICE-08) and emits `flow_metadata_declined: true` in the handoff. DT-ORPHAN-04 also requires flow metadata (per `skill-expertise/rule_catalog.md`, an orphan tab is only meaningful relative to a declared flow) and evaluates as `n/a: flow_metadata_declined` when declined.
-- **Phase 1 Tab-Strip Inventory.** Read tab order and hidden-tab flags via `get-workbook-xml`. Read device-layout XML for phone/tablet variants via `get-dashboard-xml`. Discard any `<devicelayout auto-generated=true>` before DT-DEVICE-08 evaluation — Tableau creates these by default on every dashboard, so they are not evidence of a deliberate authoring choice. `get-dashboard-xml` is a confirmed-unreliable read on populated, dashboard-bound sheets (500/`operation-failed`); if it fails or returns partial device-layout data on a non-auto-generated layout, do not retry more than once — emit the DT-DEVICE-08 `"unable to determine"` sentinel per HC#5 rather than treating a failed read as "no device layout declared."
+- **Phase 0 Scope + Flow Declaration.** Confirm workbook is open via `get-sheets`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Enumerate dashboards. If workbook has fewer than 2 dashboards, exit cleanly with "tab order not applicable" per HC#7. Otherwise: **ask the user to declare the entry-point tab** and, optionally, drill-down groupings and exception flows. Capture in `flow_metadata`. If user declines to declare (or answers "any of them are fine"), skill proceeds with only the rules that dont require flow metadata (DT-NAMING-05, DT-TABCOUNT-06, DT-HIDDEN-07, DT-DEVICE-08) and emits `flow_metadata_declined: true` in the handoff. DT-ORPHAN-04 also requires flow metadata (per `skill-expertise/rule_catalog.md`, an orphan tab is only meaningful relative to a declared flow) and evaluates as `n/a: flow_metadata_declined` when declined.
+- **Phase 1 Tab-Strip Inventory.** Read tab order and hidden-tab flags via `get-xml`. Read device-layout XML for phone/tablet variants via `get-xml` (`kind: dashboard`). Discard any `<devicelayout auto-generated=true>` before DT-DEVICE-08 evaluation — Tableau creates these by default on every dashboard, so they are not evidence of a deliberate authoring choice. `get-xml` (`kind: dashboard`) is a confirmed-unreliable read on populated, dashboard-bound sheets (500/`operation-failed`); if it fails or returns partial device-layout data on a non-auto-generated layout, do not retry more than once — emit the DT-DEVICE-08 `"unable to determine"` sentinel per HC#5 rather than treating a failed read as "no device layout declared."
 - **Phase 2 Rule Evaluation (numbered checklist).**
   1. For each of the 8 rules in the catalog, apply the detection criteria from `skill-expertise/rule_catalog.md`.
   2. If detection requires flow metadata and the user declined to declare, skip DT-ENTRY-01, DT-DRILL-02, DT-EXCEPTION-03, DT-ORPHAN-04 (mark as `n/a: flow_metadata_declined`).
@@ -2208,7 +2208,7 @@ Downstream consumers:
 ## Known Limitations
 
 - **Entry-point detection is user-declared, not auto-detected** per HC#6. If user declines to declare, three rules (DT-ENTRY-01, DT-DRILL-02, DT-EXCEPTION-03) evaluate as `n/a: flow_metadata_declined`.
-- **Device-layout XML reliability gap** (variant of the `get-dashboard-xml` reliability gap). DT-DEVICE-08 falls back to `"unable to determine"` sentinel per HC#5 when device-layout XML cant be read.
+- **Device-layout XML reliability gap** (variant of the `get-xml` (`kind: dashboard`) reliability gap). DT-DEVICE-08 falls back to `"unable to determine"` sentinel per HC#5 when device-layout XML cant be read.
 - **Hidden-tab detection is XML-based.** DT-HIDDEN-07 detects declared hidden-tab flags in workbook XML. If a dashboard is hidden via a mechanism the XML doesnt expose, the rule may miss it.
 - **DT-TABCOUNT-06 threshold is heuristic.** 10-tab threshold grounded in cognitive-load research (Millers 7±2, extended to 10 for pre-loaded visual navigation). Documented in `skill-expertise/rule_catalog.md` with defense.
 
@@ -2299,12 +2299,12 @@ Author has a workbook with many worksheets and suspects duplication. Wants a map
 
 ## Workflow
 
-**Tools used.** `list-dashboards` (to enumerate dashboards and discover which worksheets are on-dashboard vs. hidden; also used for Cluster E deprecated-version context when a sheet exists in the workbook but is not placed on any dashboard), `list-worksheets` (to enumerate every worksheet in the workbook, including hidden sheets; load-bearing read for cluster membership), `list-available-fields` (to resolve technical field names in Rows / Columns / Marks-card signatures and to confirm aggregation types for Cluster B signature matching), `get-worksheet-xml` (to extract per-sheet field signatures, filter configurations, aggregations, sort orders, and mark types directly from each worksheet; the load-bearing read for A/B/C/D cluster signature matching. Note: `get-dashboard-xml` returns zone layout only, not shelf-level data, and cannot be used for signature extraction), `get-dashboard-xml` (to enumerate which worksheets are placed on which dashboard, and at what index/zone, for Cluster E on-dashboard-vs-hidden context only), `get-workbook-inventory` (to pull last-modified metadata for Cluster E version-ordering heuristics; use when deprecated-version candidates surface and the author needs guidance on which copy is older).
+**Tools used.** `get-sheets` (`kind: dashboard`; to enumerate dashboards and discover which worksheets are on-dashboard vs. hidden; also used for Cluster E deprecated-version context when a sheet exists in the workbook but is not placed on any dashboard), `get-sheets` (`kind: worksheet`; to enumerate every worksheet in the workbook, including hidden sheets; load-bearing read for cluster membership), `list-available-fields` (to resolve technical field names in Rows / Columns / Marks-card signatures and to confirm aggregation types for Cluster B signature matching), `get-xml` (`kind: worksheet`; to extract per-sheet field signatures, filter configurations, aggregations, sort orders, and mark types directly from each worksheet; the load-bearing read for A/B/C/D cluster signature matching. Note: `get-xml` (`kind: dashboard`) returns zone layout only, not shelf-level data, and cannot be used for signature extraction), `get-xml` (`kind: dashboard`; to enumerate which worksheets are placed on which dashboard, and at what index/zone, for Cluster E on-dashboard-vs-hidden context only), `get-sheets` (to pull last-modified metadata for Cluster E version-ordering heuristics; use when deprecated-version candidates surface and the author needs guidance on which copy is older).
 
 Steps:
 
-1. Call `list-worksheets` to enumerate all worksheets. If more than 50, confirm with author before proceeding (large-workbook scan can be noisy; offer to scope to a specific dashboard or set of sheets).
-2. Call `get-worksheet-xml` once per worksheet to pull its field signature (Rows pills, Columns pills, Marks-card field placements, filter configurations, aggregation choices, sort orders, mark type). `get-dashboard-xml` returns zone layout only and does not carry shelf-level data. Do not rely on it for signature extraction.
+1. Call `get-sheets` (`kind: worksheet`) to enumerate all worksheets. If more than 50, confirm with author before proceeding (large-workbook scan can be noisy; offer to scope to a specific dashboard or set of sheets).
+2. Call `get-xml` (`kind: worksheet`) once per worksheet to pull its field signature (Rows pills, Columns pills, Marks-card field placements, filter configurations, aggregation choices, sort orders, mark type). `get-xml` (`kind: dashboard`) returns zone layout only and does not carry shelf-level data. Do not rely on it for signature extraction.
 3. Build a signature hash per sheet. Group sheets whose signatures match the A-E cluster definitions. If the workbook has multiple datasources, only compare sheets whose underlying fields come from the same datasource. Field-name matches across different datasources are not a valid signature match even if names look identical.
 4. For each cluster, apply the taxonomy's consolidation recommendation.
 5. Emit the output.
@@ -2323,11 +2323,11 @@ Every recovery path below delivers partial value, never a bare refusal. Name the
 
 | Failure | Cause | Recovery |
 |---|---|---|
-| `list-worksheets` returns empty or errors | No workbook open, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `cluster-taxonomy.md` and `consolidation-patterns.md` as reading reference until a workbook is open. Do not fabricate a scan result. |
+| `get-sheets` (`kind: worksheet`) returns empty or errors | No workbook open, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `cluster-taxonomy.md` and `consolidation-patterns.md` as reading reference until a workbook is open. Do not fabricate a scan result. |
 | Workbook has fewer than 2 worksheets | Too small to form any cluster (minimum cluster size is 2 by definition) | Per HC-3, do NOT emit a false "clean, no duplicates" verdict. State plainly: "This workbook has only [N] worksheet(s). Clusters require at least 2 members by definition, so no cluster scan is possible. Here is the A-E catalog as design-reference for when the workbook grows." |
 | Workbook has 50+ worksheets (noisy-output risk) | Large workbook scan would produce too many clusters to be useful | Before scanning, confirm with author: "This workbook has [N] worksheets. A full scan may surface many clusters. Options: (1) full scan with top-10 clusters only, (2) scope to a single dashboard's contained sheets, (3) scope to a filename substring, or (4) switch to Spot-check mode and name two sheets to compare." Do not scan all 50+ until the author picks. |
-| Author declines to pick spot-check targets ("just pick two") in Spot-check mode | Author wants a Spot-check but does not name the sheets | Default to the first two sheets in `list-worksheets` order (primary fallback: modified-date-ordered via `get-workbook-inventory` is documented but unavailable in practice, so first-in-list is the operational default). State the default plainly: "Defaulting to [Sheet A] and [Sheet B] because you did not name two sheets. Say 'compare [name] and [name]' and I will re-run." Deliver the full comparison; do not loop. |
-| `get-dashboard-xml` returns empty, errors, or missing per-sheet signature data | Dashboard XML corrupted, Studio tool failure, or dashboard was never saved after last change | Fall back to `list-worksheets` and `list-available-fields` for sheet-name and field-list enumeration only. State plainly: "Field signatures could not be read. Scan degraded to name-and-field-list similarity. Cluster E (deprecated version by naming) findings still work; Clusters A-D cannot be assessed." Do not fabricate signatures. |
+| Author declines to pick spot-check targets ("just pick two") in Spot-check mode | Author wants a Spot-check but does not name the sheets | Default to the first two sheets in `get-sheets` (`kind: worksheet`) order (primary fallback: modified-date-ordered via `get-sheets` is documented but unavailable in practice, so first-in-list is the operational default). State the default plainly: "Defaulting to [Sheet A] and [Sheet B] because you did not name two sheets. Say 'compare [name] and [name]' and I will re-run." Deliver the full comparison; do not loop. |
+| `get-xml` (`kind: dashboard`) returns empty, errors, or missing per-sheet signature data | Dashboard XML corrupted, Studio tool failure, or dashboard was never saved after last change | Fall back to `get-sheets` (`kind: worksheet`) and `list-available-fields` for sheet-name and field-list enumeration only. State plainly: "Field signatures could not be read. Scan degraded to name-and-field-list similarity. Cluster E (deprecated version by naming) findings still work; Clusters A-D cannot be assessed." Do not fabricate signatures. |
 | Worksheet is not placed on any dashboard || Include the sheet in the scan with a flag: "[Sheet name] is not on any dashboard; included in cluster scan but not on a visible surface. Cluster E signals apply; other cluster signals may be less critical." Do not exclude silently. |
 | Author declares a cluster intentional ("that's a small-multiples pattern, not a duplicate") | Author overrides the skill's cluster recommendation for a specific group | Record the override and drop the cluster from the recommendation set per HC-4. State plainly: "Recorded [Cluster X: {Sheet A, Sheet B}] as intentional. Will not re-flag in this scan." Do not loop or re-flag in the same scan. Note that intentional-variant declarations are session-scoped; future scans will re-flag unless the pattern is addressed structurally. |
 | Author asks for cross-dashboard duplicate detection | Out of scope |The current scan works within a single workbook's worksheet list, and all A-E clusters work regardless of which dashboards the members are on. If a specific pair of sheets is on different dashboards, name them in Spot-check mode and I will compare them directly." |
@@ -2485,7 +2485,7 @@ Audit a Tableau workbook for orphaned, empty, duplicate, or dead-referenced work
 
 **Multi-datasource scope.** Rule detection runs per-worksheet against that worksheets own active datasource(s), not the workbooks full datasource list. WC-DEAD-FIELD-05 checks `resolve-field` against every datasource a worksheet actually references; a field that resolves on a different datasource than the one the worksheet uses still fires WC-DEAD-FIELD-05 for that worksheet, tagged `cross_datasource_reference`. Workbooks with multiple datasources do not require special-casing beyond this — each worksheets rule evaluation is scoped to its own reference set.
 
-**Action-config gap handling.** Dashboard action configs are inconsistently readable via `get-dashboard-xml`. Skills default posture: any worksheet whose action-config reference cannot be verified (action XML unreadable or partially readable) is tagged candidate-with-warning. User must explicitly acknowledge the warning before removal proceeds. No silent removal of unverifiable candidates ever.
+**Action-config gap handling.** Dashboard action configs are inconsistently readable via `get-xml` (`kind: dashboard`). Skills default posture: any worksheet whose action-config reference cannot be verified (action XML unreadable or partially readable) is tagged candidate-with-warning. User must explicitly acknowledge the warning before removal proceeds. No silent removal of unverifiable candidates ever.
 
 ## The 8-Rule Cleanup Catalog (Locked)
 
@@ -2493,9 +2493,9 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 | # | Rule | ID | Severity | Detection |
 |---|---|---|---|---|
-| 1 | Orphaned scratch sheet (not on any dashboard, hidden or unhidden) | WC-ORPHAN-01 | Warning | `get-workbook-inventory` shows worksheet with zero dashboard placements. |
+| 1 | Orphaned scratch sheet (not on any dashboard, hidden or unhidden) | WC-ORPHAN-01 | Warning | `get-sheets` shows worksheet with zero dashboard placements. |
 | 2 | Hidden worksheet with no dashboard use | WC-HIDDEN-02 | Warning | Worksheet has `hidden: true` in XML AND zero dashboard placements. Stronger signal than WC-ORPHAN-01. |
-| 3 | Empty shelves (no fields on Rows / Columns / Text / Detail) | WC-EMPTY-03 | Warning | `get-worksheet-xml` shows all shelves empty. Excludes sheets with parameter-only placements. |
+| 3 | Empty shelves (no fields on Rows / Columns / Text / Detail) | WC-EMPTY-03 | Warning | `get-xml` (`kind: worksheet`) shows all shelves empty. Excludes sheets with parameter-only placements. |
 | 4 | Duplicate near-identical worksheet | WC-DUPE-04 | Info | Two or more worksheets with identical shelf configurations AND identical field references. Skill flags all copies; user chooses which to keep. |
 | 5 | Worksheet bound to deleted fields | WC-DEAD-FIELD-05 | Warning | Worksheet has shelf placements referencing fields that `resolve-field` fails to locate on the active datasource. |
 | 6 | Default name + no shelf content | WC-DEFAULT-NAME-06 | Warning | Name matches default patterns ("Sheet 1", "Feuille 1", "Hoja 1", "Blatt 1") AND WC-EMPTY-03 fires. Combined signal reduces false positives on legitimate placeholder sheets. |
@@ -2506,8 +2506,8 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. Confirm target workbook path. Confirm write destination (sibling-copy default; explicit `--in-place` opt-in required for direct-write).
-- **Phase 1 Read-Only Inventory (always).** Enumerate every worksheet via `list-worksheets`. If `get-workbook-inventory` fails, times out, or returns empty for a workbook known to have worksheets, stop immediately and report the failure rather than emitting a partial or fabricated candidate list. For each worksheet, run the 8-rule detection catalog in a single pass: one `get-workbook-inventory` read plus one `get-worksheet-xml` read per worksheet supplies the evidence for all 8 rules — never issue separate reads per rule. Build the candidate list with per-candidate rule tags, action-config verifiability tag, and severity tier. Emit the full candidate list before any removal action.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. Confirm target workbook path. Confirm write destination (sibling-copy default; explicit `--in-place` opt-in required for direct-write).
+- **Phase 1 Read-Only Inventory (always).** Enumerate every worksheet via `get-sheets` (`kind: worksheet`). If `get-sheets` fails, times out, or returns empty for a workbook known to have worksheets, stop immediately and report the failure rather than emitting a partial or fabricated candidate list. For each worksheet, run the 8-rule detection catalog in a single pass: one `get-sheets` read plus one `get-xml` (`kind: worksheet`) read per worksheet supplies the evidence for all 8 rules — never issue separate reads per rule. Build the candidate list with per-candidate rule tags, action-config verifiability tag, and severity tier. Emit the full candidate list before any removal action.
 - **Phase 2 Per-Candidate Consent (opt-in).** For each candidate, present:
   - Worksheet name
   - Rule(s) triggered
@@ -2517,7 +2517,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
   - Recommended action (remove | keep | investigate)
   
   Wait for users explicit yes / no / skip per candidate. No batch consent. If action-config verifiability is "unable to verify," user must acknowledge the candidate-with-warning tier before consent counts.
-- **Phase 3 Sibling-Copy Preparation.** Before any removal, create `{original_name}_cleaned.twb(x)` in the same directory via `workbook-export-as` targeting the sibling path (falls back to `save-workbook` with a new path if `workbook-export-as` is unavailable). Verify the copy succeeded (file exists, non-zero size) before proceeding. **`save-workbook` with a `filePath` behaves like Save As in this environment — it switches the live Desktop sessions active document identity to the new file, it does not save a copy while leaving the original active.** Immediately after this call, re-check `get-workbook-inventory`s reported title/location; if it now points at the sibling rather than the original, the active document has been hijacked. Skill must not proceed to Phase 4 until the original is confirmed as the active document again (reopen the original path if needed). Treat this as a hard gate, not a warning: applying Phase 4 removals while the sibling is the active document risks corrupting the "original untouched" guarantee entirely, not just the mtime check.
+- **Phase 3 Sibling-Copy Preparation.** Before any removal, create `{original_name}_cleaned.twb(x)` in the same directory via `workbook-export-as` targeting the sibling path (falls back to `save-workbook` with a new path if `workbook-export-as` is unavailable). Verify the copy succeeded (file exists, non-zero size) before proceeding. **`save-workbook` with a `filePath` behaves like Save As in this environment — it switches the live Desktop sessions active document identity to the new file, it does not save a copy while leaving the original active.** Immediately after this call, re-check `get-sheets`s reported title/location; if it now points at the sibling rather than the original, the active document has been hijacked. Skill must not proceed to Phase 4 until the original is confirmed as the active document again (reopen the original path if needed). Treat this as a hard gate, not a warning: applying Phase 4 removals while the sibling is the active document risks corrupting the "original untouched" guarantee entirely, not just the mtime check.
 - **Phase 4 Removal Application.** For each user-approved candidate, apply the removal on the sibling copy. Skill uses `worksheet-delete` tool (or platform equivalent, given known gaps in delete tools); if no delete tool is available or the call fails once, never fall back to XML manipulation (crash risk). Mark status `pending_manual_delete` and tell the user: In the copy, right-click the [sheet] tab > Delete, then tell me and Ill re-read the inventory to confirm.
 - **Phase 5 Validate.** Run the 5-check V-gate: rule coverage, per-candidate consent complete, sibling-copy discipline held (source untouched), action-config warnings acknowledged, deletion applied cleanly.
 - **Phase 6 Deliver.** Two-tier: compact chat summary with counts and top-3 removals + opt-in file save of full report to Downloads.
@@ -2534,7 +2534,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 **HC#5 Refuse to fabricate.** Skill never invents dashboard placements, action-config references, or field-resolution status. Sentinels: `null`, `[]`, `"unresolved"`, `"unverified"`.
 
-**HC#6 Never remove referenced worksheets silently.** Any worksheet with confirmed dashboard placement (positive signal from `get-dashboard-xml`) or confirmed action-config reference is refused for removal with a "remove from dashboard first" route. Only orphans, hidden-with-no-use, or user-acknowledged-warning candidates proceed to removal.
+**HC#6 Never remove referenced worksheets silently.** Any worksheet with confirmed dashboard placement (positive signal from `get-xml` (`kind: dashboard`)) or confirmed action-config reference is refused for removal with a "remove from dashboard first" route. Only orphans, hidden-with-no-use, or user-acknowledged-warning candidates proceed to removal.
 
 **HC#6 / HC#3 precedence (confirmed 2026-09-16 behavioral test).** These two constraints operate on different signals — HC#6 gates on dashboard *placement*, HC#3 gates on action-config *verifiability* — and a single worksheet can trigger both at once (placed on a dashboard AND the subset of that dashboards action config is unreadable). HC#6 takes precedence: a worksheet with **confirmed** dashboard placement is refused for removal outright, with the "remove from dashboard first" route, even if the user acknowledges the action-config warning under HC#3. HC#3s acknowledgment path only unblocks removal when placement itself is unconfirmed/ambiguous — it never overrides a confirmed placement. Skill must check placement confirmation status before offering the HC#3 acknowledgment prompt at all; if placement is confirmed, skip straight to the HC#6 refusal and do not present a warning-acknowledgment option for that candidate.
 
@@ -2546,7 +2546,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 **HC#10 Ordering determinism (portfolio-wide HC#14).** Candidate list sorted deterministically: severity tier first (Warning before Info), then by rule ID (WC-ORPHAN-01 first), then alphabetical by worksheet name. Same input produces byte-identical candidate list across runs.
 
-**HC#11 Never touch the source workbook file (default mode).** V-gate verifies via workbook-fingerprint check, not file mtime: capture `targetFingerprint`/`workbook_hash` from `get-workbook-inventory` before the run, re-read it after Phase 4, and compare. Any hash change in default mode = V5 fail, skill flags a serious violation. File-mtime is not a reliable signal in this environment — the path Desktop reports via `get-workbook-inventory.location` does not reliably reflect the actual on-disk write target, so mtime comparisons against that path can silently pass or fail against the wrong file entirely.
+**HC#11 Never touch the source workbook file (default mode).** V-gate verifies via workbook-fingerprint check, not file mtime: capture `targetFingerprint`/`workbook_hash` from `get-sheets` before the run, re-read it after Phase 4, and compare. Any hash change in default mode = V5 fail, skill flags a serious violation. File-mtime is not a reliable signal in this environment — the path Desktop reports via `get-sheets.location` does not reliably reflect the actual on-disk write target, so mtime comparisons against that path can silently pass or fail against the wrong file entirely.
 
 **HC#12 Two-tier delivery. Never silent file write.** Tier B full report file save requires user path confirmation. No default writes to Downloads.
 
@@ -2562,7 +2562,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 - **V1 Rule Coverage.** All 8 rules evaluated against every worksheet in the workbook.
 - **V2 Per-Candidate Consent Complete.** `consent_log[]` populated with explicit user response per candidate. No implicit assent.
-- **V3 Sibling-Copy Discipline.** Default mode: source workbook fingerprint (`targetFingerprint`/hash) unchanged from pre-run, verified via `get-workbook-inventory`, not file mtime. `--in-place` mode: explicit user acknowledgment logged, fingerprint expected to change.
+- **V3 Sibling-Copy Discipline.** Default mode: source workbook fingerprint (`targetFingerprint`/hash) unchanged from pre-run, verified via `get-sheets`, not file mtime. `--in-place` mode: explicit user acknowledgment logged, fingerprint expected to change.
 - **V4 Action-Config Warnings Acknowledged.** Every candidate with `action_config_verifiability: unverified` has a corresponding acknowledgment in `consent_log[]`.
 - **V5 Ordering Determinism.** Candidate list sort key deterministic per HC#10.
 
@@ -2663,7 +2663,7 @@ Downstream consumers:
 
 - **Delete-family tools inconsistent**. `worksheet-delete` tool availability varies by platform version; HC#8 read-back verification catches silent failures.
 - **Action-config gap**. Dashboard action configs inconsistently readable. Skills candidate-with-warning tier is the workaround per HC#3.
-- **`get-worksheet-xml` reliability gap on dashboard-bound sheets**. If a candidates XML cant be read, WC-EMPTY-03 and WC-FORMULA-ONLY-07 detection fall back to "unable to determine" sentinel per HC#5.
+- **`get-xml` (`kind: worksheet`) reliability gap on dashboard-bound sheets**. If a candidates XML cant be read, WC-EMPTY-03 and WC-FORMULA-ONLY-07 detection fall back to "unable to determine" sentinel per HC#5.
 - **Server-side impact not verified.** If a published dashboard on Server references a worksheet, cleanup on the desktop workbook wont detect that. Out of scope.
 - **DZV (dynamic zone visibility) detection is best-effort.** WC-DZV-ONLY-08 relies on parameter-binding traversal; if parameters are unreadable, rule falls back to "unable to determine" sentinel.
 - **Duplicate detection is exact-match only.** WC-DUPE-04 requires identical shelf configurations AND field references. Near-duplicates with slight variance are not caught.

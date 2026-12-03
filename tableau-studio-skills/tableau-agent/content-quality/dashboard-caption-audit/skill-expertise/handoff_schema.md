@@ -28,7 +28,7 @@ finding_counts:
   info: {N}
 unscanned_dashboards:
   - dashboard_name: {name}
-    reason: {short_string, e.g. "get-dashboard-xml returned partial results"}
+    reason: {short_string, e.g. "get-xml (kind=dashboard) returned partial results"}
 routing:
   desktop_spellcheck: {true | false}
   format_drift_scanner: {true | false}

@@ -38,7 +38,7 @@ Built for the situation where you inherit or open someone else's workbook and se
 ## What you'll need
 
 - Tableau Studio with the workbook you want explained already open
-- The MCP tools this skill uses: `get-workbook-inventory`, `get-worksheet-xml`, `get-dashboard-xml`, `list-available-fields`, `search-workbook-fields`
+- The MCP tools this skill uses: `get-sheets`, `get-xml` (`kind: worksheet` or `kind: dashboard`), `list-available-fields`, `search-workbook-fields`
 - Optional: a metric dictionary from `data-scribe` in the same folder as the workbook. If present, this skill will reference it for field meaning rather than re-deriving.
 
 ## Example walkthrough
@@ -93,7 +93,7 @@ Brief mode is the default. If there's more depth worth covering, the skill offer
 
 ## Troubleshooting
 
-- **"It's not finding my sheet."** The skill checks `get-workbook-inventory` first. If the name doesn't match exactly, it lists close matches. Confirm the sheet name in Tableau's tab bar and try again.
+- **"It's not finding my sheet."** The skill checks `get-sheets` first. If the name doesn't match exactly, it lists close matches. Confirm the sheet name in Tableau's tab bar and try again.
 - **"Shelf detail says 'incomplete due to known platform gap.'"** This is the dashboard-bound member sheet issue. Not a skill failure. Open the member sheet directly (not from the dashboard tab) and run the skill against it for full detail.
 - **"It says a Set's membership can't be verified."** Correct behavior. Sets are opaque to every field-resolution tool in this environment. Ask the workbook author for the Set's condition, or open the Set definition in Tableau Studio to inspect it manually.
 - **"The output is shorter than I expected."** Brief mode is the default. Say "give me the full long-form" or accept the offer at the end of the response.

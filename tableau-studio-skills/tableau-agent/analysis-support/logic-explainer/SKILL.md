@@ -37,14 +37,14 @@ Explain the construction logic behind a worksheet or dashboard — not just whic
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Confirm target sheet/dashboard exists; workbook file location if a file output is requested. |
-| `get-worksheet-xml` | Shelves, encodings, filters, sorts, mark type for a worksheet. |
-| `get-dashboard-xml` | Zones, member worksheets, actions, parameters exposed at the dashboard level, dynamic zone visibility. |
+| `get-sheets` | Confirm target sheet/dashboard exists; workbook file location if a file output is requested. |
+| `get-xml` (`kind: worksheet`) | Shelves, encodings, filters, sorts, mark type for a worksheet. |
+| `get-xml` (`kind: dashboard`) | Zones, member worksheets, actions, parameters exposed at the dashboard level, dynamic zone visibility. |
 | `list-available-fields` (verbosity: full) | Calc `formula` text — primary source for explaining LOD/table-calc/conditional logic. Reuse this over XML parsing, same as `data-scribe`. |
 | `search-workbook-fields` | Trace where a field/calc is used elsewhere, to explain cross-sheet dependencies on a dashboard. |
 | Write | Only if the user asks for a saved file (see Output Modes). |
 
-**Sequencing and batching:** For a worksheet: `get-worksheet-xml` and `list-available-fields` are independent — issue together. For a dashboard: call `get-dashboard-xml` first (its the prerequisite for knowing which member sheets exist), then issue each member sheets `get-worksheet-xml`/`list-available-fields` pair together, since member sheets are independent of each other.
+**Sequencing and batching:** For a worksheet: `get-xml` (`kind: worksheet`) and `list-available-fields` are independent — issue together. For a dashboard: call `get-xml` (`kind: dashboard`) first (its the prerequisite for knowing which member sheets exist), then issue each member sheets `get-xml` (`kind: worksheet`)/`list-available-fields` pair together, since member sheets are independent of each other.
 
 ***
 
@@ -58,9 +58,9 @@ Explain the construction logic behind a worksheet or dashboard — not just whic
    - **`[Confidence: Low]`** — none of the three: generic field names (`Calculation4`), no matched idiom, opaque formula. State the guess is closer to a cleaned-up mechanical description than a true inference.
    Never state a Low or Medium inference as settled fact. High-confidence claims can be stated plainly without a tag.
 4. **Scope is one worksheet or one dashboard per run.** For a dashboard, explain the dashboard-level layer (actions, parameters shared across sheets, dynamic zone visibility) plus a condensed pass over each member worksheets own logic — not a full standalone report per member sheet (thats this skill run once per sheet, on request).
-5. **Formula source priority:** use `list-available-fields`s `formula` field first. Only fall back to `get-worksheet-xml`/`get-dashboard-xml` parsing if a formula comes back blank.
+5. **Formula source priority:** use `list-available-fields`s `formula` field first. Only fall back to `get-xml` (`kind: worksheet` or `kind: dashboard`) parsing if a formula comes back blank.
 6. **Dont re-explain field meaning.** If a metric dictionary from `data-scribe` exists next to the workbook (`[datasource]_metric_dictionary.md/.txt`), you may reference it for a fields meaning rather than re-deriving it — but your job is still the *construction logic*, not the field glossary.
-7. **`get-worksheet-xml` is unreliable on populated, dashboard-bound sheets (documented 500/`operation-failed` gap).** When explaining a dashboards member worksheets in Phase 1, if a member sheets `get-worksheet-xml` call fails, do not treat this as a generic tool error: fall back to `list-available-fields` formula text plus whatever shelf/action hints the dashboard XML itself exposes, and say plainly in the output that shelf/filter detail for that specific sheet is incomplete due to a known tool reliability gap — dont retry it more than once.
+7. **`get-xml` (`kind: worksheet`) is unreliable on populated, dashboard-bound sheets (documented 500/`operation-failed` gap).** When explaining a dashboards member worksheets in Phase 1, if a member sheets `get-xml` (`kind: worksheet`) call fails, do not treat this as a generic tool error: fall back to `list-available-fields` formula text plus whatever shelf/action hints the dashboard XML itself exposes, and say plainly in the output that shelf/filter detail for that specific sheet is incomplete due to a known tool reliability gap — dont retry it more than once.
 8. **Sets are invisible to every field-resolution tool in this environment.** If a filter or action appears to reference a Set, you cannot enumerate its members or confirm its condition logic via any tool — explain what a Set of that shape typically does (per the pattern library) but state plainly that its actual membership/condition cannot be verified from here, rather than asserting it as fact.
 
 ***
@@ -75,7 +75,7 @@ Scan this block before delivering. These are the failure modes most likely to sl
 - **Stating an inference as settled fact.** Any non-trivial inference needs a three-tier confidence tag (Hard Constraint #3): `[Confidence: High]` when name AND idiom AND formula agree, `[Confidence: Medium]` when only one signal is present, `[Confidence: Low]` when none. This LOD prevents double-counting without evidence is a guess dressed as truth.
 - **Silence on hidden filters.** Silence reads as nothing is hidden. Every explanation must include a hidden-filter line, either disclosing whats hidden (context filter, data source filter, extract filter, hardcoded True/False gate) or stating explicitly no hidden filters — every scope narrowing on this view has a visible control. Phase 2 requires this.
 - **Re-explaining what a field MEANS instead of what the construction is DOING.** If your explanation reads like a field glossary entry, you have drifted into data-scribes job. Reroute to the connective tissue: how this field, filter, calc, and action work together on this specific sheet.
-- **Retrying a failing dashboard-bound `get-worksheet-xml` more than once.** Known platform gap (Hard Constraint #7). Fall back to `list-available-fields` plus dashboard-XML hints and note the incomplete detail; do not burn calls on the same failing read.
+- **Retrying a failing dashboard-bound `get-xml` (`kind: worksheet`) more than once.** Known platform gap (Hard Constraint #7). Fall back to `list-available-fields` plus dashboard-XML hints and note the incomplete detail; do not burn calls on the same failing read.
 - **Offering to fix something.** Read-only, always (Hard Constraint #1). If something looks broken, flag it and defer to an authoring skill. Never propose the calc rewrite yourself.
 
 ***
@@ -91,7 +91,7 @@ Scan this block before delivering. These are the failure modes most likely to sl
 **Long-form: offer, dont default.** Trigger a full breakdown only when the user asks for the full explanation, everything, walk me through all of it, or accepts the offer above. Before writing a file, ask **plain text (.txt) or Markdown (.md)** — same convention as `data-scribe`; dont default silently to one.
 
 - If they want the long version **in chat**, use the full structure from `skill-expertise/output_template.md` inline, still ordered by reading priority (marks/KPIs first, then filters, then calc logic, then interactions).
-- If they want a **file**, assemble the same template, write it next to the workbook (path from `get-workbook-inventory`), default filename `[sheet-or-dashboard-name]_logic_explainer.md` (or `.txt`), and report the path plus a one-line summary — dont also paste the full content into chat once its saved.
+- If they want a **file**, assemble the same template, write it next to the workbook (path from `get-sheets`), default filename `[sheet-or-dashboard-name]_logic_explainer.md` (or `.txt`), and report the path plus a one-line summary — dont also paste the full content into chat once its saved.
 
 **Never produce the long-form output unprompted.** The chat-brief version is always the first response; length is opt-in.
 
@@ -101,12 +101,12 @@ Scan this block before delivering. These are the failure modes most likely to sl
 
 ### Phase 0 — Scope
 1. Identify the target from context (active sheet/dashboard) or ask if ambiguous which sheet/dashboard.
-2. Confirm it exists via `get-workbook-inventory` or `list-worksheets`/`list-dashboards`. **If `get-workbook-inventory` was already called earlier in this session (e.g., by data-scribe or workbook-auditor), reuse its output rather than re-calling — the workbook shape does not change mid-session unless the user has been authoring.**
+2. Confirm it exists via `get-sheets`. **If `get-sheets` was already called earlier in this session (e.g., by data-scribe or workbook-auditor), reuse its output rather than re-calling — the workbook shape does not change mid-session unless the user has been authoring.**
 
 ### Phase 1 — Inventory
-For a worksheet: read `get-worksheet-xml` for shelves (Rows/Cols), encodings (color/size/text/detail/tooltip), filters, sorts, mark type. Pull calc formulas for anything calc-backed via `list-available-fields`.
+For a worksheet: read `get-xml` (`kind: worksheet`) for shelves (Rows/Cols), encodings (color/size/text/detail/tooltip), filters, sorts, mark type. Pull calc formulas for anything calc-backed via `list-available-fields`.
 
-For a dashboard: read `get-dashboard-xml` for zones/member sheets, actions (filter/highlight/parameter/URL), parameters surfaced at the dashboard level, dynamic zone visibility rules. Then run a condensed Phase 1 on each member worksheet: `get-worksheet-xml` for shelves/mark, and `list-available-fields` for every calc-backed field on that sheets shelves — always, not only when `get-worksheet-xml` fails (per Hard Constraint #7 for the failure case specifically).
+For a dashboard: read `get-xml` (`kind: dashboard`) for zones/member sheets, actions (filter/highlight/parameter/URL), parameters surfaced at the dashboard level, dynamic zone visibility rules. Then run a condensed Phase 1 on each member worksheet: `get-xml` (`kind: worksheet`) for shelves/mark, and `list-available-fields` for every calc-backed field on that sheets shelves — always, not only when `get-xml` (`kind: worksheet`) fails (per Hard Constraint #7 for the failure case specifically).
 
 **Multi-datasource dashboards:** if member sheets pull from more than one datasource, group constructs by source datasource in the inventory and note any cross-datasource actions (parameter or filter actions bridging sheets on different sources) as first-class interactions in Phase 3 — they are the most common source of why isnt this filtering confusion on inherited dashboards.
 
@@ -137,9 +137,9 @@ For each action: source sheet → target (sheet/parameter/set) → what selectin
 
 | Failure | Recovery |
 |---|---|
-| `get-workbook-inventory`/`list-worksheets`/`list-dashboards` finds no matching sheet | Tell the user the name wasnt found and list close matches if any. |
-| `get-worksheet-xml`/`get-dashboard-xml` fails or times out (generic) | Report the read failure plainly; dont retry blind more than once. |
-| `get-worksheet-xml` fails specifically on a dashboards member worksheet | Known reliability gap (populated, dashboard-bound sheets). Fall back to `list-available-fields` formula text plus dashboard-XML hints per Hard Constraint #7; note in the output that shelf/filter detail for that sheet is incomplete. Dont retry more than once. |
+| `get-sheets` finds no matching sheet | Tell the user the name wasnt found and list close matches if any. |
+| `get-xml` (`kind: worksheet` or `kind: dashboard`) fails or times out (generic) | Report the read failure plainly; dont retry blind more than once. |
+| `get-xml` (`kind: worksheet`) fails specifically on a dashboards member worksheet | Known reliability gap (populated, dashboard-bound sheets). Fall back to `list-available-fields` formula text plus dashboard-XML hints per Hard Constraint #7; note in the output that shelf/filter detail for that sheet is incomplete. Dont retry more than once. |
 | A filter/action appears to reference a Set | Sets are invisible to field-resolution tools. Explain the likely pattern per the library, but state plainly that membership/condition cant be verified from here — never assert it as confirmed. |
 | Datasource disconnected mid-workflow | Report the disconnect plainly and pause — do not attempt to explain a partial read as if it were complete. Ask the user to reconnect before continuing. |
 | Field-level permission denial (RLS) blocks a field or calc formula | Explain what CAN be seen at the construct level (shelf/encoding position); note that formula/logic detail is unavailable due to row-level security rather than a tool failure. |

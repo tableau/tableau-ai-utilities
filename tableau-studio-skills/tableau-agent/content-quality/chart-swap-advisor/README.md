@@ -65,7 +65,7 @@ Emits `chart_swap_recommendation/1` per the locked schema. Consumed by `workshee
 - One worksheet per run. Batching is refused.
 - Cannot verify visual result. Sees mark type and shelf placement, not rendered output.
 - Cannot detect chart-type issues that require pixel-level judgment (label overlap, contrast, spacing).
-- `get-worksheet-xml` reliability on dashboard-bound populated sheets. Fallback to `list-available-fields` + dashboard-XML hints.
+- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets. Fallback to `list-available-fields` + dashboard-XML hints.
 
 ## Distribution
 

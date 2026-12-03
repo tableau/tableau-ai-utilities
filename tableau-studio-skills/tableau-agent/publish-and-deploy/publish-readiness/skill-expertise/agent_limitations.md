@@ -12,7 +12,7 @@ Comprehensive reference of confirmed platform constraints. Every item below was 
 | No view-fit command | Cannot set Standard / Fit Width / Fit Height / Entire View programmatically. | Give recommendations by chart type with exact menu paths (right-click sheet on dashboard > Fit > [value]). |
 | No dashboard canvas-size command | Cannot set fixed width x height. | Manual instruction: Dashboard > Size > Fixed > [dimensions]. |
 | No visual/screenshot capability | Agent cannot see a rendered chart or dashboard. Any spacing, clipping, or contrast judgment requires human confirmation. | Always ask the user to verify visual results. |
-| Raw dashboard XML is not a safe workaround | Required tools (get-workbook-xml, apply-workbook, apply-dashboard-with-viewpoints) aren't exposed. Documented hard-crash risk can wipe the whole workbook. | Do not attempt XML-based assembly under any circumstances. |
+| Raw dashboard XML is not a safe workaround | `get-xml` with no kind (whole workbook), `apply-workbook` and `apply-dashboard` are available, but dashboard applies can silently drop containers, headers and zone names, and there's a documented hard-crash risk that can wipe the workbook. | Don't build or rearrange dashboards through XML. Give step-by-step Studio instructions instead. |
 
 **Result:** All dashboard assembly is instructions-only, with no exception for even simple "just place these existing sheets" requests.
 
@@ -37,7 +37,7 @@ Comprehensive reference of confirmed platform constraints. Every item below was 
 
 | Limitation | Impact | Workaround |
 |-----------|--------|------------|
-| `get-worksheet-xml` 500s on dashboard-bound sheets | Repeatedly fails with 500/operation-failed errors on sheets placed on a dashboard with real data. Not a one-off. | Avoid calling on dashboard-bound sheets. Fall back to field-usage inference. Note "not checked" for affected sheets. |
+| `get-xml` (`kind: worksheet`) 500s on dashboard-bound sheets | Repeatedly fails with 500/operation-failed errors on sheets placed on a dashboard with real data. Not a one-off. | Avoid calling on dashboard-bound sheets. Fall back to field-usage inference. Note "not checked" for affected sheets. |
 | `build-and-apply-worksheet` causes calc corruption | Confirmed across 3 independent test runs on datasources with parameter-referencing calcs. Corruption is invisible to formula-text readback (formula reads back unchanged while live behavior is broken). | Hard-stop: never call worksheet-shelf-mutating tools on datasources with parameter-referencing calcs. |
 | Whole-workbook preflight validation returns cached errors | Can produce a static error list unrelated to what's being built. A KPI bound to an unrelated datasource produced errors referencing fields from a different datasource. | Test against an unrelated datasource before concluding workbook corruption. Suspected validator bug. |
 | `apply-worksheet` intermittently flaky | Can hang behind a blocked Desktop dialog, not just fail cleanly. | Use one-shot builds (`build-and-apply-worksheet`) as default; batch as fallback. Check for blocking modal if call hangs. |

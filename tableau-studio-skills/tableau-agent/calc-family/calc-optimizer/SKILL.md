@@ -71,7 +71,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` — Phase 1 (verify all referenced fields exist; resolve AGG-flag for each).
 - `resolve-field` — Phase 1 (resolve derivation prefix per field's actual AGG-flag; never string-match the formula).
 - `author-calc` — Phase 5 (author the optimized calc).

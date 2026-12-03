@@ -7,7 +7,7 @@ description: "Use when the user says 'Join or relationship?', 'why is my measure
 
 ## When to use (full trigger detail)
 
-Recommend join versus relationship, grain, and cardinality choices for a multi-table Tableau data source. Advisory-only. Reads workbook via list-workbook-datasources, list-available-fields, and get-summary-data. Diagnoses row-explosion and fanning risk against measures actually placed on shelves. Scoped to two-table pairs. Triggers on recommend relationships, join or relationship, why is my measure doubling, grain check, cardinality check, fanning problem. Do NOT trigger for connection setup (use data-source-connector), row-level data quality (use data-quality-review), LOD calc authoring (use calc-writer), model documentation (use data-model-documenter), or change tracking (use workbook-auditor).
+Recommend join versus relationship, grain, and cardinality choices for a multi-table Tableau data source. Advisory-only. Reads workbook via get-datasources, list-available-fields, and get-summary-data. Diagnoses row-explosion and fanning risk against measures actually placed on shelves. Scoped to two-table pairs. Triggers on recommend relationships, join or relationship, why is my measure doubling, grain check, cardinality check, fanning problem. Do NOT trigger for connection setup (use data-source-connector), row-level data quality (use data-quality-review), LOD calc authoring (use calc-writer), model documentation (use data-model-documenter), or change tracking (use workbook-auditor).
 
 ## Purpose
 
@@ -52,7 +52,7 @@ Do NOT trigger on: connecting to a new data source (`data-source-connector`); da
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (enumerate DS, table count).
+- `get-datasources` — Phase 0 (enumerate DS, table count).
 - `list-available-fields` (verbosity: full) — Phase 1 (enumerate fields, detect candidate keys).
 - `get-summary-data` — Phase 2 (sample uniqueness ratios for cardinality inference).
 
@@ -86,7 +86,7 @@ Above the threshold, report cardinality as verified with the actual COUNTD/COUNT
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. If the users prompt already names two specific tables from that data source, treat that as satisfying the Phase 5 pick two narrowing and proceed directly to Phase 1 on that pair — do not refuse. Otherwise, if three+ tables, execute N-table refusal (Phase 5). If single table, execute single-table refusal per Edge-Case Boundary.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If the users prompt already names two specific tables from that data source, treat that as satisfying the Phase 5 pick two narrowing and proceed directly to Phase 1 on that pair — do not refuse. Otherwise, if three+ tables, execute N-table refusal (Phase 5). If single table, execute single-table refusal per Edge-Case Boundary.
 2. **Phase 1 Inventory.** Batch-call `list-available-fields` (verbosity: full) for both tables in one pass. Detect candidate keys per Key-Detection Rules precedence table. Before recommending a new LOD fix later in the workflow, scan existing calcs for one whose formula already matches an F-patterns fix signature (e.g., contains `FIXED` plus the candidate key field). If a matching calc already exists, report it instead of proposing a duplicate, and route to `calc-writer` only if the existing calc needs to be verified or adjusted.
 3. **Phase 2 Cardinality Inference.** Batch two `get-summary-data` calls (one per table side) to compute COUNTD/COUNT ratios. Classify each side as one or many. Cardinality is the product.
 4. **Phase 2.5 Partial-Sampling Recovery.** If sampling fails partway (extract disconnect, tool timeout on one side, empty return on either side):
@@ -158,7 +158,7 @@ This skill may ship without the skills it hands off to (`calc-writer`, `calc-deb
 | Composite-key detection | Refuse per Edge-Case Boundary. Route to manual join-config docs. |
 | User asks to just fix it | Refuse: Desktop UI action, not tool-accessible. Here are the steps. |
 | User asks to create a new data source relating table A to table B (same or different sources) | Capability gap in the agent, not a Tableau limitation. State that plainly. Give exact Desktop steps (**Data > New Data Source**, add each table, relate on the named key) with table and field names in bold. Offer to read the workbook back once the user is done. Report the turn as Blocked, not Done. |
-| Named table or data source is not in `list-workbook-datasources` | Do not conclude it is unreachable. Ask where it lives (file path, published data source name, or another workbook) before anything else. |
+| Named table or data source is not in `get-datasources` | Do not conclude it is unreachable. Ask where it lives (file path, published data source name, or another workbook) before anything else. |
 | A handoff target skill is not available | Degrade gracefully per Handoff Availability: give the next step inline, do not name the missing skill, still render every template section. |
 | About to describe a gap | Say "I couldn't find a command for that", never "Tableau can't do that". One empty search does not prove a feature is absent. |
 | User asks for the LOD calc | Route to `calc-writer` by exact slug with the verbatim trigger phrase and F-pattern name. |

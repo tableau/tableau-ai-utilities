@@ -36,7 +36,7 @@ Scans every dashboard, worksheet, and text object in an open Tableau workbook fo
 ## What you'll need
 
 - Tableau Studio with the target workbook open
-- Every relevant dashboard and worksheet accessible via `get-dashboard-xml` and `get-worksheet-xml`
+- Every relevant dashboard and worksheet accessible via `get-xml` (`kind: dashboard` or `kind: worksheet`)
 - A Downloads path or user-specified folder for the optional file output
 
 ## Example walkthrough
@@ -93,7 +93,7 @@ Save full report to file?
 
 ## Troubleshooting
 
-- **"get-worksheet-xml failed on dashboard-bound sheet"** then hits a known reliability gap on dashboard-bound worksheets. Skill emits `"unresolved: xml-read-failed"` per HC#7 and continues. That one sheet's caption findings will be missing; the rest of the audit is intact.
+- **"get-xml (kind=worksheet) failed on dashboard-bound sheet"** then hits a known reliability gap on dashboard-bound worksheets. Skill emits `"unresolved: xml-read-failed"` per HC#7 and continues. That one sheet's caption findings will be missing; the rest of the audit is intact.
 - **"Placeholder title text not caught"** then the placeholder pattern is outside DC-TITLE-08's regex.
 - **"Default name not caught in language X"** then the locale isn't in the four-language regex list. English, French, Spanish, German covered.
 - **"Save aborted, no path confirmed"** then HC#12 blocked a silent file write. Confirm a Downloads path when prompted.

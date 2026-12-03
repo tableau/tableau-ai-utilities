@@ -23,7 +23,7 @@
 
 **Image required.** Paste a screenshot of the dashboard. Skill asks if missing. If your dashboard scrolls beyond one screen (aspect ratio 2:1+), paste the top half and the skill will offer per-section re-runs.
 
-**Workbook open (optional).** If your workbook is open, the skill pulls dashboard structure via `get-dashboard-xml` to sharpen chart-type and layout scoring. If closed, the skill runs image-only.
+**Workbook open (optional).** If your workbook is open, the skill pulls dashboard structure via `get-xml` (`kind: dashboard`) to sharpen chart-type and layout scoring. If closed, the skill runs image-only.
 
 **Ethics first.** Every run starts with an ethics-and-privacy gatekeeper. Critical violations cap the score at 59/100. Warning violations cap at 79/100. Info observations don't cap.
 

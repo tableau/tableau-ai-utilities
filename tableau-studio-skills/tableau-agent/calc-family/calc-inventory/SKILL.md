@@ -56,7 +56,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 | Very wide data source (>100 fields, unrelated to calc count) | Batch `list-available-fields` in ~10-field groups with inline progress notes; locked threshold is field count > 30. Same discipline as calc-linter. |
 | Multi-source workbook, user explicitly opts into cataloging all data sources in one run | HC#1 sequential-mode opt-in: after the clarifier, if the user confirms all of them, run Phase 0-7 sequentially per data source (one inventory + one handoff per DS, never merged into a single cross-DS entry list). Announce which DS is being processed before each pass. Default without explicit opt-in remains one DS per run. |
 | Style/perf/complexity flag heuristics come from `skill-expertise/style_catalog.md` and `skill-expertise/performance_hierarchy.md` | Read-only reference; never redefine or extend those catalogs mid-run. Cite rule IDs (S-*, PA-*) directly. |
-| Usage-metadata tool unavailable (`get-workbook-inventory` returns error) | Proceed without usage data. Flag each calcs `usage` block as `unavailable_this_run: true` and note in handoff `notes`. Do not fabricate placements. |
+| Usage-metadata tool unavailable (`get-sheets` returns error) | Proceed without usage data. Flag each calcs `usage` block as `unavailable_this_run: true` and note in handoff `notes`. Do not fabricate placements. |
 
 ## Hard Constraints
 
@@ -75,10 +75,10 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS; multi-source ambiguity fires HC#1 clarifier).
+- `get-datasources` — Phase 0 (identify target DS; multi-source ambiguity fires HC#1 clarifier).
 - `list-available-fields` — Phase 1 (enumerate every calc; verbosity full to capture formula, type, AGG-flag, references). Locked threshold: batch calls in ~10-field groups with inline progress notes whenever the data sources field count exceeds 30. Below 30, single call.
 - `resolve-field` — Phase 2 (resolve derivation prefix per calcs actual AGG-flag; never string-match the formula).
-- `get-workbook-inventory` — Phase 3 (dashboard references only; it returns worksheet↔datasource associations, not per-field shelf placement).
+- `get-sheets` — Phase 3 (dashboard references only; it returns worksheet↔datasource associations, not per-field shelf placement).
 - `search-workbook-fields` — Phase 3 (shelf placements: returns explicit Rows/Columns/Marks placement per field across worksheets). Optional. If either tool is unavailable, note `usage.unavailable_this_run: true` for the affected sub-field and proceed.
 - No file writes. Skill is compute-only; downstream consumers write if desired.
 
@@ -89,7 +89,7 @@ Full schema in `skill-expertise/catalog_schema.md`. Summary of required fields p
 - **Identity:** `calc_name`, `calc_type` (row_level / aggregate / lod_fixed / lod_include / lod_exclude / table_calc), `formula`, `return_type`.
 - **Reference graph:** `references.fields`, `references.parameters` (cited), `references.sets` (cited), `references.hierarchies` (cited), `references.nested_calcs`.
 - **Style/perf/complexity flags:** `style_violations` (list of S-* rule IDs from calc-linters catalog, with severity), `perf_advisory_flags` (list of PA-* flags from calc-optimizers catalog), `complexity` (`line_count`, `branch_depth`, `nested_lod_depth`).
-- **Usage:** `usage.shelf_placements` (count, from `search-workbook-fields`), `usage.dashboards` (list of dashboard names, from `get-workbook-inventory`), `usage.flag` (`unused` / `low_usage` / `in_use`).
+- **Usage:** `usage.shelf_placements` (count, from `search-workbook-fields`), `usage.dashboards` (list of dashboard names, from `get-sheets`), `usage.flag` (`unused` / `low_usage` / `in_use`).
 
 Every catalog entry has all required fields populated. Missing values sentinel to `null`, `[]`, or `unavailable_this_run` per HC#8. Never blank.
 
@@ -98,7 +98,7 @@ Every catalog entry has all required fields populated. Missing values sentinel t
 - **Phase 0.** Identify target data source. Multi-source ambiguity fires HC#1 clarifier.
 - **Phase 1.** Enumerate every calc via `list-available-fields` (verbosity: full). Batch in ~10-field groups with inline progress notes. Record name, formula, type, AGG-flag, and raw reference list per calc.
 - **Phase 2.** Resolve derivation prefix per calc via `resolve-field`. Classify `calc_type` and `return_type`. Build the reference graph across the whole inventory (nested-calc references, parameters, sets, hierarchies).
-- **Phase 3.** Fetch dashboard references via `get-workbook-inventory` and shelf-placement counts via `search-workbook-fields`. Derive `usage.flag` from both. If either tool is unavailable, mark `usage.unavailable_this_run: true` and proceed.
+- **Phase 3.** Fetch dashboard references via `get-sheets` and shelf-placement counts via `search-workbook-fields`. Derive `usage.flag` from both. If either tool is unavailable, mark `usage.unavailable_this_run: true` and proceed.
 - **Phase 4.** Apply flag heuristics: run each calc through `skill-expertise/style_catalog.md` and `skill-expertise/performance_hierarchy.md` (read-only reference; never extend). Record `style_violations` and `perf_advisory_flags` per calc.
 - **Phase 5.** Compute `complexity` per calc (line count, branch depth, nested LOD depth) from the formula text.
 - **Phase 6.** Reconcile batched results into a single deduplicated inventory. Run the 3-check V-gate (all fields populated, batches reconciled, reference-graph consistent).
@@ -164,11 +164,11 @@ Emits `calc_inventory_handoff/1` unprompted after every delivery, including empt
 - `unused_calcs` (list of calc names; may be empty)
 - `cycle_report` (list of detected cycles; may be empty)
 - `batching_method` (`single_pass` / `paginated_20` / `paginated_20_plus_field_batching`)
-- `usage_metadata_available` (true/false; based on `get-workbook-inventory` availability this run)
+- `usage_metadata_available` (true/false; based on `get-sheets` availability this run)
 
 ## Refuse to Fabricate
 
-Never invent a calc entry. Never invent a rule ID outside calc-linters or calc-optimizers locked catalogs. Never estimate usage without live `get-workbook-inventory` data. Never act on calcs (no author, no edit, no delete). Never mark a calc as unused without confirming zero shelf placements AND zero downstream calc references.
+Never invent a calc entry. Never invent a rule ID outside calc-linters or calc-optimizers locked catalogs. Never estimate usage without live `get-sheets` data. Never act on calcs (no author, no edit, no delete). Never mark a calc as unused without confirming zero shelf placements AND zero downstream calc references.
 
 ## Graceful Degradation
 

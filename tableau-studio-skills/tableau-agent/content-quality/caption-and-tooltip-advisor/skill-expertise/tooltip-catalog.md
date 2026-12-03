@@ -14,7 +14,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 
 **Rule.** Axis labels, tooltip rows, or caption references of the form `SUM(X)`, `AVG(X)`, `COUNTD(X)`, `AGG(X)` left in the raw field format rather than rewritten to plain-language headers.
 
-**Evidence signal.** `get-dashboard-xml` tooltip or caption text matches regex `(SUM|AVG|COUNTD?|MIN|MAX|MEDIAN|AGG)\\([^)]+\\)`.
+**Evidence signal.** `get-xml` (`kind: dashboard`) tooltip or caption text matches regex `(SUM|AVG|COUNTD?|MIN|MAX|MEDIAN|AGG)\\([^)]+\\)`.
 
 **Rewrite pattern.**
 - Executive: `SUM(Sales)` → `Total revenue`.
@@ -30,7 +30,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 
 **Rule.** Tooltip templates contain `[FieldName]` placeholders that render verbatim without rewriting to a plain phrase.
 
-**Evidence signal.** `get-dashboard-xml` tooltip template contains tokens matching `\\[.+?\\]` without surrounding plain-language context.
+**Evidence signal.** `get-xml` (`kind: dashboard`) tooltip template contains tokens matching `\\[.+?\\]` without surrounding plain-language context.
 
 **Rewrite pattern.** Replace `[Order Date]` with "Ordered on," `[Region]` with "Region," `[Customer Name]` with "Customer." Leave the field reference inside Tableau's template syntax but add explanatory text around it: `Ordered on <Order Date>`.
 
@@ -42,7 +42,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 
 **Rule.** The dashboard has no caption text explaining what it answers. External and C-suite audiences cannot infer context from field names.
 
-**Evidence signal.** `get-dashboard-xml` returns no caption zone, or the caption zone is empty, on the dashboard root.
+**Evidence signal.** `get-xml` (`kind: dashboard`) returns no caption zone, or the caption zone is empty, on the dashboard root.
 
 **Rewrite pattern.** Compose a 1-2-sentence caption in audience voice: "This dashboard shows [measure] by [dimensions] for [time window]."
 
@@ -54,7 +54,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 
 **Rule.** A worksheet has 3 or more pills on Rows + Columns combined and no caption. Dense views need captions to orient the viewer.
 
-**Evidence signal.** `get-dashboard-xml` per-sheet pill count on Rows + Columns at or above 3 AND caption-zone text is empty.
+**Evidence signal.** `get-xml` (`kind: dashboard`) per-sheet pill count on Rows + Columns at or above 3 AND caption-zone text is empty.
 
 **Rewrite pattern.** 1 sentence naming what the chart shows structurally: "Revenue by region, broken out by product category, over the last 4 quarters."
 
@@ -66,7 +66,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 
 **Rule.** Tooltip references a field the viz does not visually encode (not on any shelf, not on marks card). Shows up as "ghost" data in the hover that does not appear in the chart.
 
-**Evidence signal.** `get-dashboard-xml` tooltip-template fields vs. the sheet's shelf fields. Any tooltip field not on Rows/Columns/Color/Size/Label/Detail is flagged.
+**Evidence signal.** `get-xml` (`kind: dashboard`) tooltip-template fields vs. the sheet's shelf fields. Any tooltip field not on Rows/Columns/Color/Size/Label/Detail is flagged.
 
 **Rewrite pattern.** Either (a) remove the ghost field from the tooltip, or (b) add it to the viz on Detail or Tooltip shelf so it is intentionally encoded.
 
@@ -83,7 +83,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 - Default sheet names: `Sheet \\d+`, `Dashboard \\d+`, `Story \\d+`
 - "TODO," "TBD," "FIXME," "placeholder"
 
-**Evidence signal.** `get-dashboard-xml` title, caption, or text-zone text matches any of the above (case-insensitive).
+**Evidence signal.** `get-xml` (`kind: dashboard`) title, caption, or text-zone text matches any of the above (case-insensitive).
 
 **Rewrite pattern.** Replace with real content in audience voice. If the author truly intends an empty slot, hide the title zone instead of leaving placeholder text.
 

@@ -29,7 +29,7 @@ Nothing fragile flagged. Want the full long-form breakdown, or is this enough?
 
 ## Example 2 — Dashboard Brief Mode
 
-**Setup:** A dashboard "Regional Sales Overview" with 4 member sheets: `Region Map`, `Segment Detail`, `Trend by Region`, `Top Customers`. `get-dashboard-xml` reveals 2 filter actions (map -> detail sheets on select), 1 parameter action (map -> `[Selected Region]` parameter), dynamic zone visibility on an alert banner bound to a Set called `[At-Risk Regions]`. `get-worksheet-xml` succeeds on Region Map and Top Customers, fails on Segment Detail and Trend by Region (documented member-sheet gap per Hard Constraint #7).
+**Setup:** A dashboard "Regional Sales Overview" with 4 member sheets: `Region Map`, `Segment Detail`, `Trend by Region`, `Top Customers`. `get-xml` (`kind: dashboard`) reveals 2 filter actions (map -> detail sheets on select), 1 parameter action (map -> `[Selected Region]` parameter), dynamic zone visibility on an alert banner bound to a Set called `[At-Risk Regions]`. `get-xml` (`kind: worksheet`) succeeds on Region Map and Top Customers, fails on Segment Detail and Trend by Region (documented member-sheet gap per Hard Constraint #7).
 
 **User asks:** "Walk me through this dashboard's wiring."
 

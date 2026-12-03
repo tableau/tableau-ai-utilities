@@ -10,7 +10,7 @@ Complete pre-publish checklist organized by domain. Each item is tagged with det
 
 | Check | Detectable? | Method / Limitation |
 |-------|-------------|---------------------|
-| Descriptive datasource name (not "Sample - Superstore" left as default) | Partial | `list-workbook-datasources` returns the name; pattern-match against known defaults |
+| Descriptive datasource name (not "Sample - Superstore" left as default) | Partial | `get-datasources` returns the name; pattern-match against known defaults |
 | Embedded credentials | No | Not exposed via any Desktop tool. Advise user to verify in Data > [datasource] > Edit Connection. |
 | Refresh schedule configured (for extracts) | No | Server/Cloud-side configuration. Remind user to set post-publish. |
 | Data freshness policy (for live connections) | No | Server/Cloud-side configuration. Remind user to set post-publish. |
@@ -54,7 +54,7 @@ These cannot be verified pre-publish from Desktop. Include as a reminder checkli
 
 | Check | Detectable? | Method / Limitation |
 |-------|-------------|---------------------|
-| Each dashboard has a descriptive title | Yes | `get-workbook-inventory` returns title metadata. Flag blank or auto-generated titles. |
+| Each dashboard has a descriptive title | Yes | `get-sheets` returns title metadata. Flag blank or auto-generated titles. |
 | Instructions/metric definitions/helper text included | No | Cannot inspect text objects on dashboards. Advise user to verify. |
 | Extra borders, grid lines removed | No | Visual-only. Cannot inspect formatting via tools. |
 | Labels or axis included for all charts | No | Cannot verify axis/label visibility. Advise user. |

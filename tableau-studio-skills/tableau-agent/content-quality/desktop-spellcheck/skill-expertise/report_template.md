@@ -64,7 +64,7 @@ Always present, even if empty. If any sheet could not be read after both Tier 1 
 ```
 ## Not Scanned
 
-- <Sheet name>: <reason, e.g., "get-worksheet-xml failed and no .twb path provided">
+- <Sheet name>: <reason, e.g., "get-xml (kind=worksheet) failed and no .twb path provided">
 ```
 
 If empty:

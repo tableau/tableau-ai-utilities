@@ -15,9 +15,9 @@ Locked reference file for workbook-summary-onepager's 5-section catalog. Cited b
 
 **Purpose:** Plain-language description of the workbook's overall subject. Answers "what would I tell a colleague this workbook is about?"
 
-**Signal source (preferred):** Workbook-level author caption from `get-workbook-inventory` if present.
+**Signal source (preferred):** Workbook-level author caption from `get-sheets` if present.
 
-**Signal source (fallback):** Aggregated dashboard titles from `get-dashboard-xml` across all dashboards; skill composes a 2-3 sentence summary connecting the dashboard themes.
+**Signal source (fallback):** Aggregated dashboard titles from `get-xml` (`kind: dashboard`) across all dashboards; skill composes a 2-3 sentence summary connecting the dashboard themes.
 
 **Empty-state prose:** "No workbook-level description available. This workbook contains N dashboards covering [list first 3 dashboard titles]."
 
@@ -64,7 +64,7 @@ Workbook has a fresh `calc_documentation/1` handoff with 25 calcs. Top 5 by `use
 
 **Signal source (preferred):** `data_model_documentation/1` handoff → extract per-DS summary with row_count and relationship_shape.
 
-**Signal source (fallback):** Local-extract from `get-workbook-inventory` datasource enumeration; `row_count: unknown` sentinel per HC#4 (skill does not query the data itself, out of scope per read-only-structural rule).
+**Signal source (fallback):** Local-extract from `get-sheets` datasource enumeration; `row_count: unknown` sentinel per HC#4 (skill does not query the data itself, out of scope per read-only-structural rule).
 
 **Empty-state prose:** "This workbook has no data sources loaded." (rare, only fires on empty workbooks)
 
@@ -88,7 +88,7 @@ Workbook has fresh `data_model_documentation/1` handoff. Two datasources: Orders
 
 **Signal source (preferred):** `caption_audit_report/1` handoff → extract dashboard names with `title_present` and `caption_present` flags.
 
-**Signal source (fallback):** Local-extract from `get-workbook-inventory` dashboard enumeration; `title_present: unknown` sentinel when `get-dashboard-xml` is unreadable per HC#5 (reliability gap on dashboard-bound sheets).
+**Signal source (fallback):** Local-extract from `get-sheets` dashboard enumeration; `title_present: unknown` sentinel when `get-xml` (`kind: dashboard`) is unreadable per HC#5 (reliability gap on dashboard-bound sheets).
 
 **Empty-state prose:** "This workbook has no dashboards; it contains only worksheets and data sources."
 

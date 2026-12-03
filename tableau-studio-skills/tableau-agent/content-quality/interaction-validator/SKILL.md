@@ -34,7 +34,7 @@ dont push forward into the next phase on top of unknown state.
 ## Tool Signatures (Quick Reference)
 
 ### Currently Productive Tools (deliver value today)
-- `get-workbook-inventory` — enumerate sheets, dashboards, parameters
+- `get-sheets` — enumerate sheets, dashboards, parameters
 - `list-available-fields` — field landscape and type metadata
 - `get-summary-data` — read actual data (baseline health, tooltip field presence)
 
@@ -57,17 +57,17 @@ dont push forward into the next phase on top of unknown state.
 - `members` (array of strings, optional) — discrete domain values
 - Returns: no documented return schema. Confirm success by re-reading summary data on dependent sheets, not by parsing this tools response.
 
-**get-workbook-inventory**
+**get-sheets**
 - No required parameters. Call once at the start of Phase 0 to enumerate sheets, dashboards, and parameters before any other tool call.
 
 **list-available-fields**
-- Optional `verbosity` (slim|full). Call once per datasource in Phase 0, after `get-workbook-inventory`, to know the field landscape before picking test dimensions in later phases.
+- Optional `verbosity` (slim|full). Call once per datasource in Phase 0, after `get-sheets`, to know the field landscape before picking test dimensions in later phases.
 
 ***
 
 ## Phase 0: Orientation
 
-1. `get-workbook-inventory` — enumerate sheets, dashboards, and any parameters listed.
+1. `get-sheets` — enumerate sheets, dashboards, and any parameters listed.
 2. `list-available-fields` on the primary datasource(s) to know the field landscape.
 3. **Early exit:** If the dashboard contains only one sheet and no parameters are detected, report: No interactions to validate — this dashboard has a single sheet with no parameters, filters, or sets wired. and stop.
 4. If more than one dashboard exists, ask which to validate (Which dashboard should I validate? Or all of them?). Skip the question if theres only one.
@@ -200,7 +200,7 @@ sheet/object) based on a boolean parameter or field. No tool here reads
 dashboard-layout XML (zone visibility bindings live there, not in worksheet
 XML), so detection is indirect:
 
-1. From `get-workbook-inventory` and any parameters noted in Phase 0, look for
+1. From `get-sheets` and any parameters noted in Phase 0, look for
    a boolean parameter or boolean-typed calc whose name suggests a
    show/hide role (e.g. Show Details, Toggle Panel). If none is found,
    report: No boolean parameter/calc found suggesting dynamic zone visibility
@@ -210,7 +210,7 @@ XML), so detection is indirect:
    same reason as Phase 1: no tool sets an existing parameters value, and
    theres no tool to read whether a given zones Control visibility using
    setting is actually bound to that candidate (that binding lives in
-   dashboard-zone XML, not worksheet XML, and `get-worksheet-xml` only covers
+   dashboard-zone XML, not worksheet XML, and `get-xml` (`kind: worksheet`) only covers
    worksheets). Report: Found candidate visibility control **[name]**, but
    cannot confirm its bound to a zone or trigger the toggle from here.
    Manually check it in Desktop: click the zone once, then in the **Layout**

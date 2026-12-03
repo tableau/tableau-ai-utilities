@@ -43,7 +43,7 @@ Source: https://tableau.github.io/tableau-ai-utilities/tableau-studio-skills/tab
 
 ## When to use (full trigger detail)
 
-Author a new Tableau calculated field from a natural-language ask. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via list-workbook-datasources and list-available-fields; writes via author-calc; verifies via get-summary-data. Every authored calc passes an 8-check Validation Gate (R-TYPE, R-AGG, R-LOD, R-TC, R-NULL, R-BOOL, R-PERF, R-NAME) before delivery. Signatures looked up from nested function library, never guessed. Triggers on "write this calc," "author a calc for," "I need a calc that," "create a calc for," "make a calc that." Do NOT trigger for debugging broken calcs (use calc-debugger), improving performance (use calc-optimizer), translating from SQL/Excel/DAX (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
+Author a new Tableau calculated field from a natural-language ask. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via get-datasources and list-available-fields; writes via author-calc; verifies via get-summary-data. Every authored calc passes an 8-check Validation Gate (R-TYPE, R-AGG, R-LOD, R-TC, R-NULL, R-BOOL, R-PERF, R-NAME) before delivery. Signatures looked up from nested function library, never guessed. Triggers on "write this calc," "author a calc for," "I need a calc that," "create a calc for," "make a calc that." Do NOT trigger for debugging broken calcs (use calc-debugger), improving performance (use calc-optimizer), translating from SQL/Excel/DAX (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
 
 ## Purpose
 
@@ -109,7 +109,7 @@ Author one new Tableau calculated field per run from a natural-language ask. Sin
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` (verbosity: full) — Phase 1 (verify field references, check for parameter-corruption risk).
 - `author-calc` — Phase 3 (write the calc).
 - `add-worksheet`, `delete-sheet` — Phase 4 (create/clean scratch worksheet for verification).
@@ -158,7 +158,7 @@ Always state which happened in the reply: "Checked on N rows" or "Not checked in
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. If multi-source, ask which. Parse the users natural-language ask into an intent: measure, dimension, calc-type hint, expected return type. If the ask names more than one calc, apply HC#1s clarifier before proceeding.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If multi-source, ask which. Parse the users natural-language ask into an intent: measure, dimension, calc-type hint, expected return type. If the ask names more than one calc, apply HC#1s clarifier before proceeding.
 2. **Phase 1 Field Verification.** Call `list-available-fields` (verbosity: full). Verify every field the ask references exists. If any missing, refuse per HC#5. Check for parameter-referencing calcs already in the data source (parameter-corruption avoidance).
    - **Wide-workbook batching:** on data sources with >100 fields, batch `list-available-fields` calls in groups of ~10 with inline progress notes. Skip on <100-field sources.
    - **Inventory reuse:** if the same session already ran Phase 1 on this data source (e.g., a prior calc-writer invocation, or a chained handoff from calc-optimizer / calc-linter), reuse the cached inventory rather than re-calling. Detect this by checking whether the previous handoffs `datasource_name` matches the current target.
@@ -289,7 +289,7 @@ Source: https://tableau.github.io/tableau-ai-utilities/tableau-studio-skills/tab
 
 ## When to use (full trigger detail)
 
-Diagnose why an existing Tableau calculated field is broken (returns NULL, wrong values, syntax error, silent failure) and propose a corrected version. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via list-workbook-datasources and list-available-fields; reads the broken formula; classifies the failure against an error-pattern catalog; proposes fix; re-authors via author-calc; verifies via get-summary-data. Every fix passes the same 8-check Validation Gate as calc-writer before delivery. Signatures looked up from nested function library, never guessed. Triggers on debug this calc, why is this calc returning NULL, fix this broken calc, why does this calc error. Do NOT trigger for authoring new calcs (use calc-writer), performance-only issues (use calc-optimizer), source-dialect translation (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
+Diagnose why an existing Tableau calculated field is broken (returns NULL, wrong values, syntax error, silent failure) and propose a corrected version. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via get-datasources and list-available-fields; reads the broken formula; classifies the failure against an error-pattern catalog; proposes fix; re-authors via author-calc; verifies via get-summary-data. Every fix passes the same 8-check Validation Gate as calc-writer before delivery. Signatures looked up from nested function library, never guessed. Triggers on debug this calc, why is this calc returning NULL, fix this broken calc, why does this calc error. Do NOT trigger for authoring new calcs (use calc-writer), performance-only issues (use calc-optimizer), source-dialect translation (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
 
 ## Purpose
 
@@ -353,7 +353,7 @@ Diagnose one broken Tableau calculated field per run, propose a corrected versio
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` (verbosity: full) — Phase 1 (read the broken calc's formula, verify referenced fields exist).
 - `resolve-field` — Phase 1 fallback (disambiguate field names).
 - `author-calc` — Phase 3 (re-author the fixed calc; typically as a new caption `[original name] Fixed` unless user opts to overwrite).
@@ -456,7 +456,7 @@ Same rule as calc-writer: verification is reliable when the scratch worksheet re
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. Identify the broken calc by name. If user only describes the symptom without naming the calc, ask one clarifier per HC#4 + HC#9. If ambiguous field or role/type across multiple sources, apply calc-writer's Fix 1 pattern: name each candidate source with role/type.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. Identify the broken calc by name. If user only describes the symptom without naming the calc, ask one clarifier per HC#4 + HC#9. If ambiguous field or role/type across multiple sources, apply calc-writer's Fix 1 pattern: name each candidate source with role/type.
 2. **Phase 1 Read + Field Verification.** Call `list-available-fields` (verbosity: full). Read the broken calc's actual formula from the field inventory. Verify every field the formula references still exists. If any missing, classify as E-FIELD per HC#5.
    - **Wide-workbook batching:** on >100-field data sources, batch in groups of ~10.
    - **Inventory reuse:** reuse Phase 1 inventory across chained invocations in the same session.
@@ -671,7 +671,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` — Phase 1 (verify all referenced fields exist; resolve AGG-flag for each).
 - `resolve-field` — Phase 1 (resolve derivation prefix per field's actual AGG-flag; never string-match the formula).
 - `author-calc` — Phase 5 (author the optimized calc).
@@ -883,7 +883,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` — Phase 1 (verify all referenced fields exist; resolve AGG-flag for each). Default practice, not just the >100-field edge case: batch calls in groups of ~10 with inline progress notes whenever the workbooks field count makes a single call unwieldy.
 - `resolve-field` — Phase 1 (resolve derivation prefix per fields actual AGG-flag; never string-match the formula).
 - `author-calc` — Phase 5 (author the rewritten calc, only on user opt-in).
@@ -1106,7 +1106,7 @@ Every finding cites a rule ID. Multi-rule findings tier by highest severity. Ful
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. Enumerate calcs across all datasources via `list-available-fields`. If zero calcs exist, exit cleanly per HC#7 with no calculated fields defined; hygiene scan not applicable.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. Enumerate calcs across all datasources via `list-available-fields`. If zero calcs exist, exit cleanly per HC#7 with no calculated fields defined; hygiene scan not applicable.
 - **Phase 1 Handoff Discovery.** Check session context for `calc_documentation/1` handoff. If present, verify V5 formula-hash match per calc against current workbook state per HC#13. Populate `handoff_consumed` (true/false), `stale_handoff` (true/false), and per-calc `signal_source` flags. Stale handoff forces local-extract fallback per HC#13; skill does not render against stale data.
 - **Phase 2 Rule Evaluation (numbered checklist).**
   1. For each calc in the workbook, apply each of the 8 rules from `skill-expertise/rule_catalog.md`.
@@ -1242,7 +1242,7 @@ Source: https://tableau.github.io/tableau-ai-utilities/tableau-studio-skills/tab
 
 ## What it does
 
-Fires standalone on a data-source-wide inventory ask, or consumes any upstream calc-family handoff (`calc_write_handoff/1` / `calc_debug_handoff/1` / `calc_optimize_handoff/1` / `calc_lint_handoff/1`) for single-calc catalog inclusion. Enumerates via `list-available-fields`, resolves derivation prefixes via `resolve-field`, fetches usage metadata via `get-workbook-inventory`, applies flag heuristics from calc-linter's and calc-optimizer's locked catalogs (read-only reference), computes complexity, reconciles batched pagination results, runs a 3-check read-only V-gate, and emits the handoff.
+Fires standalone on a data-source-wide inventory ask, or consumes any upstream calc-family handoff (`calc_write_handoff/1` / `calc_debug_handoff/1` / `calc_optimize_handoff/1` / `calc_lint_handoff/1`) for single-calc catalog inclusion. Enumerates via `list-available-fields`, resolves derivation prefixes via `resolve-field`, fetches usage metadata via `get-sheets`, applies flag heuristics from calc-linter's and calc-optimizer's locked catalogs (read-only reference), computes complexity, reconciles batched pagination results, runs a 3-check read-only V-gate, and emits the handoff.
 
 ## When to use it
 
@@ -1309,7 +1309,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 | Very wide data source (>100 fields, unrelated to calc count) | Batch `list-available-fields` in ~10-field groups with inline progress notes; locked threshold is field count > 30. Same discipline as calc-linter. |
 | Multi-source workbook, user explicitly opts into cataloging all data sources in one run | HC#1 sequential-mode opt-in: after the clarifier, if the user confirms all of them, run Phase 0-7 sequentially per data source (one inventory + one handoff per DS, never merged into a single cross-DS entry list). Announce which DS is being processed before each pass. Default without explicit opt-in remains one DS per run. |
 | Style/perf/complexity flag heuristics come from `skill-expertise/style_catalog.md` and `skill-expertise/performance_hierarchy.md` | Read-only reference; never redefine or extend those catalogs mid-run. Cite rule IDs (S-*, PA-*) directly. |
-| Usage-metadata tool unavailable (`get-workbook-inventory` returns error) | Proceed without usage data. Flag each calcs `usage` block as `unavailable_this_run: true` and note in handoff `notes`. Do not fabricate placements. |
+| Usage-metadata tool unavailable (`get-sheets` returns error) | Proceed without usage data. Flag each calcs `usage` block as `unavailable_this_run: true` and note in handoff `notes`. Do not fabricate placements. |
 
 ## Hard Constraints
 
@@ -1328,10 +1328,10 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS; multi-source ambiguity fires HC#1 clarifier).
+- `get-datasources` — Phase 0 (identify target DS; multi-source ambiguity fires HC#1 clarifier).
 - `list-available-fields` — Phase 1 (enumerate every calc; verbosity full to capture formula, type, AGG-flag, references). Locked threshold: batch calls in ~10-field groups with inline progress notes whenever the data sources field count exceeds 30. Below 30, single call.
 - `resolve-field` — Phase 2 (resolve derivation prefix per calcs actual AGG-flag; never string-match the formula).
-- `get-workbook-inventory` — Phase 3 (dashboard references only; it returns worksheet↔datasource associations, not per-field shelf placement).
+- `get-sheets` — Phase 3 (dashboard references only; it returns worksheet↔datasource associations, not per-field shelf placement).
 - `search-workbook-fields` — Phase 3 (shelf placements: returns explicit Rows/Columns/Marks placement per field across worksheets). Optional. If either tool is unavailable, note `usage.unavailable_this_run: true` for the affected sub-field and proceed.
 - No file writes. Skill is compute-only; downstream consumers write if desired.
 
@@ -1342,7 +1342,7 @@ Full schema in `skill-expertise/catalog_schema.md`. Summary of required fields p
 - **Identity:** `calc_name`, `calc_type` (row_level / aggregate / lod_fixed / lod_include / lod_exclude / table_calc), `formula`, `return_type`.
 - **Reference graph:** `references.fields`, `references.parameters` (cited), `references.sets` (cited), `references.hierarchies` (cited), `references.nested_calcs`.
 - **Style/perf/complexity flags:** `style_violations` (list of S-* rule IDs from calc-linters catalog, with severity), `perf_advisory_flags` (list of PA-* flags from calc-optimizers catalog), `complexity` (`line_count`, `branch_depth`, `nested_lod_depth`).
-- **Usage:** `usage.shelf_placements` (count, from `search-workbook-fields`), `usage.dashboards` (list of dashboard names, from `get-workbook-inventory`), `usage.flag` (`unused` / `low_usage` / `in_use`).
+- **Usage:** `usage.shelf_placements` (count, from `search-workbook-fields`), `usage.dashboards` (list of dashboard names, from `get-sheets`), `usage.flag` (`unused` / `low_usage` / `in_use`).
 
 Every catalog entry has all required fields populated. Missing values sentinel to `null`, `[]`, or `unavailable_this_run` per HC#8. Never blank.
 
@@ -1351,7 +1351,7 @@ Every catalog entry has all required fields populated. Missing values sentinel t
 - **Phase 0.** Identify target data source. Multi-source ambiguity fires HC#1 clarifier.
 - **Phase 1.** Enumerate every calc via `list-available-fields` (verbosity: full). Batch in ~10-field groups with inline progress notes. Record name, formula, type, AGG-flag, and raw reference list per calc.
 - **Phase 2.** Resolve derivation prefix per calc via `resolve-field`. Classify `calc_type` and `return_type`. Build the reference graph across the whole inventory (nested-calc references, parameters, sets, hierarchies).
-- **Phase 3.** Fetch dashboard references via `get-workbook-inventory` and shelf-placement counts via `search-workbook-fields`. Derive `usage.flag` from both. If either tool is unavailable, mark `usage.unavailable_this_run: true` and proceed.
+- **Phase 3.** Fetch dashboard references via `get-sheets` and shelf-placement counts via `search-workbook-fields`. Derive `usage.flag` from both. If either tool is unavailable, mark `usage.unavailable_this_run: true` and proceed.
 - **Phase 4.** Apply flag heuristics: run each calc through `skill-expertise/style_catalog.md` and `skill-expertise/performance_hierarchy.md` (read-only reference; never extend). Record `style_violations` and `perf_advisory_flags` per calc.
 - **Phase 5.** Compute `complexity` per calc (line count, branch depth, nested LOD depth) from the formula text.
 - **Phase 6.** Reconcile batched results into a single deduplicated inventory. Run the 3-check V-gate (all fields populated, batches reconciled, reference-graph consistent).
@@ -1417,11 +1417,11 @@ Emits `calc_inventory_handoff/1` unprompted after every delivery, including empt
 - `unused_calcs` (list of calc names; may be empty)
 - `cycle_report` (list of detected cycles; may be empty)
 - `batching_method` (`single_pass` / `paginated_20` / `paginated_20_plus_field_batching`)
-- `usage_metadata_available` (true/false; based on `get-workbook-inventory` availability this run)
+- `usage_metadata_available` (true/false; based on `get-sheets` availability this run)
 
 ## Refuse to Fabricate
 
-Never invent a calc entry. Never invent a rule ID outside calc-linters or calc-optimizers locked catalogs. Never estimate usage without live `get-workbook-inventory` data. Never act on calcs (no author, no edit, no delete). Never mark a calc as unused without confirming zero shelf placements AND zero downstream calc references.
+Never invent a calc entry. Never invent a rule ID outside calc-linters or calc-optimizers locked catalogs. Never estimate usage without live `get-sheets` data. Never act on calcs (no author, no edit, no delete). Never mark a calc as unused without confirming zero shelf placements AND zero downstream calc references.
 
 ## Graceful Degradation
 
@@ -1536,11 +1536,11 @@ Translates a single calc expression from SQL, Excel, or Power BI DAX into a work
 
 | Tool | Purpose | When to skip |
 |------|---------|--------------|
-| `list-workbook-datasources` | Confirm target data source. Batch with list-available-fields in Phase 0. | Never skip. |
+| `get-datasources` | Confirm target data source. Batch with list-available-fields in Phase 0. | Never skip. |
 | `list-available-fields` | Enumerate fields and types on the target data source. | Never skip. |
 | `resolve-field` | Confirm every source-side field reference has a Tableau counterpart. Batch all resolve calls in one turn — for expressions referencing 10+ fields (wide SUMIFS-style ports), still issue as one batched turn rather than splitting into multiple rounds. | Skip only if the source expression references zero fields. |
 | `author-calc` | Write the translated calc. Name it with the `T:` prefix and 20-character cap. | Never skip. |
-| `add-worksheet`, `rename-sheet` | Create a scratch worksheet for verification, then rename it to a distinct name. Reuse a scratch sheet only for a single edit cycle — if a second edit is needed on the same sheet later in the run, re-read it via `get-worksheet-xml` first, or create a new scratch sheet instead of trusting an earlier cache file (reusing across multiple edit cycles has caused silent field-drops and stale-cache apply rejections). | Skip if a suitable scratch sheet already exists AND no edit has been applied to it yet this run. |
+| `add-worksheet`, `rename-sheet` | Create a scratch worksheet for verification, then rename it to a distinct name. Reuse a scratch sheet only for a single edit cycle — if a second edit is needed on the same sheet later in the run, re-read it via `get-xml` (`kind: worksheet`) first, or create a new scratch sheet instead of trusting an earlier cache file (reusing across multiple edit cycles has caused silent field-drops and stale-cache apply rejections). | Skip if a suitable scratch sheet already exists AND no edit has been applied to it yet this run. |
 | `add-field` | Place the calc for the verification probe (row-level calc on Detail; LOD calc as SUM/ATTR on Text with its dimension on Rows). | Never skip during verification. |
 | `get-summary-data` | Verify the calc produces expected output. | Skip only when the data source is disconnected; in that case output UNVERIFIED and stop. |
 | `Skill` (invoke Calc Optimizer) | Optional Phase 5 handoff to `calc-optimizer` for performance optimization. | Skip if the tester declines the handoff offer. |
@@ -1691,15 +1691,15 @@ Tester: no thanks, ship as-is.
 
 ### Phase 0 — Intake and Setup
 
-**Batching:** issue list-workbook-datasources and list-available-fields in one turn.
+**Batching:** issue get-datasources and list-available-fields in one turn.
 
 1. Ask the tester:
    - Source dialect: SQL (which vendor), Excel, or DAX?
    - Paste the expression (single expression only).
    - Target data source in the workbook (if multiple exist).
-2. Confirm the target: `list-workbook-datasources`. If multiple, ask which. If one, auto-select.
+2. Confirm the target: `get-datasources`. If multiple, ask which. If one, auto-select.
 3. Check for parameter-referencing calcs on the target data source (scan formulas from `list-available-fields` for `[Parameters].` references). If present, enter parameter-safe mode (see Hard Constraint 2).
-4. Call `get-workbook-inventory` alongside `list-available-fields` to check for a prior `T:`-prefixed calc from an earlier session before assuming the field list alone is sufficient for collision-checking in Phase 3.
+4. Call `get-sheets` alongside `list-available-fields` to check for a prior `T:`-prefixed calc from an earlier session before assuming the field list alone is sufficient for collision-checking in Phase 3.
 5. If the testers stated dialect/vendor isnt one of the covered SQL vendors, Excel, or DAX, ask which vendor it is; if a function has no Translation Rules entry, follow the Source-side function has no Translation Rules entry row in Error Handling rather than guessing.
 
 ### Phase 1 — Parse and Route
@@ -2011,8 +2011,8 @@ Consumes calc-documenter's `calc_documentation/1` handoff for the reference grap
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. If `get-workbook-inventory` fails, times out, or returns empty for a workbook expected to be open, stop immediately and report the failure rather than proceeding on an unconfirmed workbook state. Ask user for source calc name if not stated. Resolve source calc via `resolve-field`. Ask user for target datasource. Confirm target datasource exists via `list-available-fields`.
-- **Phase 0.5 Target Diff (mandatory, read-only, runs before offering any migration).** When the user names both datasources but not a specific calc, or names a calc without having seen the diff, compare the two datasources first. (1) List the calculated fields on the source datasource from `list-available-fields` (name, caption, formula). (2) For each, call `resolve-field` with the target `datasource` and record `missing_on_target` or `present_on_target`. (3) For each `present_on_target`, read the target formula from `list-available-fields` (or the cached workbook XML) and compare it to the source formula after whitespace normalization; record `identical` or `differs`. (4) Report in bullets: missing on target (migration candidates), present and differs (candidates only if the user wants to overwrite-by-sibling, `Migrated` suffix still applies), present and identical (nothing to do). (5) Note that `resolve-field` only looks up names taken from the source, so calcs that exist only on the target are not detected; say so rather than implying completeness. (6) Offer only the candidates from step 4, then continue to Phase 1 for the one calc the user picks. Never offer to migrate a calc that is present and identical. If the target datasource is not returned by `list-available-fields`, state that and use `resolve-field` with the target `datasource` name from `list-workbook-datasources` instead.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. If `get-sheets` fails, times out, or returns empty for a workbook expected to be open, stop immediately and report the failure rather than proceeding on an unconfirmed workbook state. Ask user for source calc name if not stated. Resolve source calc via `resolve-field`. Ask user for target datasource. Confirm target datasource exists via `list-available-fields`.
+- **Phase 0.5 Target Diff (mandatory, read-only, runs before offering any migration).** When the user names both datasources but not a specific calc, or names a calc without having seen the diff, compare the two datasources first. (1) List the calculated fields on the source datasource from `list-available-fields` (name, caption, formula). (2) For each, call `resolve-field` with the target `datasource` and record `missing_on_target` or `present_on_target`. (3) For each `present_on_target`, read the target formula from `list-available-fields` (or the cached workbook XML) and compare it to the source formula after whitespace normalization; record `identical` or `differs`. (4) Report in bullets: missing on target (migration candidates), present and differs (candidates only if the user wants to overwrite-by-sibling, `Migrated` suffix still applies), present and identical (nothing to do). (5) Note that `resolve-field` only looks up names taken from the source, so calcs that exist only on the target are not detected; say so rather than implying completeness. (6) Offer only the candidates from step 4, then continue to Phase 1 for the one calc the user picks. Never offer to migrate a calc that is present and identical. If the target datasource is not returned by `list-available-fields`, state that and use `resolve-field` with the target `datasource` name from `get-datasources` instead.
 - **Phase 1 Handoff Check (mandatory).** Look for `calc_documentation/1` handoff in session context. If missing, refuse and route to calc-documenter. If present, verify the source calcs current formula hash matches the handoffs stored hash per V5. Mismatch = refuse and route to re-run calc-documenter. No local fallback.
 - **Phase 2 Same-Schema Verification (numbered checklist).**
   1. Extract the field-reference list from the source calc formula via the handoffs `fields_referenced`. Exclude any field name that appears only as an LOD dimension declaration (between `{FIXED`/`{INCLUDE`/`{EXCLUDE` and `:`); those are deferred to Phase 3s LOD-dimension check and refusal routing, not this generic pass.
@@ -2290,8 +2290,8 @@ Every diff finding cites a `finding_type`. Multi-type findings tier by highest s
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm `calc_migration_report/1` handoff is available in session context. If missing, stop and tell the user to run `calc-migrator` first — do not proceed to Phase 1 on a missing handoff. Confirm workbook is open via `get-workbook-inventory`; if the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded. Ensure one migration run per invocation per HC#2.
-- **Phase 1 Handoff Verification.** Verify `calc_migration_report/1` handoff completeness. Field mapping from calc-migrator's `calc_migration_report/1`: `source_datasource` = `source.datasource`; `target_datasource` = `target.datasource`; the single migrated calc is `migrated_calcs[0]` with `source_formula` = `source.formula`, `target_formula` = `target.formula`, `field_remaps[]` = `consent_log[]`, `sentinels[]` = `unresolved_references[]`, `validation_status` = `status` plus `v_gate`. Apply this mapping before checking completeness. Required fields: `source_datasource`, `target_datasource`, `migrated_calcs[]` with per-calc `source_formula`, `target_formula`, `field_remaps[]`, `sentinels[]`, `validation_status`. If any required field is missing on the handoff itself, treat the run as incomplete and emit `handoff_incomplete: true` in output metadata; skill can still render diff for the calcs that do have complete data, but flags the handoff as partial. Populate workbook-fingerprint from `get-workbook-inventory` for HC#15 comparison in Phase 2. **Single-fetch discipline:** `get-workbook-inventory` is called once in Phase 1; its result (workbook fingerprint and inventory snapshot) is cached and reused for both the Phase 1 completeness check and the Phase 2 staleness re-validation — never re-fetched mid-run.
+- **Phase 0 Scope.** Confirm `calc_migration_report/1` handoff is available in session context. If missing, stop and tell the user to run `calc-migrator` first — do not proceed to Phase 1 on a missing handoff. Confirm workbook is open via `get-sheets`; if the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded. Ensure one migration run per invocation per HC#2.
+- **Phase 1 Handoff Verification.** Verify `calc_migration_report/1` handoff completeness. Field mapping from calc-migrator's `calc_migration_report/1`: `source_datasource` = `source.datasource`; `target_datasource` = `target.datasource`; the single migrated calc is `migrated_calcs[0]` with `source_formula` = `source.formula`, `target_formula` = `target.formula`, `field_remaps[]` = `consent_log[]`, `sentinels[]` = `unresolved_references[]`, `validation_status` = `status` plus `v_gate`. Apply this mapping before checking completeness. Required fields: `source_datasource`, `target_datasource`, `migrated_calcs[]` with per-calc `source_formula`, `target_formula`, `field_remaps[]`, `sentinels[]`, `validation_status`. If any required field is missing on the handoff itself, treat the run as incomplete and emit `handoff_incomplete: true` in output metadata; skill can still render diff for the calcs that do have complete data, but flags the handoff as partial. Populate workbook-fingerprint from `get-sheets` for HC#15 comparison in Phase 2. **Single-fetch discipline:** `get-sheets` is called once in Phase 1; its result (workbook fingerprint and inventory snapshot) is cached and reused for both the Phase 1 completeness check and the Phase 2 staleness re-validation — never re-fetched mid-run.
 - **Phase 2 Re-Validation (numbered checklist).**
   1. For each calc in `migrated_calcs[]`, verify V5 formula-hash on the target formula against current workbook state. `formula-hash` and `workbook fingerprint` are values computed by this skill (a hash of the formula text and a hash of overall workbook state), not native Tableau APIs or Tableau-exposed properties — they exist purely for this skills own staleness bookkeeping. If the target formulas formula-hash from the handoff does not match the current workbooks formula-hash for that calc name on the target datasource, mark the calc `stale: true` and fire DIFF-STALE-05.
   2. Verify workbook fingerprint from the handoff matches current workbook fingerprint per HC#15. If mismatch, mark the whole run `run_stale: true`; per-calc staleness still evaluated individually via step 1.
@@ -2509,7 +2509,7 @@ Every calc gets these five documentation dimensions:
 | Formula | `list-available-fields` `formula` attribute, with internal `Calculation_NNNN...` field-name tokens swapped for their resolved caption/name (see HC#16) | Yes, modulo caption substitution |
 | Fields referenced | Parsed from formula, resolved via `resolve-field` | List, deduplicated |
 | Reference graph | Cross-computed from every calcs Fields Referenced list | Directed (uses → used-by) |
-| Sheet/dashboard usage | `get-worksheet-xml` shelves + `get-dashboard-xml` filters/parameters | List by name |
+| Sheet/dashboard usage | `get-xml` (`kind: worksheet`) shelves + `get-xml` (`kind: dashboard`) filters/parameters | List by name |
 | Aggregation context | Inferred from formula (SUM/AVG/COUNT → aggregate; FIXED/INCLUDE/EXCLUDE → LOD-typed; no aggregate → row-level) | Enum |
 | Author caption | XML `caption` attribute or worksheet-scoped description | Preserved verbatim |
 
@@ -2517,8 +2517,8 @@ Every calc gets these five documentation dimensions:
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. Enumerate datasources via `list-workbook-datasources`. For each datasource, enumerate calcs via `list-available-fields` filtered to calc-type fields. Ask user to scope only if total calc count exceeds 100 (default: all).
-- **Phase 1 Extract.** For each calc: read formula, caption, aggregation attribute from XML. Parse formula for field references. Resolve each reference via `resolve-field` (batched per HC#5). Extract sheet/dashboard usage via `get-worksheet-xml` and `get-dashboard-xml`.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. Enumerate datasources via `get-datasources`. For each datasource, enumerate calcs via `list-available-fields` filtered to calc-type fields. Ask user to scope only if total calc count exceeds 100 (default: all).
+- **Phase 1 Extract.** For each calc: read formula, caption, aggregation attribute from XML. Parse formula for field references. Resolve each reference via `resolve-field` (batched per HC#5). Extract sheet/dashboard usage via `get-xml` (`kind: worksheet` or `kind: dashboard`).
 - **Phase 2 Build Reference Graph.** For every pair of calcs (A, B), if As formula references B, record A → B (uses) and B → A (used-by). Detect cycles; flag any circular dependency as `CD-CYCLE-01`.
 - **Phase 3 Infer Aggregation Context.** For each calc, classify as row-level, aggregate, or LOD-fixed/LOD-include/LOD-exclude via formula pattern match. Cite the pattern that fired the classification.
 - **Phase 4 Assemble Dictionary.** Sort calcs by dependency order (least-referenced first), fall back to alphabetical on ties. Group by datasource. Emit per-calc entries per `skill-expertise/documentation_template.md`.
@@ -2535,7 +2535,7 @@ Every calc gets these five documentation dimensions:
 
 **HC#4 Locked five-dimension model.** Every calc entry includes formula, fields referenced, reference graph position, sheet/dashboard usage, aggregation context, and (if present) author caption. No dimension omitted. No fabricated dimension added.
 
-**HC#5 Batching cap.** `resolve-field` batches capped at 20 per parallel call; `get-worksheet-xml` batches capped at 10 sheets per parallel call. Sequence remaining sheets in additional batches.
+**HC#5 Batching cap.** `resolve-field` batches capped at 20 per parallel call; `get-xml` (`kind: worksheet`) batches capped at 10 sheets per parallel call. Sequence remaining sheets in additional batches.
 
 **HC#6 Never auto-invoke another skill.** Adjacent-skill routing (calc-explainer for natural-language explanation, calc-linter for hygiene) is an opt-in handoff.
 
@@ -2555,7 +2555,7 @@ Every calc gets these five documentation dimensions:
 
 **HC#14 Cycle detection required.** Reference-graph construction detects and flags circular dependencies as `CD-CYCLE-01`. Never rendered as a valid dependency graph; cycles are flagged and the affected calcs marked `in_cycle: true`.
 
-**HC#15 Ordering locked.** Dictionary entries render in dependency order (topological sort, least-referenced first). Alphabetical on ties. Within-datasource sort only; datasources render in `list-workbook-datasources` enumeration order.
+**HC#15 Ordering locked.** Dictionary entries render in dependency order (topological sort, least-referenced first). Alphabetical on ties. Within-datasource sort only; datasources render in `get-datasources` enumeration order.
 
 **HC#16 Formula display must use resolved captions, not internal field IDs.** `list-available-fields` returns raw formula text containing internal tokens like `[Calculation_0831103151444568]` wherever the formula references another calc by its underlying column name rather than its caption. Before rendering a Formula line, every such token MUST be substituted with the referenced calc's resolved caption/name (e.g. `[Calculation_0831103151444568]` → `[Days to Ship Actual]`), using the same `resolve-field` lookups already performed for Fields Referenced in Phase 1. If a token cannot be resolved, leave it as the raw internal ID and flag it `"unresolved: <raw_token>"` per HC#7 — never silently display an unresolved internal ID as if it were final. When substitution occurs, append one line directly under the Formula block: `(stored internally as [<raw_token>, ...]; captions shown above)` so the reader knows the formula was translated, not misquoted. This check is part of V2 (Formula Citation) and blocks delivery on failure per HC#8.
 
@@ -2617,15 +2617,15 @@ V-gate failure blocks delivery per HC#8.
 
 ## Tool Sequence
 
-- **Phase 0.** `get-workbook-inventory` (never twice per run). `list-workbook-datasources` for datasource enumeration. `list-available-fields` per datasource, filtered to calc fields.
-- **Phase 1.** `resolve-field` per formula reference (batched, 20 per parallel call). `get-worksheet-xml` per worksheet with calcs on shelves (batched, 10 per parallel call). `get-dashboard-xml` per dashboard with calc-driven filters/parameters.
+- **Phase 0.** `get-sheets` (never twice per run). `get-datasources` for datasource enumeration. `list-available-fields` per datasource, filtered to calc fields.
+- **Phase 1.** `resolve-field` per formula reference (batched, 20 per parallel call). `get-xml` (`kind: worksheet`) per worksheet with calcs on shelves (batched, 10 per parallel call). `get-xml` (`kind: dashboard`) per dashboard with calc-driven filters/parameters.
 - **Phase 2-4.** In-memory reference-graph construction and dictionary assembly. No tool calls.
 - **Phase 5.** Chat delivery. No tool calls.
 - **Phase 6.** File-write to Downloads only on opt-in per HC#12.
 
-**Batching rules.** Never call `get-workbook-inventory` twice per run. Never call `list-available-fields` twice per datasource. Batch `resolve-field` and `get-worksheet-xml` per HC#5. If a `get-worksheet-xml` batch call fails, retry the failed sheets individually rather than failing the whole batch — a single dashboard-bound sheet 500 (see Known Limitations) should not blank out usage data for the other sheets in that batch.
+**Batching rules.** Never call `get-sheets` twice per run. Never call `list-available-fields` twice per datasource. Batch `resolve-field` and `get-xml` (`kind: worksheet`) per HC#5. If a `get-xml` (`kind: worksheet`) batch call fails, retry the failed sheets individually rather than failing the whole batch — a single dashboard-bound sheet 500 (see Known Limitations) should not blank out usage data for the other sheets in that batch.
 
-**Early-exit condition.** If `list-workbook-datasources` returns zero datasources (workbook not open or empty), exit with No datasources found; open a workbook with calculated fields to document.
+**Early-exit condition.** If `get-datasources` returns zero datasources (workbook not open or empty), exit with No datasources found; open a workbook with calculated fields to document.
 
 ## Handoff Contract
 
@@ -2644,19 +2644,19 @@ Emits `calc_documentation/1` per `skill-expertise/handoff_schema.md`. Consumed b
 - **Table-calc computed context.** Table calcs (WINDOW_SUM, RUNNING_SUM, etc.) have partition/addressing configured on the worksheet, not in the calc XML. Aggregation context lists these as `table-calc`; specific addressing not documented per calc (defers to sheet-level docs).
 - **Set / parameter references.** Documented as fields but the underlying set membership or parameter value list is not enumerated (thats set-audit and parameter-manager territory, both out of scope).
 - **Author caption formatting.** Preserved verbatim including any markdown, line breaks, or special characters. No sanitization.
-- **`get-worksheet-xml` reliability gap on dashboard-bound sheets.** Confirmed to intermittently 500 on populated worksheets already placed on a dashboard. When this fires for a given sheet, render that sheets `on_sheets`/`on_dashboards` contribution as `unresolved: xml-read-failed` per HC#7 sentinel discipline rather than omitting the dimension or silently rendering an incomplete usage list.
+- **`get-xml` (`kind: worksheet`) reliability gap on dashboard-bound sheets.** Confirmed to intermittently 500 on populated worksheets already placed on a dashboard. When this fires for a given sheet, render that sheets `on_sheets`/`on_dashboards` contribution as `unresolved: xml-read-failed` per HC#7 sentinel discipline rather than omitting the dimension or silently rendering an incomplete usage list.
 
 ## Error Handling
 
 | Failure | Response |
 |---|---|
 | Workbook not open | Ask: Please open the workbook youd like documented. |
-| `get-workbook-inventory` fails | Retry once. If still failing, exit gracefully. |
-| `list-workbook-datasources` returns empty | Exit with No datasources found; nothing to document. |
+| `get-sheets` fails | Retry once. If still failing, exit gracefully. |
+| `get-datasources` returns empty | Exit with No datasources found; nothing to document. |
 | `list-available-fields` returns partial | Flag PARTIAL-EXTRACT for that datasource per HC#9. |
 | `resolve-field` returns no match for a formula reference | Render as `unresolved: <raw_reference>` in the entry per HC#7. |
 | Circular calc dependency detected | Flag CD-CYCLE-01. Do not render a valid dependency chain. Mark affected calcs `in_cycle: true`. |
-| `get-worksheet-xml` 500s on a dashboard-bound sheet | Retry that sheet once individually. If it still fails, render `on_sheets`/`on_dashboards` for that calc as `unresolved: xml-read-failed` per HC#7; do not fail the whole run. |
+| `get-xml` (`kind: worksheet`) 500s on a dashboard-bound sheet | Retry that sheet once individually. If it still fails, render `on_sheets`/`on_dashboards` for that calc as `unresolved: xml-read-failed` per HC#7; do not fail the whole run. |
 | Workbook has 100+ calcs | Ask user to scope; default to all. |
 | Workbook has 0 calcs | Exit with No calculated fields found; nothing to document. |
 | User asks to fix or apply captions | Refuse per HC#1. Route to Desktop-manual instructions. |
@@ -2716,7 +2716,7 @@ Skill: Natural-language explanation of a specific calc is `calc-explainer`s scop
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-workbook-inventory`, `list-workbook-datasources`, `list-available-fields`, `resolve-field`, `get-worksheet-xml`, `get-dashboard-xml`).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-datasources`, `list-available-fields`, `resolve-field`, `get-xml` (`kind: worksheet` or `kind: dashboard`)).
 
 ## Graceful Degradation
 
@@ -2831,7 +2831,7 @@ Every explanation includes these four dimensions in this order:
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. Ask user for the calc name if not stated. Resolve via `resolve-field`. If ambiguous across datasources, ask one clarifying question.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. Ask user for the calc name if not stated. Resolve via `resolve-field`. If ambiguous across datasources, ask one clarifying question.
 - **Phase 1 Handoff Check.** Look for `calc_documentation/1` handoff in session context. If present AND references the target calc, use it for Dimension 3 (reference-graph) and Dimension 4 (aggregation classification). Set `handoff_consumed: true`. Otherwise proceed to Phase 2.
 - **Phase 2 Local Extract (if no handoff).** Read formula from `list-available-fields`. Parse formula for field references. Resolve each via `resolve-field`. Classify aggregation via `explanation_patterns.md` precedence rules (same six types as calc-documenter). Build local reference graph by scanning other calcs in the same datasource for references to this calc (used-by list).
 - **Phase 3 Compose Explanation.** For each of the four dimensions, generate 3-5 sentences grounded in the extracted signals. Cite formula substrings, referenced calcs, and pattern names.
@@ -2919,13 +2919,13 @@ V-gate failure on V1-V4 blocks delivery per HC#8. V5 does not block delivery; it
 
 ## Tool Sequence
 
-- **Phase 0.** `get-workbook-inventory` (never twice per run). `list-available-fields` for calc lookup. `resolve-field` on the target calc name.
+- **Phase 0.** `get-sheets` (never twice per run). `list-available-fields` for calc lookup. `resolve-field` on the target calc name.
 - **Phase 1.** In-memory handoff check. No tool calls.
 - **Phase 2 (if no handoff).** `list-available-fields` on the target datasource for the calcs formula. `resolve-field` per formula reference (batched, 20 per parallel call). For used-by construction: iterate through other calcs in the same datasource and pattern-match for references to the target calc.
 - **Phase 3-4.** In-memory composition and validation. No tool calls.
 - **Phase 5.** Chat delivery. No tool calls unless the user asks to save the explanation.
 
-**Batching rules.** `resolve-field` batches capped at 20 per parallel call (matches calc-documenter HC#5). Never call `get-workbook-inventory` or `list-available-fields` twice per run.
+**Batching rules.** `resolve-field` batches capped at 20 per parallel call (matches calc-documenter HC#5). Never call `get-sheets` or `list-available-fields` twice per run.
 
 **Early-exit condition.** If the calc name doesnt resolve after user disambiguation, exit gracefully with Calc {name} not found in the open workbook. Closest matches: {top 3}. Which one?
 
@@ -2953,7 +2953,7 @@ Emits `calc_explanation/1` per `skill-expertise/handoff_schema.md`. Consumed by:
 | Calc name not stated | Ask: Which calc would you like explained? Provide the name from your workbook. |
 | Calc name doesnt resolve | List top 3 closest name matches, offer to proceed with one, or exit if user declines. |
 | Calc name ambiguous across datasources | Ask one clarifying question with datasource names. |
-| `get-workbook-inventory` fails | Retry once. If still failing, exit gracefully. |
+| `get-sheets` fails | Retry once. If still failing, exit gracefully. |
 | `list-available-fields` returns partial | Exit with explicit failure per Known Limitations; do not fabricate. |
 | `resolve-field` returns no match for a formula reference | Render as `unresolved: <raw>` in Dimension 3 per HC#9. |
 | Handoff exists but doesnt reference the target calc | Fall back to local extract per HC#12. Note in `signal_source: local_extract`. |
@@ -3025,7 +3025,7 @@ Skill: No calc named Return Rate in the open workbook. Closest matches: Return R
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-workbook-inventory`, `list-available-fields`, `resolve-field`).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `list-available-fields`, `resolve-field`).
 
 ## Graceful Degradation
 

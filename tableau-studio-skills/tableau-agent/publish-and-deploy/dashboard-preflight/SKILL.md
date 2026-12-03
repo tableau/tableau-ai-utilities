@@ -52,10 +52,10 @@ Positioned upstream of Publish Readiness in the pipeline. Publish Readiness owns
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Identify the target dashboard. If the workbook contains multiple dashboards, ask the user which one. Reuse `get-workbook-inventory` output if a prior skill in the session already called it. **Prior-report reuse:** if a `dashboard_preflight_report/1` handoff for this dashboard already exists in session context (or on disk next to the workbook), offer to diff against it rather than re-scan from scratch. Diff-mode preflight re-runs only the checks whose inputs could have changed, per this trigger map:
+- **Phase 0 Scope.** Identify the target dashboard. If the workbook contains multiple dashboards, ask the user which one. Reuse `get-sheets` output if a prior skill in the session already called it. **Prior-report reuse:** if a `dashboard_preflight_report/1` handoff for this dashboard already exists in session context (or on disk next to the workbook), offer to diff against it rather than re-scan from scratch. Diff-mode preflight re-runs only the checks whose inputs could have changed, per this trigger map:
 
 - Zone count changed since the prior report → re-run P-ZONE-01, P-SHEET-02, P-TITLE-05, P-FIT-07, P-CONTAINER-08 (all zone-scoped checks).
-- Any worksheet in `list-worksheets` was renamed or removed since the prior report → re-run P-SHEET-02.
+- Any worksheet in `get-sheets` (`kind: worksheet`) was renamed or removed since the prior report → re-run P-SHEET-02.
 - Dashboard-level filter actions changed (count or field list differs from prior report) → re-run P-FILTER-03.
 - Parameter list on the dashboard changed → re-run P-PARAM-04.
 - Canvas dimensions changed → re-run P-CANVAS-06.
@@ -80,16 +80,16 @@ Positioned upstream of Publish Readiness in the pipeline. Publish Readiness owns
 
 Locked sequence to minimize latency and honor tool dependencies. Every phase batches where possible.
 
-- **Phase 0.** Reuse session-context `get-workbook-inventory` output if available. Otherwise, call `get-workbook-inventory` once. Also call `list-dashboards` in the same batch. Both calls in parallel; neither depends on the other.
-- **Phase 1.** Single call to `get-dashboard-xml` for the target dashboard. Then batch `list-worksheets` + `list-available-fields` (verbosity: full) in parallel; neither depends on the other. Only call `get-worksheet-xml` per zone if Phase 2 checks require it (P-FIT-07 mark-type inference, P-TITLE-05 show-title flag), and only on zones that pass the platform-gap pre-check (worksheet not bound to a dashboard with real data).
+- **Phase 0.** Reuse session-context `get-sheets` output if available. Otherwise, call `get-sheets` once. Also call `get-sheets` (`kind: dashboard`) in the same batch. Both calls in parallel; neither depends on the other.
+- **Phase 1.** Single call to `get-xml` (`kind: dashboard`) for the target dashboard. Then batch `get-sheets` (`kind: worksheet`) + `list-available-fields` (verbosity: full) in parallel; neither depends on the other. Only call `get-xml` (`kind: worksheet`) per zone if Phase 2 checks require it (P-FIT-07 mark-type inference, P-TITLE-05 show-title flag), and only on zones that pass the platform-gap pre-check (worksheet not bound to a dashboard with real data).
 - **Phase 2.** Evaluate all 8 checks in a single pass over the inventory. No additional tool calls. Reuse Phase 1 XML and field lists.
 - **Phase 3 and Phase 4.** No tool calls. Assembly and delivery use in-memory state.
 
 **Batching rules:**
 
-- Never call `get-workbook-inventory` twice in one run.
+- Never call `get-sheets` twice in one run.
 - Never call `list-available-fields` twice unless the first return was truncated (verbosity mismatch).
-- `get-worksheet-xml` calls only for zones where Phase 2 signals require XML detail beyond `list-available-fields`. Fallback if the call fails.
+- `get-xml` (`kind: worksheet`) calls only for zones where Phase 2 signals require XML detail beyond `list-available-fields`. Fallback if the call fails.
 - `resolve-field` only when P-FILTER-03 needs to verify a filter-action field resolves; do not resolve every field on the dashboard.
 
 **Early-exit condition.** If Phase 1 inventory returns zero zones (empty dashboard shell), skip Phase 2 entirely, deliver empty dashboard report, and route to viz-planner or worksheet-builder per HC#10.
@@ -115,7 +115,7 @@ Full detail lives in `skill-expertise/preflight_catalog.md`. Summary:
 
 **HC#3 Bulk-action refusal.** If the user says preflight all my dashboards or fix all these findings automatically, refuse and route: for the first, invoke once per dashboard; for the second, findings are Desktop-fix instructions, not agent-applied.
 
-**HC#4 No fabricated findings.** Every finding cites a specific catalog rule ID from `skill-expertise/preflight_catalog.md`. If a check cannot run (e.g., `get-worksheet-xml` fails on a dashboard-bound sheet), the finding is flagged UNSCANNED with a rationale, not silently omitted.
+**HC#4 No fabricated findings.** Every finding cites a specific catalog rule ID from `skill-expertise/preflight_catalog.md`. If a check cannot run (e.g., `get-xml` (`kind: worksheet`) fails on a dashboard-bound sheet), the finding is flagged UNSCANNED with a rationale, not silently omitted.
 
 **HC#5 User-named-check wins.** If the user asks for just the zone-alignment check, run only P-ZONE-01 and skip the rest. Do not force the full 8-check.
 
@@ -139,7 +139,7 @@ Behaviors this skill must never exhibit, even under user pressure:
 2. **Fabricating findings to fill a severity band.** If Blocking count is zero, render `_None._` in that section per the report template. Never invent a Warning-tier finding to make the report feel useful.
 3. **Rewriting the catalog mid-run.** The 8-check catalog and severity assignments are locked in `skill-expertise/preflight_catalog.md`. Do not adjust severity based on user pressure (thats really a Blocking, right?) without a documented catalog revision.
 4. **Skipping the V-gate when running under time pressure.** V1 catalog match, V2 zone-count reconciliation, V3 handoff-completeness always run per the read-only V-gate. HC#8 refuses delivery on failure; do not paper over a failure with `unscanned`.
-5. **Silent tool failure absorption.** If `get-dashboard-xml` fails, the fallback path is documented in Error Handling and every partial finding is flagged UNSCANNED with a reason. Never proceed as if the failure did not happen.
+5. **Silent tool failure absorption.** If `get-xml` (`kind: dashboard`) fails, the fallback path is documented in Error Handling and every partial finding is flagged UNSCANNED with a reason. Never proceed as if the failure did not happen.
 6. **Applying a fix in Desktop.** Every finding is a Desktop-fix instruction the user applies manually per HC#1. Never invoke `author-calc`, `bind-template`, `build-and-apply-worksheet`, or any mutating tool.
 7. **Batching multi-dashboard runs.** Per HC#3, one dashboard per run. If the user names three dashboards, ask which one first and offer to invoke separately for the rest.
 8. **Reordering the severity sections in the report.** Blocking, Warning, Info is the locked order per `skill-expertise/report_template.md`. Do not reorder even if a section is empty; empty sections render as `_None._`.
@@ -163,8 +163,8 @@ Emits `dashboard_preflight_report/1` per `skill-expertise/handoff_schema.md`. Co
 
 ## Known Limitations
 
-- `get-worksheet-xml` reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` formula text plus dashboard-XML hints. Findings flagged UNSCANNED when the fallback still fails.
-- **P-FILTER-03 is structurally UNSCANNED in the current tool environment.** `get-dashboard-xml` does not expose an `<actions>` block on any dashboard, and no dedicated actions-listing tool exists. Confirmed empirically 2026-09-10 across 2 dashboards on Superstore. Every P-FILTER-03 evaluation currently returns `unscanned` with `reason: fallback_unavailable`. This is a tool-surface gap, not a skill defect; the check remains in the catalog so it can activate once an actions-listing tool becomes available. Users needing filter-action verification should route to `interaction-validator` for behavioral testing, understanding it faces the same tool-surface gap and reports symptoms rather than confirmed root cause.
+- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` formula text plus dashboard-XML hints. Findings flagged UNSCANNED when the fallback still fails.
+- **P-FILTER-03 is structurally UNSCANNED in the current tool environment.** `get-xml` (`kind: dashboard`) does not expose an `<actions>` block on any dashboard, and no dedicated actions-listing tool exists. Confirmed empirically 2026-09-10 across 2 dashboards on Superstore. Every P-FILTER-03 evaluation currently returns `unscanned` with `reason: fallback_unavailable`. This is a tool-surface gap, not a skill defect; the check remains in the catalog so it can activate once an actions-listing tool becomes available. Users needing filter-action verification should route to `interaction-validator` for behavioral testing, understanding it faces the same tool-surface gap and reports symptoms rather than confirmed root cause.
 - Cannot verify visual result of any zone alignment. Sees coordinates, not pixels.
 - Cannot simulate interaction firing (defer to interaction-validator).
 - One dashboard per run. Batching refused per HC#3.
@@ -173,9 +173,9 @@ Emits `dashboard_preflight_report/1` per `skill-expertise/handoff_schema.md`. Co
 
 | Failure | Response |
 |---|---|
-| `get-workbook-inventory` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
-| `get-dashboard-xml` fails on target dashboard | Flag UNSCANNED for structural checks that depend on it. Continue with checks that use `list-available-fields`. |
-| `get-worksheet-xml` fails on dashboard-bound sheet | Fallback to `list-available-fields` + dashboard-XML hints discipline. Flag partial as UNSCANNED. |
+| `get-sheets` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
+| `get-xml` (`kind: dashboard`) fails on target dashboard | Flag UNSCANNED for structural checks that depend on it. Continue with checks that use `list-available-fields`. |
+| `get-xml` (`kind: worksheet`) fails on dashboard-bound sheet | Fallback to `list-available-fields` + dashboard-XML hints discipline. Flag partial as UNSCANNED. |
 | Multi-dashboard workbook, user did not name target | Ask one clarifying question with dashboard names. |
 | User asks preflight all dashboards | Refuse per HC#3. Suggest one-at-a-time invocation. |
 | User asks to apply findings | Refuse per HC#1. All fixes are Desktop-manual. |

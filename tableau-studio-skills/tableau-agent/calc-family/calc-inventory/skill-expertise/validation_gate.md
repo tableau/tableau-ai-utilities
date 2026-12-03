@@ -15,7 +15,7 @@ Required fields per `skill-expertise/catalog_schema.md`:
 - `complexity.line_count`, `complexity.branch_depth`, `complexity.nested_lod_depth`
 - `usage.shelf_placements`, `usage.dashboards`, `usage.flag`
 
-**Sentinel values acceptable:** `null` for optional strings, `[]` for empty lists, `"unavailable_this_run"` for usage fields when `get-workbook-inventory` (dashboards) or `search-workbook-fields` (shelf placements) failed, `"unknown"` for `return_type` when not derivable.
+**Sentinel values acceptable:** `null` for optional strings, `[]` for empty lists, `"unavailable_this_run"` for usage fields when `get-sheets` (dashboards) or `search-workbook-fields` (shelf placements) failed, `"unknown"` for `return_type` when not derivable.
 
 **Sentinel values NOT acceptable:** blank strings, missing keys, `undefined`.
 

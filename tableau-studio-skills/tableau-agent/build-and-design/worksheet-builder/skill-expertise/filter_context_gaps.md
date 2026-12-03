@@ -14,7 +14,7 @@ No MCP tool adds a filter to context or promotes an existing filter.
 
 ## No reliable read-back of filter/context state
 
-- `get-worksheet-xml` has been observed failing with a 500/`operation-failed` error on at least one real, populated, dashboard-referenced worksheet ("Product Detail Sheet") — consistent with the known reliability gap for dashboard-bound sheets.
+- `get-xml` (`kind: worksheet`) has been observed failing with a 500/`operation-failed` error on at least one real, populated, dashboard-referenced worksheet ("Product Detail Sheet") — consistent with the known reliability gap for dashboard-bound sheets.
 - `get-summary-data` cannot substitute: it only returns fields already placed on the view (Rows/Columns/Marks), not what's on the Filters shelf, and it has no concept of "is this filter in context."
 
 ## What this means for this skill

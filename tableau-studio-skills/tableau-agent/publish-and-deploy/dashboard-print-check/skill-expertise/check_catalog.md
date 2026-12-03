@@ -15,14 +15,14 @@ Locked reference file for dashboard-print-check's 8-check print catalog. Cited b
 
 **Severity:** Warning
 **Signal source:** print_config
-**Detection:** Print config XML declares a page-break policy (`<page-breaks>` element or equivalent) that falls mid-zone rather than at zone boundaries. Skill extracts declared break positions and cross-references against zone boundary coordinates from `get-dashboard-xml`.
+**Detection:** Print config XML declares a page-break policy (`<page-breaks>` element or equivalent) that falls mid-zone rather than at zone boundaries. Skill extracts declared break positions and cross-references against zone boundary coordinates from `get-xml` (`kind: dashboard`).
 
 **Evidence pattern:** `page_break_positions: [y=580, y=1160]; zone_boundaries: [{name: "Sales KPI", y_range: [540, 620]}]; break_falls_mid_zone: true`.
 
 **Edge cases:**
 - Print config declares no page breaks (single-page print). Does NOT fire; check clears.
 - Break falls exactly at a zone boundary within a 5-pixel tolerance. Does NOT fire; considered clean.
-- Zone boundaries unreadable via `get-dashboard-xml`. Emit `"unresolved"` sentinel per HC#5.
+- Zone boundaries unreadable via `get-xml` (`kind: dashboard`). Emit `"unresolved"` sentinel per HC#5.
 
 **Worked example:**
 Dashboard `Q3 Regional Rollup` has a KPI zone spanning y=540-620 and print config declares a page break at y=580. Fires DPC-PAGEBREAK-01. Severity Warning. Desktop fix: "Adjust page break position in Print Preview or move zone boundary to align with break."
@@ -89,8 +89,8 @@ Dashboard `Detail Report` has a zone spanning x=0 to x=1700 pixels; at 96 dpi wi
 **Signal source:** worksheet XML
 **Detection (numbered checklist for reproducibility per HC#7):**
 
-1. Enumerate worksheets referenced on the dashboard via `get-dashboard-xml` zone list.
-2. For each worksheet, read shelf composition via `get-worksheet-xml`.
+1. Enumerate worksheets referenced on the dashboard via `get-xml` (`kind: dashboard`) zone list.
+2. For each worksheet, read shelf composition via `get-xml` (`kind: worksheet`).
 3. Check if `Color` shelf has any pill placement (measure or dimension).
 4. Check if `Shape`, `Size`, and `Label` shelves are all empty (no redundant encoding).
 5. If both conditions hold (Color populated AND all redundancy shelves empty), the worksheet fires DPC-COLORSAFE-05 for that dashboard.

@@ -112,7 +112,7 @@ Save goes to your Downloads folder by default.
 - One dashboard per run. Switching dashboards mid-run triggers fresh reads against the new target.
 - Dashboards with zero customized tooltips and no captions trigger a design-reference mode rather than a false "Reads well" verdict. The skill offers the T1-T6 rules as design guidance to apply before building the text.
 - Placeholder-only dashboards (every text surface is "Sheet 1" / "Insert title here" / default) trigger a single consolidated recommendation instead of a 15-finding T6 cascade.
-- Tooltip and caption text lives in per-worksheet XML. The skill reads it via `get-worksheet-xml` on each contained sheet (with the author directed to make each sheet active first), not via a single dashboard-level call.
+- Tooltip and caption text lives in per-worksheet XML. The skill reads it via `get-xml` (`kind: worksheet`) on each contained sheet (with the author directed to make each sheet active first), not via a single dashboard-level call.
 
 ## Troubleshooting
 

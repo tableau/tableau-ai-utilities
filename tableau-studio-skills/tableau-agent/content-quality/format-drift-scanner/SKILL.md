@@ -52,17 +52,17 @@ Positioned parallel to desktop-spellcheck and i18n-scanner in the pipeline. Spel
 - **Tiny (<10 measure placements).** Full audit. No batching needed.
 - **Typical (10-50 placements).** Full audit. Batching per Tool Sequence.
 - **Wide (50-100 placements).** Full audit. Info findings collapse into a `<details>` block after the first 5 per drift type.
-- **Very wide (100+ placements).** Full audit. Warn user up-front of longer runtime. `get-worksheet-xml` batches capped at 10 worksheets per parallel call regardless of workbook size (per Tool Sequence). Offer to scope by data source or drift-type per HC#5; if the user declines to scope and the workbook exceeds 300 placements, proceed but cap Info-tier findings rendered inline at 5 per drift type (per Overflow Handling in `skill-expertise/report_template.md`) rather than holding the full set in context.
+- **Very wide (100+ placements).** Full audit. Warn user up-front of longer runtime. `get-xml` (`kind: worksheet`) batches capped at 10 worksheets per parallel call regardless of workbook size (per Tool Sequence). Offer to scope by data source or drift-type per HC#5; if the user declines to scope and the workbook exceeds 300 placements, proceed but cap Info-tier findings rendered inline at 5 per drift type (per Overflow Handling in `skill-expertise/report_template.md`) rather than holding the full set in context.
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open. Reuse `get-workbook-inventory` output if a prior skill already called it. **Prior-report reuse:** if a `format_drift_report/1` handoff exists in session context or on disk, offer to diff. Diff-mode trigger map:
+- **Phase 0 Scope.** Confirm workbook is open. Reuse `get-sheets` output if a prior skill already called it. **Prior-report reuse:** if a `format_drift_report/1` handoff exists in session context or on disk, offer to diff. Diff-mode trigger map:
   - Measure count changed since prior report → full re-scan.
   - Date-pill count on any worksheet changed → full re-scan.
   - Any worksheet renamed, added, or removed → full re-scan.
   - User session references a format fix (I just aligned the currency symbols on Sales) → re-scan the affected drift type.
   - If none of the above changed, reuse prior findings verbatim and note diff-mode in the report.
-- **Phase 1 Inventory.** Enumerate every measure placement (via `search-workbook-fields` for shelf placements), every date pill (via `get-worksheet-xml`), and every text object with a font declaration (via `get-worksheet-xml` and `get-dashboard-xml`). Multi-DS workbooks inventory per DS.
+- **Phase 1 Inventory.** Enumerate every measure placement (via `search-workbook-fields` for shelf placements), every date pill (via `get-xml` (`kind: worksheet`)), and every text object with a font declaration (via `get-xml` (`kind: worksheet` or `kind: dashboard`)). Multi-DS workbooks inventory per DS.
 - **Phase 2 Extract Format Strings.** For each measure placement, capture the resolved format string from the worksheet XML. For each date pill, capture the date-format string. For each text object, capture font family and font size.
 - **Phase 3 Detect Drift.** Compare format strings within each drift type per the classification rules in `skill-expertise/drift_catalog.md`. First finding for a drift type establishes the baseline; subsequent format strings that differ fire the drift rule.
 - **Phase 4 Assemble Report.** Group findings by drift type (Currency, Decimals, Date, Separator, Font Family, Font Size, Negative Treatment) and severity (Blocking, Warning, Info). Every finding includes a Desktop-fix instruction. Report shape follows `skill-expertise/report_template.md`.
@@ -88,7 +88,7 @@ Full detail lives in `skill-expertise/drift_catalog.md`. Summary:
 
 **HC#3 Bulk-action refusal.** If the user asks to fix all format drift or align every currency symbol, refuse and route: format changes are Desktop-manual per HC#1.
 
-**HC#4 No fabricated findings.** Every finding cites a specific drift-catalog rule ID (F-CURRENCY-01 through F-NEGATIVE-07) with the specific format strings that differ. If a format string cannot be read (e.g., `get-worksheet-xml` fails on a dashboard-bound sheet), flag UNSCANNED with `reason: fallback_unavailable`.
+**HC#4 No fabricated findings.** Every finding cites a specific drift-catalog rule ID (F-CURRENCY-01 through F-NEGATIVE-07) with the specific format strings that differ. If a format string cannot be read (e.g., `get-xml` (`kind: worksheet`) fails on a dashboard-bound sheet), flag UNSCANNED with `reason: fallback_unavailable`.
 
 **HC#5 User-named-drift-type wins.** If the user asks for just check the date-format drift or audit only currency symbols, run only the specified drift type and skip the rest.
 
@@ -113,7 +113,7 @@ Behaviors this skill must never exhibit, even under user pressure:
 1. **Inferring drift from field name alone.** Two measures named Sales on different worksheets are not automatically a mismatch; read the actual format strings from XML. Names are user-authored and unreliable.
 2. **Fabricating a drift finding to fill an empty severity band.** If Blocking count is zero, render `_None._`. Never invent a fake drift finding.
 3. **Rewriting the drift catalog mid-run.** The 7-drift catalog and severity assignments are locked in `skill-expertise/drift_catalog.md`.
-4. **Silently skipping placements that fail `get-worksheet-xml`.** Every placement identified in Phase 1 must appear in the report, even if downstream format-string extraction fails. Missing placements are UNSCANNED, not omitted.
+4. **Silently skipping placements that fail `get-xml` (`kind: worksheet`).** Every placement identified in Phase 1 must appear in the report, even if downstream format-string extraction fails. Missing placements are UNSCANNED, not omitted.
 5. **Applying a fix in Desktop.** All findings are Desktop-manual per HC#1. Never invoke `author-calc`, `bind-template`, or any mutating tool.
 6. **Confusing legitimate multi-currency reporting with drift.** Cross-DS format differences with a documented rationale are Info-tier, not Warning per HC#12.
 7. **Treating font-family drift as always-Warning.** Two font families for the same element category (e.g., Tableau Light for KPIs vs Tableau Book for body text) is a legitimate design choice when documented. Undocumented drift is the Warning case.
@@ -132,17 +132,17 @@ Any V-gate failure blocks delivery per HC#8. Fail-open is NOT applied since the 
 
 Locked sequence to minimize latency and honor tool dependencies.
 
-- **Phase 0.** Reuse session-context `get-workbook-inventory` if available. Otherwise, call `get-workbook-inventory` + `list-worksheets` + `list-dashboards` + `list-workbook-data-sources` in parallel.
-- **Phase 1.** `list-available-fields` (verbosity: full) per DS in parallel. `search-workbook-fields` for shelf placements per measure. Batch worksheet XML reads (`get-worksheet-xml`) in groups of ~10 with inline progress notes for workbooks with 30+ worksheets.
+- **Phase 0.** Reuse session-context `get-sheets` if available. Otherwise, call `get-sheets` + `get-datasources` in parallel.
+- **Phase 1.** `list-available-fields` (verbosity: full) per DS in parallel. `search-workbook-fields` for shelf placements per measure. Batch worksheet XML reads (`get-xml` (`kind: worksheet`)) in groups of ~10 with inline progress notes for workbooks with 30+ worksheets.
 - **Phase 2.** Extract format strings from Phase 1 XML in memory. No additional tool calls.
 - **Phase 3-4.** In-memory drift detection and assembly. No tool calls.
 - **Phase 5.** No tool calls unless file-write opted in.
 
 **Batching rules.**
 
-- Never call `get-workbook-inventory` twice per run.
+- Never call `get-sheets` twice per run.
 - Never call `list-available-fields` twice per DS unless truncated.
-- `get-worksheet-xml` called once per worksheet. Reuse session-context reads from prior skills.
+- `get-xml` (`kind: worksheet`) called once per worksheet. Reuse session-context reads from prior skills.
 - `resolve-field` only when a fields DS scope is ambiguous.
 
 **Early-exit condition.** If Phase 1 inventory returns zero measure placements AND zero date pills AND zero text objects, skip Phases 2-4, deliver no formattable elements in this workbook report.
@@ -157,7 +157,7 @@ Emits `format_drift_report/1` per `skill-expertise/handoff_schema.md`. Consumed 
 
 ## Known Limitations
 
-- `get-worksheet-xml` reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` metadata (limited format-string surface). Placements flagged UNSCANNED when fallback fails.
+- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` metadata (limited format-string surface). Placements flagged UNSCANNED when fallback fails.
 - Cannot detect rendered visual differences that are not encoded in the format string (e.g., a locale override at render time).
 - Cannot detect font drift on chart marks (mark labels vs. axis labels) when the underlying mark type doesnt expose font attributes in XML.
 - One workbook per run. Batching refused per HC#3.
@@ -166,11 +166,11 @@ Emits `format_drift_report/1` per `skill-expertise/handoff_schema.md`. Consumed 
 
 | Failure | Response |
 |---|---|
-| `get-workbook-inventory` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
+| `get-sheets` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
 | `list-available-fields` fails | Retry once. If still failing, refuse delivery and diagnose. Do not partially inventory. |
-| `get-worksheet-xml` fails on dashboard-bound sheet | Fallback to `list-available-fields` metadata. Flag partial placements as UNSCANNED with `reason: fallback_unavailable`. |
-| `get-dashboard-xml` fails | Flag dashboard-level text-object findings as UNSCANNED. Continue with worksheet-level checks. |
-| `search-workbook-fields` fails | Flag shelf-placement-count findings as UNSCANNED. Continue with format-string audit on any placements found via `get-worksheet-xml` direct reads. |
+| `get-xml` (`kind: worksheet`) fails on dashboard-bound sheet | Fallback to `list-available-fields` metadata. Flag partial placements as UNSCANNED with `reason: fallback_unavailable`. |
+| `get-xml` (`kind: dashboard`) fails | Flag dashboard-level text-object findings as UNSCANNED. Continue with worksheet-level checks. |
+| `search-workbook-fields` fails | Flag shelf-placement-count findings as UNSCANNED. Continue with format-string audit on any placements found via `get-xml` (`kind: worksheet`) direct reads. |
 | Datasource disconnects mid-run | Flag every check depending on that DS as UNSCANNED with `reason: tool_failure`. Continue with DS-independent checks (font drift). |
 | Field-level permission denial (RLS) blocks a measure | Flag the specific placement UNSCANNED with `reason: fallback_unavailable`. Never treat as absence. |
 | Workbook has zero measure placements AND zero date pills AND zero text objects | Report no formattable elements in this workbook. Suggest viz-planner or worksheet-builder. |

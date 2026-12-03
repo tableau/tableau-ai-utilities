@@ -40,7 +40,7 @@ Opinionated by design. It picks the best chart and explains why in one sentence.
 ## What you'll need
 
 - Tableau Studio with a datasource actively connected
-- The MCP tools Worksheet Builder uses: `list-available-fields`, `resolve-field`, `bind-template`, `refine-worksheet`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `author-calc`, `get-worksheet-xml`, `get-summary-data`
+- The MCP tools Worksheet Builder uses: `list-available-fields`, `resolve-field`, `bind-template`, `refine-worksheet`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `author-calc`, `get-xml` (`kind: worksheet`), `get-summary-data`
 - If your build needs a parameter, that parameter must already exist. Worksheet Builder will not create one; it names what's needed and defers.
 
 ## Example walkthrough
@@ -105,7 +105,7 @@ Click-by-Click mode returns the same result as a numbered 5-8 step sequence with
 
 - **"I can't find a field called '[name]'."** Field names are case-sensitive and may include qualifiers ("Sales Amount [USD]"). Worksheet Builder suggests the closest match from `list-available-fields`. Accept, correct, or ask it to create a calculated field.
 - **"Every build is failing with the same long preflight error list."** Could be workbook corruption OR a static/cached error list from a validator bug (confirmed 2026-08-05 on Superstore). Worksheet Builder runs a cross-datasource test before concluding corruption. If the error is identical byte-for-byte across unrelated datasources, it's a tool bug and manual Desktop editing is the workaround.
-- **"The tool says a field was silently dropped, but it looks fine."** This warning is a documented false negative. Worksheet Builder verifies real state with `get-worksheet-xml` or `get-summary-data` before rebuilding. If the readback confirms the field is missing, only then is it actually broken.
+- **"The tool says a field was silently dropped, but it looks fine."** This warning is a documented false negative. Worksheet Builder verifies real state with `get-xml` (`kind: worksheet`) or `get-summary-data` before rebuilding. If the readback confirms the field is missing, only then is it actually broken.
 - **"The scatter/pie collapsed my thousand orders into five dots."** `bind-template`'s auto-classify treated your color dimension as an aggregation key. Rebuild with a row-level identifier (e.g. Order ID) on Detail so marks don't collapse. Worksheet Builder verifies mark counts on scatter/correlation and "colored by X" builds now.
 - **"The template rejected my COUNTD."** Confirmed platform gap on fast-path templates (kpi-text, magnitude-simple-bar). Worksheet Builder authors a helper calc that's literally the number `1`, then uses SUM of that helper — same result, no kind-mismatch.
 - **"Refinement (top-N, sort) errors out on my calculated measure."** The refinement tool's splice only handles native-field sort/top-N XML. For calc-backed measures, Worksheet Builder hands you the manual Desktop steps (right-click axis pill → Sort, or drag dimension to Filters → Top tab).

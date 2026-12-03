@@ -21,8 +21,8 @@ The Tableau Studio agent operates under significant tool-surface constraints. Se
 
 **What the agent CAN do (tool-verified checks):**
 - Read field inventory, types, formulas, and metadata (`list-available-fields`)
-- Read workbook structure: sheets, dashboards, datasources (`get-workbook-inventory`, `list-worksheets`, `list-dashboards`)
-- Read shelf contents on non-dashboard-bound sheets (`get-worksheet-xml`, but this 500s on dashboard-bound sheets)
+- Read workbook structure: sheets, dashboards, datasources (`get-sheets`)
+- Read shelf contents on non-dashboard-bound sheets (`get-xml` (`kind: worksheet`), but this 500s on dashboard-bound sheets)
 - Cross-reference field usage across sheets
 - Detect formula patterns (COUNTD, string operations, LOD, nested dependencies, hard-coded dates)
 - Count sheets per dashboard
@@ -66,15 +66,15 @@ The Tableau Studio agent operates under significant tool-surface constraints. Se
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Sheets, dashboards, storyboards, titles, workbook file location, datasource list |
-| `list-worksheets` / `list-dashboards` | Name lists for naming-convention checks and dashboard sheet counts |
+| `get-sheets` | Sheets, dashboards, storyboards, titles, workbook file location, datasource list |
+| `get-sheets` (`kind: worksheet` or `kind: dashboard`) | Name lists for naming-convention checks and dashboard sheet counts |
 | `list-available-fields` (verbosity: full) | Field inventory for unused-field, formula analysis, and performance checks |
-| `list-workbook-datasources` | Datasource names, connection types (live vs. extract) |
-| `get-worksheet-xml` | Per-sheet shelf contents for mark-count estimation. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). Fall back to usage inference if unavailable, and note not checked for affected sheets. |
+| `get-datasources` | Datasource names, connection types (live vs. extract) |
+| `get-xml` (`kind: worksheet`) | Per-sheet shelf contents for mark-count estimation. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). Fall back to usage inference if unavailable, and note not checked for affected sheets. |
 
 This skill calls no mutating tool. It reports; it never fixes, deletes, or renames anything itself.
 
-**Batching rule:** call `get-workbook-inventory`, `list-worksheets`, `list-dashboards`, `list-available-fields`, and `list-workbook-datasources` exactly once, at the start of the workflow (Step 1). Never re-call any of these mid-workflow for a category that already has the data it needs — every one of the 7 checklist categories reads from this same initial batch.
+**Batching rule:** call `get-sheets`, `list-available-fields`, and `get-datasources` exactly once, at the start of the workflow (Step 1). Never re-call any of these mid-workflow for a category that already has the data it needs — every one of the 7 checklist categories reads from this same initial batch.
 
 ***
 
@@ -109,12 +109,12 @@ Every tool-verified finding gets one severity tag:
 ## Checklist Categories (Tool-Verified)
 
 ### 1. Unused / Hidden Fields
-- From `list-available-fields`, cross-reference against every sheets shelf/encoding contents (via `get-worksheet-xml`, skipping dashboard-bound sheets per the reliability gap. Note any skipped sheets explicitly).
+- From `list-available-fields`, cross-reference against every sheets shelf/encoding contents (via `get-xml` (`kind: worksheet`), skipping dashboard-bound sheets per the reliability gap. Note any skipped sheets explicitly).
 - Flag calculated fields defined but placed on zero sheets (often abandoned work-in-progress or diagnostic calcs from other skills).
 - Flag fields marked hidden that are also unused anywhere (lowest-risk category).
 
 ### 2. Default / Unclear Names
-- From `list-worksheets` / `list-dashboards`, flag names matching Tableaus default pattern (`Sheet 1`, `Sheet 2`, `Dashboard 1`, etc.).
+- From `get-sheets` (`kind: worksheet` or `kind: dashboard`), flag names matching Tableaus default pattern (`Sheet 1`, `Sheet 2`, `Dashboard 1`, etc.).
 - Flag names containing internal working titles (scratch, temp, test, v2, copy of, DQ Check:, DQ Fix:) that appear on a live dashboard (stronger finding than an orphaned sheet).
 - Flag datasource names left as defaults (Sample - Superstore, connection string patterns).
 
@@ -204,7 +204,7 @@ Group by domain:
 
 ## Workflow
 
-1. Call `get-workbook-inventory`, `list-worksheets`, `list-dashboards`, `list-available-fields` (verbosity: full), and `list-workbook-datasources`.
+1. Call `get-sheets`, `list-available-fields` (verbosity: full), and `get-datasources`.
 2. **Scoping gate:** If the workbook is large (25+ worksheets or 100+ fields), ask the user to scope: Full workbook, specific dashboard(s), or skip a category (e.g., skip naming consistency)? For workbooks with fewer than 5 worksheets and 20 fields, skip the scoping gate entirely (most housekeeping checks are unlikely to surface findings at this scale). If the workbook has 10+ dashboards, add a dashboard-count branch to the same question: This workbook has [N] dashboards — check all of them, or just the ones youre about to publish? (This is distinct from the per-dashboard sheet-count threshold in Category 5 — that flags a single dashboard with too many sheets; this flags a workbook with too many dashboards to check in one pass.)
 3. Run the 7 tool-verified checklist categories.
 3a. **Early exit:** if Step 3 returns zero findings across all 7 categories, skip straight to the Publish Readiness Score line (0 Warnings, 0 Notes, 0 Info items. Looks ready.) rather than presenting an empty checklist with no content under each category header.
@@ -229,12 +229,12 @@ Group by domain:
 
 | Failure | Recovery |
 |---------|----------|
-| `get-workbook-inventory` fails or returns no workbook | No workbook is open. Tell user: No workbook detected. Open one and try again. |
+| `get-sheets` fails or returns no workbook | No workbook is open. Tell user: No workbook detected. Open one and try again. |
 | `list-available-fields` returns empty for a datasource | Skip unused-field and calc-hygiene checks for that datasource. Note it was skipped, continue with the rest. |
-| `get-worksheet-xml` 500s on a dashboard-bound sheet | Known reliability gap. Skip that sheets shelf-content check. Note usage not confirmed (tool reliability gap) rather than assuming unused. |
+| `get-xml` (`kind: worksheet`) 500s on a dashboard-bound sheet | Known reliability gap. Skip that sheets shelf-content check. Note usage not confirmed (tool reliability gap) rather than assuming unused. |
 | Workbook has zero dashboards | Skip orphan detection and dashboard-specific checks. Note that these checks are unreliable without at least one dashboard. |
 | User asks to delete or rename something | Decline: I cant delete or rename sheets/fields (platform limitation). Heres the exact item and where to find it so you can do it in Desktop. |
-| `list-workbook-datasources` not available or empty | Skip connection-type and datasource-name checks. Note limitation. |
+| `get-datasources` not available or empty | Skip connection-type and datasource-name checks. Note limitation. |
 | `list-available-fields` returns an access-denied/permission error for some fields (row-level security) | Record those fields as access-restricted — not checked in the relevant category. Continue with the rest of the datasource; dont treat this as a systemic outage. |
 
 ***

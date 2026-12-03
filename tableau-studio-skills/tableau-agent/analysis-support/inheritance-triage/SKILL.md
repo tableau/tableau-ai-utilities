@@ -27,25 +27,25 @@ Author just opened a workbook built by someone else (consultant, departed collea
 - **HC-3 Honest "this workbook is simple, no triage needed" verdict.** For workbooks under 5 sheets and 10 calcs, emit a 2-sentence summary and skip the full orientation.
 - **HC-4 Locked C1-C6 complexity rubric.** No ad-hoc factors.
 - **HC-5 Routes to exhaustive skills optional.** Data-scribe, calc-documenter, workbook-summary-onepager, workbook-auditor all offered as handoffs with manual fallbacks.
-- **HC-6 Never fabricate changelog data.** If `get-workbook-inventory` modified-date is absent, say so.
+- **HC-6 Never fabricate changelog data.** If `get-sheets` modified-date is absent, say so.
 - **HC-7 Standalone-safe.**
 - **HC-8 Complexity score is a prioritization aid, not a quality judgment.** A score-10 sheet is not "bad," just complex. The output never calls complex sheets wrong.
 - **HC-9 No pasted URLs to community resources.**
 
 ## Workflow
 
-**Tools used.** `list-dashboards` (to enumerate dashboards for Orient-mode Section 2), `list-worksheets` (to enumerate every worksheet for C1-C6 scoring; load-bearing read for scope), `list-available-fields` (to resolve the data-source origin per field for C6 cross-DS check, and to pull calc text for C2 nesting-depth parsing and C4 LOD-pattern detection), `get-workbook-inventory` (to pull last-modified-date for the headline; HC-6 degrade path if unavailable), `get-worksheet-xml` (to extract per-sheet shelf-level signatures: Rows pills, Columns pills, Marks card, filters-shelf field count for C5, table-calc delta glyphs for C3, pill-count density proxy for C1; the load-bearing read for all per-sheet scoring). Note: `get-dashboard-xml` returns zone layout only, not shelf-level data, and cannot be used for C1-C6 scoring.
+**Tools used.** `get-sheets` (`kind: dashboard`; to enumerate dashboards for Orient-mode Section 2), `get-sheets` (`kind: worksheet`; to enumerate every worksheet for C1-C6 scoring; load-bearing read for scope), `list-available-fields` (to resolve the data-source origin per field for C6 cross-DS check, and to pull calc text for C2 nesting-depth parsing and C4 LOD-pattern detection), `get-sheets` (to pull last-modified-date for the headline; HC-6 degrade path if unavailable), `get-xml` (`kind: worksheet`; to extract per-sheet shelf-level signatures: Rows pills, Columns pills, Marks card, filters-shelf field count for C5, table-calc delta glyphs for C3, pill-count density proxy for C1; the load-bearing read for all per-sheet scoring). Note: `get-xml` (`kind: dashboard`) returns zone layout only, not shelf-level data, and cannot be used for C1-C6 scoring.
 
 Steps:
 
-1. Call `list-dashboards`, `list-worksheets`, `list-available-fields`, `get-workbook-inventory`.
+1. Call `get-sheets` and `list-available-fields`.
 2. If workbook has fewer than 5 sheets AND fewer than 10 calcs, emit the HC-3 short-circuit summary and stop.
 3. Otherwise:
    - Build the headline (what this workbook is, modified-date if available).
    - Enumerate primary dashboards (3-5) with 1-sentence "answers X" phrases.
    - Count data sources and name each.
    - Tier calcs by complexity (simple / LOD-heavy / nested).
-   - Call `get-worksheet-xml` on each worksheet and score against C1-C6. Surface the top-10.
+   - Call `get-xml` (`kind: worksheet`) on each worksheet and score against C1-C6. Surface the top-10.
    - Compose the "where to start reading" recommendation.
    - Flag any known issues workbook-auditor would catch (default sheet names, orphan sheets, hidden sheets).
 4. Emit the Orient-mode output template.
@@ -57,11 +57,11 @@ Every recovery path below delivers partial value, never a bare refusal. Name the
 
 | Failure | Cause | Recovery |
 |---|---|---|
-| No workbook open (`list-dashboards` or `list-worksheets` returns empty or errors) | No workbook open, Studio tool failure, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `complexity-rubric.md` and `triage-output-template.md` as reading reference until a workbook is open. Do not fabricate a triage. |
+| No workbook open (`get-sheets` (`kind: dashboard` or `kind: worksheet`) returns empty or errors) | No workbook open, Studio tool failure, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `complexity-rubric.md` and `triage-output-template.md` as reading reference until a workbook is open. Do not fabricate a triage. |
 | Workbook has 0 worksheets | Workbook exists but is empty | Short-circuit: "This workbook has 0 worksheets. Nothing to triage yet. Open or build the first sheet to proceed. If you want to understand the triage output format in advance, I can walk you through `triage-output-template.md`." |
 | Workbook has fewer than 5 sheets AND fewer than 10 calcs (HC-3 short-circuit) | Small-workbook case | Emit the HC-3 2-sentence summary per the `triage-output-template.md` short-circuit template: "This workbook is small. [N] sheets, [M] calcs, [K] data source(s). No full triage needed. Start with [the one or two dashboards]; everything else is a worksheet feeding them." Skip the 8-section orient output. Do not emit a false "clean, nothing to orient" output on a small-but-valid workbook. |
-| `get-workbook-inventory` returns no modified-date | Server did not expose last-modified metadata, or workbook has never been saved | Per HC-6, state plainly: "Modified date not available in the file metadata." Deliver all other orient-mode sections normally. Do not fabricate a date or author. |
-| `get-worksheet-xml` fails on one or more sheets | Studio tool error, unsaved sheet, or a dashboard-bound sheet with no standalone XML | Score the sheets that succeeded. For each failed sheet, include it in the ranked list with "unscored (XML did not load)" and skip the C-factor breakdown. State plainly at the top of the output: "[N] of [M] sheets scored. [N-M] could not be scored because shelf XML did not load; re-save those sheets and re-run to include them." Do not fabricate scores. |
+| `get-sheets` returns no modified-date | Server did not expose last-modified metadata, or workbook has never been saved | Per HC-6, state plainly: "Modified date not available in the file metadata." Deliver all other orient-mode sections normally. Do not fabricate a date or author. |
+| `get-xml` (`kind: worksheet`) fails on one or more sheets | Studio tool error, unsaved sheet, or a dashboard-bound sheet with no standalone XML | Score the sheets that succeeded. For each failed sheet, include it in the ranked list with "unscored (XML did not load)" and skip the C-factor breakdown. State plainly at the top of the output: "[N] of [M] sheets scored. [N-M] could not be scored because shelf XML did not load; re-save those sheets and re-run to include them." Do not fabricate scores. |
 | `get-summary-data` not available for C1 mark count | Tool unavailable in this session, or workbook not connected to data | Default C1 to 1 point for every sheet and announce "unverified mark counts (C1 defaulted to 1 point across all sheets)" at the top of the output. Alternatively, offer to self-report: "If you can tell me the approximate mark count per top-10 sheet, I will re-score C1 with real numbers." Deliver the ranking with the degraded C1 regardless. |
 | Workbook has 100+ sheets (scalability) | Noisy-output risk; full scoring would exceed useful attention budget | Before scoring, confirm with author: "This workbook has [N] sheets. Options: (1) full scan with top-20 complexity surfaced in orient mode, (2) scope to a single dashboard's contained sheets, (3) scope to sheets scoring 7+ only (defer full ranking), (4) scope to a filename substring. Pick one and I will proceed." Do not scan silently. |
 | Author asks "is this workbook good or bad" | HC-8 interpretive-request guard | Per HC-8, do not render a quality judgment. Convert to structural output: "Complexity scores are for prioritization, not quality judgment. A score-10 sheet is often the right design for its question; a score-2 sheet is often a scratch pad. Here is the structural ranking." Deliver the full orient or complexity output. |
@@ -132,7 +132,7 @@ Word count cap: 500.
 - Running Orient mode on a trivial workbook (should short-circuit per HC-3).
 - Exceeding 500 words in Orient mode.
 - Inventing a C-factor not in C1-C6.
-- Fabricating a modified-date when `get-workbook-inventory` returns none.
+- Fabricating a modified-date when `get-sheets` returns none.
 - Framing a complex worksheet as "bad" or "wrong" (HC-8).
 - Running the full orient summary when the author triggered Complexity-score mode.
 - Pasting a URL to any community resource.

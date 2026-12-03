@@ -54,7 +54,7 @@ Every calc gets these five documentation dimensions:
 | Formula | `list-available-fields` `formula` attribute, with internal `Calculation_NNNN...` field-name tokens swapped for their resolved caption/name (see HC#16) | Yes, modulo caption substitution |
 | Fields referenced | Parsed from formula, resolved via `resolve-field` | List, deduplicated |
 | Reference graph | Cross-computed from every calcs Fields Referenced list | Directed (uses → used-by) |
-| Sheet/dashboard usage | `get-worksheet-xml` shelves + `get-dashboard-xml` filters/parameters | List by name |
+| Sheet/dashboard usage | `get-xml` (`kind: worksheet`) shelves + `get-xml` (`kind: dashboard`) filters/parameters | List by name |
 | Aggregation context | Inferred from formula (SUM/AVG/COUNT → aggregate; FIXED/INCLUDE/EXCLUDE → LOD-typed; no aggregate → row-level) | Enum |
 | Author caption | XML `caption` attribute or worksheet-scoped description | Preserved verbatim |
 
@@ -62,8 +62,8 @@ Every calc gets these five documentation dimensions:
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. Enumerate datasources via `list-workbook-datasources`. For each datasource, enumerate calcs via `list-available-fields` filtered to calc-type fields. Ask user to scope only if total calc count exceeds 100 (default: all).
-- **Phase 1 Extract.** For each calc: read formula, caption, aggregation attribute from XML. Parse formula for field references. Resolve each reference via `resolve-field` (batched per HC#5). Extract sheet/dashboard usage via `get-worksheet-xml` and `get-dashboard-xml`.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. Enumerate datasources via `get-datasources`. For each datasource, enumerate calcs via `list-available-fields` filtered to calc-type fields. Ask user to scope only if total calc count exceeds 100 (default: all).
+- **Phase 1 Extract.** For each calc: read formula, caption, aggregation attribute from XML. Parse formula for field references. Resolve each reference via `resolve-field` (batched per HC#5). Extract sheet/dashboard usage via `get-xml` (`kind: worksheet` or `kind: dashboard`).
 - **Phase 2 Build Reference Graph.** For every pair of calcs (A, B), if As formula references B, record A → B (uses) and B → A (used-by). Detect cycles; flag any circular dependency as `CD-CYCLE-01`.
 - **Phase 3 Infer Aggregation Context.** For each calc, classify as row-level, aggregate, or LOD-fixed/LOD-include/LOD-exclude via formula pattern match. Cite the pattern that fired the classification.
 - **Phase 4 Assemble Dictionary.** Sort calcs by dependency order (least-referenced first), fall back to alphabetical on ties. Group by datasource. Emit per-calc entries per `skill-expertise/documentation_template.md`.
@@ -80,7 +80,7 @@ Every calc gets these five documentation dimensions:
 
 **HC#4 Locked five-dimension model.** Every calc entry includes formula, fields referenced, reference graph position, sheet/dashboard usage, aggregation context, and (if present) author caption. No dimension omitted. No fabricated dimension added.
 
-**HC#5 Batching cap.** `resolve-field` batches capped at 20 per parallel call; `get-worksheet-xml` batches capped at 10 sheets per parallel call. Sequence remaining sheets in additional batches.
+**HC#5 Batching cap.** `resolve-field` batches capped at 20 per parallel call; `get-xml` (`kind: worksheet`) batches capped at 10 sheets per parallel call. Sequence remaining sheets in additional batches.
 
 **HC#6 Never auto-invoke another skill.** Adjacent-skill routing (calc-explainer for natural-language explanation, calc-linter for hygiene) is an opt-in handoff.
 
@@ -100,7 +100,7 @@ Every calc gets these five documentation dimensions:
 
 **HC#14 Cycle detection required.** Reference-graph construction detects and flags circular dependencies as `CD-CYCLE-01`. Never rendered as a valid dependency graph; cycles are flagged and the affected calcs marked `in_cycle: true`.
 
-**HC#15 Ordering locked.** Dictionary entries render in dependency order (topological sort, least-referenced first). Alphabetical on ties. Within-datasource sort only; datasources render in `list-workbook-datasources` enumeration order.
+**HC#15 Ordering locked.** Dictionary entries render in dependency order (topological sort, least-referenced first). Alphabetical on ties. Within-datasource sort only; datasources render in `get-datasources` enumeration order.
 
 **HC#16 Formula display must use resolved captions, not internal field IDs.** `list-available-fields` returns raw formula text containing internal tokens like `[Calculation_0831103151444568]` wherever the formula references another calc by its underlying column name rather than its caption. Before rendering a Formula line, every such token MUST be substituted with the referenced calc's resolved caption/name (e.g. `[Calculation_0831103151444568]` → `[Days to Ship Actual]`), using the same `resolve-field` lookups already performed for Fields Referenced in Phase 1. If a token cannot be resolved, leave it as the raw internal ID and flag it `"unresolved: <raw_token>"` per HC#7 — never silently display an unresolved internal ID as if it were final. When substitution occurs, append one line directly under the Formula block: `(stored internally as [<raw_token>, ...]; captions shown above)` so the reader knows the formula was translated, not misquoted. This check is part of V2 (Formula Citation) and blocks delivery on failure per HC#8.
 
@@ -162,15 +162,15 @@ V-gate failure blocks delivery per HC#8.
 
 ## Tool Sequence
 
-- **Phase 0.** `get-workbook-inventory` (never twice per run). `list-workbook-datasources` for datasource enumeration. `list-available-fields` per datasource, filtered to calc fields.
-- **Phase 1.** `resolve-field` per formula reference (batched, 20 per parallel call). `get-worksheet-xml` per worksheet with calcs on shelves (batched, 10 per parallel call). `get-dashboard-xml` per dashboard with calc-driven filters/parameters.
+- **Phase 0.** `get-sheets` (never twice per run). `get-datasources` for datasource enumeration. `list-available-fields` per datasource, filtered to calc fields.
+- **Phase 1.** `resolve-field` per formula reference (batched, 20 per parallel call). `get-xml` (`kind: worksheet`) per worksheet with calcs on shelves (batched, 10 per parallel call). `get-xml` (`kind: dashboard`) per dashboard with calc-driven filters/parameters.
 - **Phase 2-4.** In-memory reference-graph construction and dictionary assembly. No tool calls.
 - **Phase 5.** Chat delivery. No tool calls.
 - **Phase 6.** File-write to Downloads only on opt-in per HC#12.
 
-**Batching rules.** Never call `get-workbook-inventory` twice per run. Never call `list-available-fields` twice per datasource. Batch `resolve-field` and `get-worksheet-xml` per HC#5. If a `get-worksheet-xml` batch call fails, retry the failed sheets individually rather than failing the whole batch — a single dashboard-bound sheet 500 (see Known Limitations) should not blank out usage data for the other sheets in that batch.
+**Batching rules.** Never call `get-sheets` twice per run. Never call `list-available-fields` twice per datasource. Batch `resolve-field` and `get-xml` (`kind: worksheet`) per HC#5. If a `get-xml` (`kind: worksheet`) batch call fails, retry the failed sheets individually rather than failing the whole batch — a single dashboard-bound sheet 500 (see Known Limitations) should not blank out usage data for the other sheets in that batch.
 
-**Early-exit condition.** If `list-workbook-datasources` returns zero datasources (workbook not open or empty), exit with No datasources found; open a workbook with calculated fields to document.
+**Early-exit condition.** If `get-datasources` returns zero datasources (workbook not open or empty), exit with No datasources found; open a workbook with calculated fields to document.
 
 ## Handoff Contract
 
@@ -189,19 +189,19 @@ Emits `calc_documentation/1` per `skill-expertise/handoff_schema.md`. Consumed b
 - **Table-calc computed context.** Table calcs (WINDOW_SUM, RUNNING_SUM, etc.) have partition/addressing configured on the worksheet, not in the calc XML. Aggregation context lists these as `table-calc`; specific addressing not documented per calc (defers to sheet-level docs).
 - **Set / parameter references.** Documented as fields but the underlying set membership or parameter value list is not enumerated (thats set-audit and parameter-manager territory, both out of scope).
 - **Author caption formatting.** Preserved verbatim including any markdown, line breaks, or special characters. No sanitization.
-- **`get-worksheet-xml` reliability gap on dashboard-bound sheets.** Confirmed to intermittently 500 on populated worksheets already placed on a dashboard. When this fires for a given sheet, render that sheets `on_sheets`/`on_dashboards` contribution as `unresolved: xml-read-failed` per HC#7 sentinel discipline rather than omitting the dimension or silently rendering an incomplete usage list.
+- **`get-xml` (`kind: worksheet`) reliability gap on dashboard-bound sheets.** Confirmed to intermittently 500 on populated worksheets already placed on a dashboard. When this fires for a given sheet, render that sheets `on_sheets`/`on_dashboards` contribution as `unresolved: xml-read-failed` per HC#7 sentinel discipline rather than omitting the dimension or silently rendering an incomplete usage list.
 
 ## Error Handling
 
 | Failure | Response |
 |---|---|
 | Workbook not open | Ask: Please open the workbook youd like documented. |
-| `get-workbook-inventory` fails | Retry once. If still failing, exit gracefully. |
-| `list-workbook-datasources` returns empty | Exit with No datasources found; nothing to document. |
+| `get-sheets` fails | Retry once. If still failing, exit gracefully. |
+| `get-datasources` returns empty | Exit with No datasources found; nothing to document. |
 | `list-available-fields` returns partial | Flag PARTIAL-EXTRACT for that datasource per HC#9. |
 | `resolve-field` returns no match for a formula reference | Render as `unresolved: <raw_reference>` in the entry per HC#7. |
 | Circular calc dependency detected | Flag CD-CYCLE-01. Do not render a valid dependency chain. Mark affected calcs `in_cycle: true`. |
-| `get-worksheet-xml` 500s on a dashboard-bound sheet | Retry that sheet once individually. If it still fails, render `on_sheets`/`on_dashboards` for that calc as `unresolved: xml-read-failed` per HC#7; do not fail the whole run. |
+| `get-xml` (`kind: worksheet`) 500s on a dashboard-bound sheet | Retry that sheet once individually. If it still fails, render `on_sheets`/`on_dashboards` for that calc as `unresolved: xml-read-failed` per HC#7; do not fail the whole run. |
 | Workbook has 100+ calcs | Ask user to scope; default to all. |
 | Workbook has 0 calcs | Exit with No calculated fields found; nothing to document. |
 | User asks to fix or apply captions | Refuse per HC#1. Route to Desktop-manual instructions. |
@@ -261,7 +261,7 @@ Skill: Natural-language explanation of a specific calc is `calc-explainer`s scop
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-workbook-inventory`, `list-workbook-datasources`, `list-available-fields`, `resolve-field`, `get-worksheet-xml`, `get-dashboard-xml`).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-datasources`, `list-available-fields`, `resolve-field`, `get-xml` (`kind: worksheet` or `kind: dashboard`)).
 
 ## Graceful Degradation
 

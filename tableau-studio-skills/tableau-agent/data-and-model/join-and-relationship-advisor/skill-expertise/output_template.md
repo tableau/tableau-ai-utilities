@@ -79,7 +79,7 @@ notes: {optional_free_text}
 
 ## What NOT to Render
 
-- Tool names (`list-workbook-datasources`, `get-summary-data`). Stay user-facing.
+- Tool names (`get-datasources`, `get-summary-data`). Stay user-facing.
 - Internal reference-file names or paths (`join_vs_relationship.md`, `fanning_patterns.md`).
 - Grader IDs, validation-gate IDs, or hard-constraint IDs.
 - Hedged language ("might be many-to-many," "could cause fanning"). Cardinality is verified/unverified/partial; fanning is confirmed via F-pattern or absent.

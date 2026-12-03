@@ -52,7 +52,7 @@ Evaluate a Tableau dashboard against the locked 7-domain rubric with an ethics-a
 
 ### Workbook Scan (Default)
 
-Fires when a workbook is open on skill invocation. Reads `get-workbook-inventory`, `list-dashboards`, `get-dashboard-xml`, and `get-worksheet-xml` for structural signals AND asks the user to attach a screenshot (via the + icon beneath the chat box — images cannot be pasted directly into this application) for visual signals. Delivers the highest-fidelity critique.
+Fires when a workbook is open on skill invocation. Reads `get-sheets`, `get-xml` (`kind: dashboard`), and `get-xml` (`kind: worksheet`) for structural signals AND asks the user to attach a screenshot (via the + icon beneath the chat box — images cannot be pasted directly into this application) for visual signals. Delivers the highest-fidelity critique.
 
 **Discovery step.** If the workbook has multiple dashboards, skill asks one clarifying question naming each dashboard. If workbook has one dashboard, skill states the name and proceeds.
 
@@ -226,8 +226,8 @@ Ethics-capped scores use the tier of the cap, not the raw score. Never sarcastic
 
 ## Workflow Phases
 
-- **Phase 0 Mode Selection.** Check workbook state via `get-workbook-inventory`. If open, announce Workbook Scan mode and ask for image. If closed, announce Image Only mode with disclaimer preview and ask for image. Honor user override to Image Only if requested.
-- **Phase 1 Inventory.** In Workbook Scan mode: batch `list-dashboards` + `get-dashboard-xml` + selected `get-worksheet-xml` in parallel with image evaluation. In Image Only mode: parse image alone.
+- **Phase 0 Mode Selection.** Check workbook state via `get-sheets`. If open, announce Workbook Scan mode and ask for image. If closed, announce Image Only mode with disclaimer preview and ask for image. Honor user override to Image Only if requested.
+- **Phase 1 Inventory.** In Workbook Scan mode: batch `get-sheets` (`kind: dashboard`) + `get-xml` (`kind: dashboard`) + selected `get-xml` (`kind: worksheet`) in parallel with image evaluation. In Image Only mode: parse image alone.
 - **Phase 1.5 Genre Detection.** Classify Analytical Dashboard vs. Data Art / Infographic per the signals above, or honor an explicit user statement. This determines which Domain 3 / Domain 7 anchors apply in Phase 2.
 - **Phase 2 Anchor-First Domain Scoring.** For each domain 1-7 in locked order, identify closest calibration anchor from the domains reference file, commit to that anchors score, then write rationale.
 - **Phase 3 Compute Overall.** Weighted sum → 0-100.
@@ -314,13 +314,13 @@ V-gate failure on V1-V4 blocks delivery per HC#8. V5 does not block delivery; it
 
 ## Tool Sequence
 
-- **Phase 0.** Detect workbook state via `get-workbook-inventory`. Confirm image via chat.
-- **Phase 1.** Workbook Scan mode only: batch `list-dashboards` + `get-dashboard-xml` in parallel. `get-worksheet-xml` per visible worksheet on the target dashboard as needed for Domain 3 mark-type verification.
+- **Phase 0.** Detect workbook state via `get-sheets`. Confirm image via chat.
+- **Phase 1.** Workbook Scan mode only: batch `get-sheets` (`kind: dashboard`) + `get-xml` (`kind: dashboard`) in parallel. `get-xml` (`kind: worksheet`) per visible worksheet on the target dashboard as needed for Domain 3 mark-type verification.
 - **Phase 2-4.** In-memory scoring. No tool calls.
 - **Phase 5.** Chat delivery. No tool calls.
 - **Phase 6.** File-write to Downloads only on opt-in per HC#13.
 
-**Batching rules.** Never call `get-workbook-inventory` twice per run. Only call `get-dashboard-xml` when in Workbook Scan mode. `get-worksheet-xml` batches capped at 10 sheets per parallel call regardless of dashboard size; sequence remaining sheets in additional parallel batches. File-write to Downloads only on opt-in per HC#13.
+**Batching rules.** Never call `get-sheets` twice per run. Only call `get-xml` (`kind: dashboard`) when in Workbook Scan mode. `get-xml` (`kind: worksheet`) batches capped at 10 sheets per parallel call regardless of dashboard size; sequence remaining sheets in additional parallel batches. File-write to Downloads only on opt-in per HC#13.
 
 **Early-exit condition.** If the image is missing after two request cycles, exit with a friendly non-critical message.
 
@@ -350,8 +350,8 @@ Emits `viz_critique_report/1` per `skill-expertise/handoff_schema.md`. Consumed 
 | Image aspect ratio taller than 2:1, one image only | Note incomplete coverage per HC#12. Offer per-section re-runs. Domains 4 and 7 UNSCANNED. |
 | User supplies 2+ images of the same long-form dashboard | Apply HC#12-MI: stitch and score all 7 domains with a confidence caveat on Layout/Interaction, per Multi-Image Stitching. |
 | Image reader returns garbled | Retry once. If still failing, offer to accept a higher-resolution re-attached image. |
-| `get-workbook-inventory` fails | Fall back to Image Only mode. Note in report. |
-| `get-dashboard-xml` fails | Fall back to Image Only structural inference. Note in report. |
+| `get-sheets` fails | Fall back to Image Only mode. Note in report. |
+| `get-xml` (`kind: dashboard`) fails | Fall back to Image Only structural inference. Note in report. |
 | Workbook has multiple dashboards, user did not name target | Ask one clarifying question with dashboard names. |
 | User asks to rebuild | Refuse per HC#1, HC#6. Route to viz-planner with critique payload. |
 | User asks to override ethics cap | Refuse per HC#11. Cap stands. |
@@ -474,7 +474,7 @@ Skill: Got both — Ill treat all three as one stitched canvas and score Layout 
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Image evaluation runs on Desktop agent vision; Workbook Scan mode uses standard Desktop tools (`get-workbook-inventory`, `list-dashboards`, `get-dashboard-xml`, `get-worksheet-xml`).
+Desktop-native. No MCP dependency. Image evaluation runs on Desktop agent vision; Workbook Scan mode uses standard Desktop tools (`get-sheets`, `get-xml` (`kind: dashboard` or `kind: worksheet`)).
 
 ## Graceful Degradation
 

@@ -74,7 +74,7 @@ Builds and guides a testing matrix for another Tableau Studio agent skill. Inspe
 | `Read` (on grader report) | If skill-grader-desktop ran earlier in the session, read its output to prioritize sequences targeting the lowest-scoring criteria. |
 | `Write` | Write the generated `{skill-name}_testing_matrix.md` and `{skill-name}_testing_results.md` to the tester's Downloads folder (or another chosen location). |
 | `Edit` | Only when the tester approves an auto-apply fix. Edits the target skill's SKILL.md or reference files. See Hard Constraint #4. |
-| `get-workbook-inventory` / `list-worksheets` / `list-dashboards` | Only if a specific sequence needs to confirm test-fixture shape (e.g., that a dashboard has 4+ member sheets for platform-gap tests). |
+| `get-sheets` | Only if a specific sequence needs to confirm test-fixture shape (e.g., that a dashboard has 4+ member sheets for platform-gap tests). |
 
 **Never call authoring or mutation tools against the tester's Tableau workbook.** The workbook is a test fixture, read-only. The only files this skill writes are the two matrix/results files and, on approval, the target skill's own SKILL.md/references.
 

@@ -87,7 +87,7 @@ Save full dictionary to file?
 ## Troubleshooting
 
 - **"PARTIAL-EXTRACT flagged on datasource X"** then `list-available-fields` returned partial results. Reload the datasource in Desktop or verify it is loaded, then re-run.
-- **"get-worksheet-xml failed on sheet Y"** then the sheet is dashboard-bound and hits a known reliability gap. Skill emits `"unresolved: xml-read-failed"` per HC#7 and continues. Sheet-level usage for that one sheet will be missing; the rest of the dictionary is intact.
+- **"get-xml (kind=worksheet) failed on sheet Y"** then the sheet is dashboard-bound and hits a known reliability gap. Skill emits `"unresolved: xml-read-failed"` per HC#7 and continues. Sheet-level usage for that one sheet will be missing; the rest of the dictionary is intact.
 - **"Save aborted, no path confirmed"** then HC#12 blocked a silent file write. Confirm a Downloads path when prompted (skill will not default-save).
 - **A calc appears twice**  then the same name exists in multiple datasources. Skill prefixes with datasource name (`Orders.Profit Ratio` vs `Returns.Profit Ratio`) to disambiguate.
 - **"100% undocumented, routing.calc_linter: true"** then the datasource has zero author captions. Not a failure; the handoff offers `calc-linter` for hygiene follow-up.

@@ -54,7 +54,7 @@ Emits `format_drift_report/1` per the locked schema. Consumed by publish-readine
 ## Known Limitations
 
 - One workbook per run. Batching is refused.
-- `get-worksheet-xml` reliability on dashboard-bound populated sheets. Fallback to `list-available-fields` metadata.
+- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets. Fallback to `list-available-fields` metadata.
 - Cannot detect font drift on chart marks when the underlying mark type doesn't expose font attributes in XML.
 - Cannot detect rendered visual differences that aren't encoded in the format string.
 

@@ -86,10 +86,10 @@ Profile and fix data quality issues on connected Tableau Studio data sources. Tw
 | `get-summary-data` | Read actual values from a worksheet (the only way to see real data). |
 | `add-field` / `remove-field` | Place or remove fields on a worksheets Detail shelf for inspection. |
 | `build-and-apply-worksheet` | Create a scratch worksheet for staging inspections. |
-| `list-worksheets` / `get-workbook-inventory` | Discover existing sheets to avoid clobbering. |
+| `get-sheets` | Discover existing sheets to avoid clobbering. |
 | `author-calc` | Create calculated fields for proposed fixes (IFNULL, TRIM, grouping, etc.). |
 
-**`author-calc`s `datasource` parameter needs the internal federated ID (e.g. `federated.18l86s6132l30n13uvq420hwttte`), not the display caption (e.g. `Sales_Dirty`).** Passing the caption fails with Datasource not found and lists the real IDs as candidates — grab the ID from `list-workbook-datasources` or an earlier `resolve-field` calls `datasource` field, not from what the user calls it.
+**`author-calc`s `datasource` parameter needs the internal federated ID (e.g. `federated.18l86s6132l30n13uvq420hwttte`), not the display caption (e.g. `Sales_Dirty`).** Passing the caption fails with Datasource not found and lists the real IDs as candidates — grab the ID from `get-datasources` or an earlier `resolve-field` calls `datasource` field, not from what the user calls it.
 
 ***
 
@@ -133,14 +133,14 @@ Want the full data scan (nulls, dupes, outliers)? Or just fix these?
 - If the workbook has one datasource, use it.
 - If multiple datasources exist, ask which one(s) to review.
 - Confirm the datasource name with the user before proceeding.
-- **If the user names a business term instead of a datasource** (e.g. check my sales data rather than check Sales_Clean), dont stop at I dont see that. List the workbooks connected datasources first (`list-workbook-datasources` or the equivalent inventory call) and name-match the users term against them (e.g. sales → `Sales_Clean`). If one is a plausible match, proactively suggest it: I see a connected datasource called Sales_Clean — want me to look at that? Only ask an open-ended clarifying question if no datasource name plausibly matches.
+- **If the user names a business term instead of a datasource** (e.g. check my sales data rather than check Sales_Clean), dont stop at I dont see that. List the workbooks connected datasources first (`get-datasources` or the equivalent inventory call) and name-match the users term against them (e.g. sales → `Sales_Clean`). If one is a plausible match, proactively suggest it: I see a connected datasource called Sales_Clean — want me to look at that? Only ask an open-ended clarifying question if no datasource name plausibly matches.
 
 ### Step 2 — Scope the Fields
 
 - Call `list-available-fields` to get the full field inventory.
 - **If a user-named field doesnt resolve** (via `resolve-field` or a couple of guessed synonyms), dont declare it missing yet. Pull the full field inventory for the datasource and scan it for a semantic match (e.g. Sales may actually be named Total Revenue or Order Amount) before concluding the field doesnt exist. A field can be present under a different name — a few guessed synonyms are not equivalent to checking the actual inventory.
 - If the datasource has **25 or fewer fields**, default to checking all of them.
-- If the datasource has **26-100 fields**, dont ask first. Default to a confident subset: fields whose name/role indicates a join or primary key (`_id`, `id_`, `_key`, `key_`, `uuid`, `_code`), all measures, and dimensions already placed on an existing worksheet (per `get-workbook-inventory`). State the default and give the user a one-line override: This datasource has [N] fields — Ill focus on keys, measures, and dimensions already in use ([count] fields). Say check all or name specific fields to broaden it. Only ask an open-ended question if that heuristic cant confidently identify at least a few key/measure fields (e.g. no field names match key patterns and no worksheets exist to infer usage from).
+- If the datasource has **26-100 fields**, dont ask first. Default to a confident subset: fields whose name/role indicates a join or primary key (`_id`, `id_`, `_key`, `key_`, `uuid`, `_code`), all measures, and dimensions already placed on an existing worksheet (per `get-sheets`). State the default and give the user a one-line override: This datasource has [N] fields — Ill focus on keys, measures, and dimensions already in use ([count] fields). Say check all or name specific fields to broaden it. Only ask an open-ended question if that heuristic cant confidently identify at least a few key/measure fields (e.g. no field names match key patterns and no worksheets exist to infer usage from).
 - If the datasource has **more than 100 fields**, suggest: This datasource has [N] fields. I recommend focusing on join keys, measures, and high-usage dimensions (top 25). Want me to use that approach, or do you have specific fields in mind?
 - If the datasource has **fewer rows than the sample size**, note: this will be a full-population scan, not a sample. Adjust report language accordingly (remove sampled phrasing).
 - If the datasource has **more than 1,000,000 rows** (or a live connection reports very slow response on the population-size check in Step 3), dont sample at the default 1,000-row cap without flagging it first: This datasource is very large ([N] rows). Ill sample [default] rows for row-level checks, but consider narrowing with a date filter or reviewing an extract instead for full coverage. Want me to proceed with the default sample, or adjust it?
@@ -162,7 +162,7 @@ Run immediately after `list-available-fields` returns, BEFORE creating any scrat
 
 ### Step 3 — Set Up Inspection
 
-- Call `list-worksheets` to see existing sheets.
+- Call `get-sheets` (`kind: worksheet`) to see existing sheets.
 - Create a scratch worksheet named `_DQ_Review_Scratch` (or `_DQ_Review_Scratch_2`, etc. if the name is taken).
 - **Default path — one-shot dimension+measure pairing.** For checking 1-2 fields at a time (which covers most row-level checks — nulls, casing, cardinality, type mismatches on a single field), lead with `build-and-apply-worksheet` pairing ONE candidate field with ONE real measure via a bar-type template (e.g. `magnitude-simple-bar`), one field-pair per worksheet. This applies in a single call with no separate `apply-worksheet` step, so it isnt exposed to the `apply-worksheet` flakiness described below, and it has proven reliable across repeated use in a single session. Treat this as the default staging path, not a fallback.
 - **Reserve `add-field` + `apply-worksheet` chains for genuine multi-field batches (4+ fields in one read) that the one-shot pairing cant express** — e.g. pulling many detail-only fields together for a combined nulls/whitespace pass. This path is more failure-prone in this environment; dont reach for it by default.
@@ -171,7 +171,7 @@ Run immediately after `list-available-fields` returns, BEFORE creating any scrat
   - **Chain `add-field` calls via the returned `worksheetFile`, not by repeating `worksheetName`.** Passing `worksheetName` again re-reads the live (unapplied) sheet and silently discards prior staged edits in that batch. Take the `file` path from each response and pass it as `worksheetFile` to the next `add-field`/`remove-field` call, then call `apply-worksheet` once at the end of the batch.
   - **Prefer delegating multi-field worksheet construction to the workbook/worksheet-builder skill path (`worksheet-builder` / the built-in Studio authoring skill, `tableau-desktop-authoring`) instead of hand-rolling `add-field` + `apply-worksheet` chains.** That path already handles field resolution and template binding more robustly. Reach for manual `add-field`/`apply-worksheet` staging only when the builder path cant express whats needed (e.g. many detail-only fields with no chart shape). Note: `worksheet-builder` itself explicitly excludes data-quality asks (it defers back to this skill) — its meant for answering visual questions (trend/comparison/ranking), not building raw multi-field detail tables. If the DQ ask genuinely needs a multi-field detail pull with no chart shape, thats a real exception to prefer the builder path — fall through to manual `add-field`/`apply-worksheet` staging directly rather than forcing it through the builder.
   - **If `apply-worksheet` fails even once on this path, dont retry-and-shrink the same approach — drop straight to the one-shot pairing above for the remaining fields instead**, processing them individually rather than continuing to fight the batch. `apply-worksheet` can fail with a bare Command execution failed and this can be transient, but repeated failures on the same batch are a stronger signal to switch paths than to keep retrying. If you do retry, pause after 2 consecutive identical failures and give the user a choice rather than continuing to retry silently: dont retry the same call more than twice in a row unattended. After 2 straight failures, stop and say plainly whats happening (e.g. apply-worksheet is failing repeatedly — I can keep retrying, shrink the batch, or switch to checking these fields one at a time — which do you prefer?) and let the user decide. Dont privately loop through many retries before surfacing the problem.
-  - Batch reasonably (roughly 4-6 fields per apply) and verify after every successful apply. Call `get-worksheet-xml` and check the reported `encodings` count matches what you expect before staging the next batch. If a host-level error surfaces in Desktop (e.g. Required worksheets metadata not found in workbook XML), thats a UI symptom of the same underlying flakiness, not corruption — reassure the user and confirm via `get-workbook-inventory` that other sheets are intact.
+  - Batch reasonably (roughly 4-6 fields per apply) and verify after every successful apply. Call `get-xml` (`kind: worksheet`) and check the reported `encodings` count matches what you expect before staging the next batch. If a host-level error surfaces in Desktop (e.g. Required worksheets metadata not found in workbook XML), thats a UI symptom of the same underlying flakiness, not corruption — reassure the user and confirm via `get-sheets` that other sheets are intact.
 - **Before creating any `DQ Check:` or `DQ Fix:` prefixed calculated field, check whether one already exists for this purpose.** Call `list-available-fields` on the target datasource and scan captions for an existing match (e.g. a prior sessions row-count helper) before calling `author-calc`. Reuse it if found, rather than creating a duplicate.
 - **Diagnostic/fix calcs must have a caption unique to their datasource, even when the same helper pattern is used across multiple datasources in one workbook.** Template-binding tools (`build-and-apply-worksheet`, `bind-template`) disambiguate calculated fields by caption text, not by the fully-qualified column reference — two calcs sharing an identical caption in different datasources will be rejected as ambiguous-field even when you pass an exact `column_ref`. When staging the same diagnostic pattern (e.g. a row-count helper) in more than one datasource, give each one a distinct caption (e.g. append the datasource name: DQ Check: Row Count Helper Sales, DQ Check: Row Count Helper Events) from the start.
 - **I have no ability to delete a calculated field once created.** Never tell the user a diagnostic calc will be deleted after the check — it is a permanent addition unless the user removes it themselves in Desktop. Say so plainly when proposing one, and get approval on those terms.
@@ -329,7 +329,7 @@ If the user asks to save or export the report:
 | All fields fail to read | Catastrophic connection issue | Unable to read any data from this datasource. Please verify the connection is active and retry. | Abort the review entirely. Do not render a partial report with zero findings. |
 | `apply-worksheet` fails with a bare Command execution failed | Tool-level flakiness — can be transient, but repeated silent retrying is itself the problem | apply-worksheet keeps failing — I can keep retrying, shrink the batch, or pause here. Which would you like? | Retry the identical call once (2 attempts total). If it still fails, stop and surface the choice to the user per the message above — do not keep looping through retries unattended. |
 | `apply-worksheet` rejects a column-instance ref (e.g. cannot have a quantitative-key pivot) | Wrong pivot suffix paired with the fields derivation (e.g. `:qk` on a `none:` dimension) | (No message needed) | Fix the suffix to match the fields actual role (`:nk`/`:ok` for dimensions, `:qk` for measure aggregates) and retry. Dont keep reapplying the same invalid ref — repeated invalid applies can destabilize Desktop. |
-| User reports a Desktop-level error dialog (e.g. Required worksheets metadata not found) mid-scan | Usually a symptom of a prior failed/retried `apply-worksheet`, not real corruption | That looks like a transient issue from my last edit — let me check the workbook is still intact before continuing. | Call `get-workbook-inventory` immediately. If the users original sheets are listed and intact, reassure them and offer to delete/rebuild just the scratch sheet rather than touching anything else. |
+| User reports a Desktop-level error dialog (e.g. Required worksheets metadata not found) mid-scan | Usually a symptom of a prior failed/retried `apply-worksheet`, not real corruption | That looks like a transient issue from my last edit — let me check the workbook is still intact before continuing. | Call `get-sheets` immediately. If the users original sheets are listed and intact, reassure them and offer to delete/rebuild just the scratch sheet rather than touching anything else. |
 
 ***
 
@@ -344,7 +344,7 @@ If the user asks to save or export the report:
 7. **Dont present more than 5 findings without permission.** State the overflow count and wait for show all.
 8. **Dont declare no duplicates from a Detail-shelf row pull without first checking whether the pull was truncated.** `get-summary-data` caps at the sample size; if the true population exceeds it, duplicate pairs can straddle the cut and vanish from the read. Always verify population size vs. sample size first (see `skill-expertise/checks.md` § Duplicate Rows).
 9. **Dont report an outlier/implausible-value finding from an aggregated view total without checking for duplicate-row contamination first.** If the same datasource has a duplicate-rows finding, an aggregated `SUM` on a worksheet grouped by all dimensions can double a duplicated records measure value, manufacturing a fake outlier. Cross-check the outliers key against the duplicate-row list before reporting (see `skill-expertise/checks.md` § Outliers, duplicate-row contamination warning).
-10. **Dont declare a named field or datasource not found after only a couple of guessed synonym lookups.** Incident: a user asked for sales data; guessing Sale Amount, Revenue, and Price all missed, and the field was declared non-existent — but the connected `Sales_Clean` datasource had it under `Total Revenue`, findable immediately by listing the full field inventory. Before telling a user a field or datasource doesnt exist, check the actual inventory (`list-available-fields` / `list-workbook-datasources`) and name-match their term against it; only ask an open clarifying question if nothing plausibly matches.
+10. **Dont declare a named field or datasource not found after only a couple of guessed synonym lookups.** Incident: a user asked for sales data; guessing Sale Amount, Revenue, and Price all missed, and the field was declared non-existent — but the connected `Sales_Clean` datasource had it under `Total Revenue`, findable immediately by listing the full field inventory. Before telling a user a field or datasource doesnt exist, check the actual inventory (`list-available-fields` / `get-datasources`) and name-match their term against it; only ask an open clarifying question if nothing plausibly matches.
 11. **Dont drift into chart-building or other authoring work once a data question is resolved inside a DQ-review conversation.** This skills job stops at reviewing and proposing fixes; if a request turns into now build me a chart of that, hand it back to the built-in Studio authoring skill (`tableau-desktop-authoring`) rather than executing it here, even if the field-resolution work that unblocked it happened in this conversation.
 12. **Dont trust a row-level pull as complete just because it looks complete.** Incident: a pull capped at `maxRows: 1000` returned exactly 1,000 rows with clean sequential Order IDs (ORD-00001–ORD-01000), which read as a full scan. The true population was 1,020 rows — the missing 20 were duplicate-transaction rows on orders already in the sample, silently dropped by the cap. Every finding and every fix-verification computed from that pull was actually based on 98% of the data, not 100%, even though the report claimed full-population scan. Whenever a returned row count exactly equals the requested `maxRows`, re-confirm with a dimensionless `COUNT`/`CNTD` before trusting the read (see Step 3).
 13. **Dont downgrade or drop a truncation-flagged duplicate-rows finding by substituting a different check.** Incident: after a pull came back truncated (1000 of 1020 rows), the check was pivoted to visually scanning a *different* field (`Transaction UUID`) for repeats in that same truncated sample and reported no duplicates detected... clean. Thats not evidence — its the exact same truncated-sample blind spot Mistake #12 describes, just applied to a proxy field instead of the original one. The user caught this directly. If a working `CNT`/`CNTD` comparison isnt available (see the tooling gap in Step 3), report the duplicate status as **unconfirmed**, not clean.
@@ -444,9 +444,9 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Discover datasources, sheets, workbook file location (for output path). |
+| `get-sheets` | Discover datasources, sheets, workbook file location (for output path). |
 | `list-available-fields` (verbosity: full) | Full field list with type/role AND, for calcs, the actual `formula` text — this is the PRIMARY source for calc logic, not XML inspection. |
-| `get-worksheet-xml` | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. |
+| `get-xml` (`kind: worksheet`) | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. |
 | `add-worksheet` | Create a scratch sheet for sampling, if no empty sheet is available. |
 | `add-field` (target: encoding, encodingType: detail) | Stage fields on the scratch sheets Detail shelf for sampling, batched 5-6 at a time. |
 | `get-summary-data` | Read sample values / min / max / avg for staged fields. |
@@ -463,13 +463,13 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 2. **Scratch sheet cleanup is mandatory.** If you create one via `add-worksheet`, delete it with `delete-sheet` when sampling finishes — including on early exit or partial failure. The workbook must look the same before/after, minus the new file on disk.
 3. **Scope is one datasource.** If the workbook has multiple, ask which one (or offer all of them as a multi-run option).
 3b. **Sets and Hierarchies are out of scope for automated discovery.** No inventory tool reliably enumerates Sets or Hierarchies the way it does dimensions/measures/calcs. If the output templates Sets/Hierarchies sections would otherwise appear, state plainly in the Notes section: Sets/Hierarchies not scanned this run — no reliable discovery tool for this environment; check Desktops Data pane manually. Do not omit the caveat silently, and never fabricate a Set or Hierarchy entry from inference alone.
-3a. **Never modify a calculated field.** This skill is documentation-only for calc logic — it reads `formula` from `list-available-fields`/`get-worksheet-xml`, it never calls `author-calc`, and it never edits an existing calcs definition, not even to fix something found broken during Phase 2 extraction. If a calc looks broken, report it in the output/Notes and defer any fix to the user or to a calc-authoring skill if one is available — do not touch it. This also applies transitively to Phase 4 sampling: the scratch-sheet build (whether via `add-field` or the `build-and-apply-worksheet` fallback) must only place fields on shelves/encodings — if a sampling step appears to have altered an existing calcs formula (confirmed a real occurrence once: a calc broke mid-run with no `author-calc` call in between), stop, do not attempt an in-skill fix, and tell the user exactly which calc and when in the sequence it was last known-good.
+3a. **Never modify a calculated field.** This skill is documentation-only for calc logic — it reads `formula` from `list-available-fields`/`get-xml` (`kind: worksheet`), it never calls `author-calc`, and it never edits an existing calcs definition, not even to fix something found broken during Phase 2 extraction. If a calc looks broken, report it in the output/Notes and defer any fix to the user or to a calc-authoring skill if one is available — do not touch it. This also applies transitively to Phase 4 sampling: the scratch-sheet build (whether via `add-field` or the `build-and-apply-worksheet` fallback) must only place fields on shelves/encodings — if a sampling step appears to have altered an existing calcs formula (confirmed a real occurrence once: a calc broke mid-run with no `author-calc` call in between), stop, do not attempt an in-skill fix, and tell the user exactly which calc and when in the sequence it was last known-good.
 4. **Blocking modal awareness.** Tableau Studio has no command to dismiss an error dialog once one opens — it blocks the single UI thread, and every later tool call queues behind it instead of failing cleanly (it can look like a hang, a timeout, or a garbled/unexpected result). Prevention is the only lever:
-   - Always validate a worksheet/dashboard name against a fresh `list-worksheets` call before navigating to it. Use `activate-sheet` (which validates internally).
+   - Always validate a worksheet/dashboard name against a fresh `get-sheets` (`kind: worksheet`) call before navigating to it. Use `activate-sheet` (which validates internally).
    - If a tool call returns no response, times out, or comes back with a garbled/unexpected result right after a document-mutation call (`add-field`, `add-worksheet`, `author-calc`, etc.), stop issuing further calls immediately. Tell the user plainly: Desktop may have a blocked dialog open — please check and dismiss any error popup before I continue. Do not retry blind; retries queue behind the same blocked thread and wont recover the session on their own.
 
 ### Output Conventions
-4. **Output file location:** write next to the open workbook. Get the path from `get-workbook-inventory`s `location` field (the `.twb`/`.twbx` path) and write the dictionary into that same folder. Default filename: `[datasource-name]_metric_dictionary.md`.
+4. **Output file location:** write next to the open workbook. Get the path from `get-sheets`s `location` field (the `.twb`/`.twbx` path) and write the dictionary into that same folder. Default filename: `[datasource-name]_metric_dictionary.md`.
 5. **Calc ordering:** output calculated fields in dependency order — leaf calcs first, compound calcs after the calcs they reference — so the file reads top-to-bottom without forward references.
 6. **Overflow grouping (50+ calcs):** when the datasource has 50+ calculated fields, group them by type (LOD, Table Calc, Basic, String/Date, Conditional) with sub-headers rather than rendering one flat list.
 7. **Multi-table / blended datasources:** render a unified field list (not grouped by source table). Add a **Source Table** property to each field entry so the reader knows where it originates. For fields that appear in multiple tables (e.g. a join key), list once with all source tables noted. If a relationship or blend introduces granularity ambiguity (fanout risk), add a one-line note under the field: `[Note: appears at [grain] in [table] — joins may duplicate rows at finer grain.]`
@@ -480,11 +480,11 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 
 ### Phase 0 — Orientation & Scope
 
-1. Call `get-workbook-inventory` to list datasources, sheets, and the workbook file path (needed later for output location).
+1. Call `get-sheets` to list datasources, sheets, and the workbook file path (needed later for output location).
 2. **Tool-health check:** before investing effort in Phases 1-3, make one cheap probe call (e.g. `get-summary-data` on any sheet named in the inventory) to confirm document/mark-level tools are actually responding. If it fails with a server/operation error (not just empty sheet), the environment has a systemic tool outage — tell the user plainly (Desktops document tools arent responding right now — field inventory and calc extraction may still work, but sample values and usage mapping wont. Want me to proceed with a partial run, or wait?) before continuing, rather than discovering the outage mid-Phase-4.
-3. **Unsaved/temp workbook path:** if `location` from `get-workbook-inventory` resolves inside a temp directory (e.g. contains `Temp\TableauTemp`, `AppData\Local\Temp`, or similar OS temp patterns), dont assume its writable/durable. Proactively ask the user where to save the dictionary instead of defaulting to that folder.
+3. **Unsaved/temp workbook path:** if `location` from `get-sheets` resolves inside a temp directory (e.g. contains `Temp\TableauTemp`, `AppData\Local\Temp`, or similar OS temp patterns), dont assume its writable/durable. Proactively ask the user where to save the dictionary instead of defaulting to that folder.
 4. If multiple datasources exist, ask which to document.
-4a. **Blend vs. relationship distinction (setup confusion is real and common):** before treating any datasource as blended, confirm its genuinely a separate datasource object in the workbook, not a Tableau relationship producing a single combined federated datasource (which often shows a caption suffixed with `+`, e.g. `X+`, and surfaces every related tables fields under one `datasource` entry in `list-available-fields`). A true blend means two independent datasource entries exist, and the blend link only becomes visible/active when a worksheet combines fields from both. If a user describes something as blended but `list-workbook-datasources` shows only one combined entry, say so plainly before proceeding — dont silently document it as a blend when its actually a relationship model (see Multi-table rule #7 for that case instead).
+4a. **Blend vs. relationship distinction (setup confusion is real and common):** before treating any datasource as blended, confirm its genuinely a separate datasource object in the workbook, not a Tableau relationship producing a single combined federated datasource (which often shows a caption suffixed with `+`, e.g. `X+`, and surfaces every related tables fields under one `datasource` entry in `list-available-fields`). A true blend means two independent datasource entries exist, and the blend link only becomes visible/active when a worksheet combines fields from both. If a user describes something as blended but `get-datasources` shows only one combined entry, say so plainly before proceeding — dont silently document it as a blend when its actually a relationship model (see Multi-table rule #7 for that case instead).
 5. If the user names a subset (just the calcs, only measures), scope accordingly and note which phases to skip:
    - just calcs → run Phases 1-2-3 only, skip Phases 4-5. Assemble output with Calc and Parameter sections only.
    - only measures → run Phases 1-4-5, skip Phase 2-3 calc extraction for non-measure calcs.
@@ -511,7 +511,7 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 For each calc found in Phase 1:
 
 1. **Primary path:** use the `formula` field already returned by `list-available-fields` — no extra tool call needed. This covers the common case (verified: e.g. `SUM([Profit])/SUM([Sales])`, `IF [Parameters].[...] = "Sales" THEN ... END`).
-2. **Fallback only** if `formula` is missing/blank for a calc: call `get-worksheet-xml` on a sheet that uses it and extract the calc definition from there. If still unreadable, record: Formula not extractable via current tools — flagged for manual inspection.
+2. **Fallback only** if `formula` is missing/blank for a calc: call `get-xml` (`kind: worksheet`) on a sheet that uses it and extract the calc definition from there. If still unreadable, record: Formula not extractable via current tools — flagged for manual inspection.
 3. From the formula text, identify: referenced fields/calcs (dependencies), calc type (basic / LOD FIXED-INCLUDE-EXCLUDE / table calc / string / date / conditional), and any `[Parameters].` references.
 4. Write a one-sentence plain-English explanation, avoiding jargon where possible.
 5. Build the dependency chain: which other calcs reference this one (scan all calc formulas for this calcs name/caption).
@@ -537,7 +537,7 @@ If no `[Parameters].` reference turns up in any calc formula, state plainly that
 
 For dimensions, date fields, and string measures (skip for calcs already fully described by their formula):
 
-1. Find or create a scratch worksheet. Prefer an existing empty sheet; otherwise call `add-worksheet` and read the new sheet's name from `get-workbook-inventory`.
+1. Find or create a scratch worksheet. Prefer an existing empty sheet; otherwise call `add-worksheet` and read the new sheet's name from `get-sheets`.
 2. Batch up to 5-6 fields at a time onto the scratch sheets Detail encoding via `add-field`.
 3. Call `get-summary-data` once per batch to pull real values.
 4. Record 3-5 representative values per field (for high-cardinality fields: min/max/sample instead of a full list). **Cardinality thresholds (locked):** Low = fewer than 10 distinct values (record full member list), Medium = 10-50 (record full member list unless it makes the entry unreadably long, in which case sample the top 10 by row count plus a total count), High = more than 50 (record 3-5 sample values plus the count only, never attempt a full list).
@@ -546,7 +546,7 @@ For dimensions, date fields, and string measures (skip for calcs already fully d
 7. If a field returns no data (all NULL, disconnected), record No data available and continue — dont fail the whole run.
 8. **When sampling is done, delete the scratch sheet** via `delete-sheet` (skip this if you reused an existing sheet — restore it to its prior field state instead by removing the fields you added).
 
-**Fallback if `add-field`/`get-worksheet-xml` fail:** if `add-field` returns a server/operation error rather than a normal failure, dont retry it repeatedly — that risks stacking calls behind a stuck dialog per Blocking Modal Awareness above. See the hard stop below before reaching for `build-and-apply-worksheet` as a substitute — it is not a safe fallback for a datasource with parameter-referencing calcs.
+**Fallback if `add-field`/`get-xml` (`kind: worksheet`) fail:** if `add-field` returns a server/operation error rather than a normal failure, dont retry it repeatedly — that risks stacking calls behind a stuck dialog per Blocking Modal Awareness above. See the hard stop below before reaching for `build-and-apply-worksheet` as a substitute — it is not a safe fallback for a datasource with parameter-referencing calcs.
 
 **Hard stop: no worksheet-mutation sampling when parameter-referencing calcs exist (confirmed, unresolved corruption risk).** Across three separate test runs, a `build-and-apply-worksheet` call during Phase 4 sampling coincided with an unrelated parameter-referencing calc becoming corrupted in Tableau Studios engine, with no `author-calc` call from this skill in between. Formula-text comparison via `list-available-fields` does **not** reliably detect this — the corrupted calcs formula text can read back character-identical to its healthy state while still being broken in Desktop. Because there is no reliable way to detect or prevent this with the tools available to this skill:
 - If the datasource being documented contains **any** calc referencing a parameter (`[Parameters].[...]` in its formula), do not call `build-and-apply-worksheet`, `add-field`, or any other worksheet-shelf-mutating tool during Phase 4 for that datasource, full stop — no exceptions, no just this one field fallback.
@@ -563,7 +563,7 @@ For dimensions, date fields, and string measures (skip for calcs already fully d
 
 **Skip this phase entirely if the user scoped to just calcs.**
 
-1. From `get-workbook-inventory`s sheet list, check each sheets shelves/encodings to see which fields are placed.
+1. From `get-sheets`s sheet list, check each sheets shelves/encodings to see which fields are placed.
 2. Build Field → [sheets using it].
 3. Flag fields used on 0 sheets (defined but never placed) and fields used on 5+ sheets (core metrics).
 
@@ -582,7 +582,7 @@ For dimensions, date fields, and string measures (skip for calcs already fully d
 
 | Failure | Recovery |
 |---|---|
-| `get-workbook-inventory` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open a workbook with a connected datasource and try again. |
+| `get-sheets` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open a workbook with a connected datasource and try again. |
 | `list-available-fields` returns empty | No datasource connected or datasource in error state — report and stop (see Phase 1 early exit). |
 | Calc formula missing from inventory AND from XML fallback | Report the calc exists but formula is not extractable via current tools. Flag for manual inspection. Continue with other fields. |
 | Sample data returns empty for a field | Record No data available. Continue with the rest. |
@@ -714,7 +714,7 @@ Every intake description falls into exactly one of three classes. Never interpre
 
 ## Workflow Phases
 
-0. **Phase -1 Existing-Datasource Check.** If workbook inventory is available (`get-workbook-inventory` or equivalent), check whether a similarly-named or same-source datasource is already connected before recommending a new one. If a likely match exists, surface it first (It looks like {existing_datasource_name} may already connect to this source — want to reuse it instead of adding a new connection?) and only proceed to Phase 0 if the user confirms a new connection is wanted.
+0. **Phase -1 Existing-Datasource Check.** If workbook inventory is available (`get-sheets` or equivalent), check whether a similarly-named or same-source datasource is already connected before recommending a new one. If a likely match exists, surface it first (It looks like {existing_datasource_name} may already connect to this source — want to reuse it instead of adding a new connection?) and only proceed to Phase 0 if the user confirms a new connection is wanted.
 1. **Phase 0 Intake.** If the user hasnt already named a source, open with a plain-language question a novice can answer without jargon: What data do you want to connect — and where does it live (like a file on your computer, a database, or an online app like Salesforce)? Then classify the answer as CLEAR, AMBIGUOUS, or OUT-OF-CATALOG per the table above. Fire the one clarifier (in the same plain-language style, not the technical hosting/auth wording) if AMBIGUOUS.
 2. **Phase 1 Connector Match.** Match the source description against `skill-expertise/connector_catalog.md`. Return primary connector plus one alternate if applicable.
 3. **Phase 2 Auth Recommendation.** Match the environment description (SSO, service account, personal credentials) against `skill-expertise/auth_patterns.md`. Recommend the auth type with a one-line why this.
@@ -976,7 +976,7 @@ Source: https://tableau.github.io/tableau-ai-utilities/tableau-studio-skills/tab
 
 ## When to use (full trigger detail)
 
-Recommend join versus relationship, grain, and cardinality choices for a multi-table Tableau data source. Advisory-only. Reads workbook via list-workbook-datasources, list-available-fields, and get-summary-data. Diagnoses row-explosion and fanning risk against measures actually placed on shelves. Scoped to two-table pairs. Triggers on recommend relationships, join or relationship, why is my measure doubling, grain check, cardinality check, fanning problem. Do NOT trigger for connection setup (use data-source-connector), row-level data quality (use data-quality-review), LOD calc authoring (use calc-writer), model documentation (use data-model-documenter), or change tracking (use workbook-auditor).
+Recommend join versus relationship, grain, and cardinality choices for a multi-table Tableau data source. Advisory-only. Reads workbook via get-datasources, list-available-fields, and get-summary-data. Diagnoses row-explosion and fanning risk against measures actually placed on shelves. Scoped to two-table pairs. Triggers on recommend relationships, join or relationship, why is my measure doubling, grain check, cardinality check, fanning problem. Do NOT trigger for connection setup (use data-source-connector), row-level data quality (use data-quality-review), LOD calc authoring (use calc-writer), model documentation (use data-model-documenter), or change tracking (use workbook-auditor).
 
 ## Purpose
 
@@ -1021,7 +1021,7 @@ Do NOT trigger on: connecting to a new data source (`data-source-connector`); da
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (enumerate DS, table count).
+- `get-datasources` — Phase 0 (enumerate DS, table count).
 - `list-available-fields` (verbosity: full) — Phase 1 (enumerate fields, detect candidate keys).
 - `get-summary-data` — Phase 2 (sample uniqueness ratios for cardinality inference).
 
@@ -1055,7 +1055,7 @@ Above the threshold, report cardinality as verified with the actual COUNTD/COUNT
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. If the users prompt already names two specific tables from that data source, treat that as satisfying the Phase 5 pick two narrowing and proceed directly to Phase 1 on that pair — do not refuse. Otherwise, if three+ tables, execute N-table refusal (Phase 5). If single table, execute single-table refusal per Edge-Case Boundary.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If the users prompt already names two specific tables from that data source, treat that as satisfying the Phase 5 pick two narrowing and proceed directly to Phase 1 on that pair — do not refuse. Otherwise, if three+ tables, execute N-table refusal (Phase 5). If single table, execute single-table refusal per Edge-Case Boundary.
 2. **Phase 1 Inventory.** Batch-call `list-available-fields` (verbosity: full) for both tables in one pass. Detect candidate keys per Key-Detection Rules precedence table. Before recommending a new LOD fix later in the workflow, scan existing calcs for one whose formula already matches an F-patterns fix signature (e.g., contains `FIXED` plus the candidate key field). If a matching calc already exists, report it instead of proposing a duplicate, and route to `calc-writer` only if the existing calc needs to be verified or adjusted.
 3. **Phase 2 Cardinality Inference.** Batch two `get-summary-data` calls (one per table side) to compute COUNTD/COUNT ratios. Classify each side as one or many. Cardinality is the product.
 4. **Phase 2.5 Partial-Sampling Recovery.** If sampling fails partway (extract disconnect, tool timeout on one side, empty return on either side):
@@ -1127,7 +1127,7 @@ This skill may ship without the skills it hands off to (`calc-writer`, `calc-deb
 | Composite-key detection | Refuse per Edge-Case Boundary. Route to manual join-config docs. |
 | User asks to just fix it | Refuse: Desktop UI action, not tool-accessible. Here are the steps. |
 | User asks to create a new data source relating table A to table B (same or different sources) | Capability gap in the agent, not a Tableau limitation. State that plainly. Give exact Desktop steps (**Data > New Data Source**, add each table, relate on the named key) with table and field names in bold. Offer to read the workbook back once the user is done. Report the turn as Blocked, not Done. |
-| Named table or data source is not in `list-workbook-datasources` | Do not conclude it is unreachable. Ask where it lives (file path, published data source name, or another workbook) before anything else. |
+| Named table or data source is not in `get-datasources` | Do not conclude it is unreachable. Ask where it lives (file path, published data source name, or another workbook) before anything else. |
 | A handoff target skill is not available | Degrade gracefully per Handoff Availability: give the next step inline, do not name the missing skill, still render every template section. |
 | About to describe a gap | Say "I couldn't find a command for that", never "Tableau can't do that". One empty search does not prove a feature is absent. |
 | User asks for the LOD calc | Route to `calc-writer` by exact slug with the verbatim trigger phrase and F-pattern name. |
@@ -1251,7 +1251,7 @@ Do NOT trigger on: building a map (`worksheet-builder`); designing a maps intera
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (enumerate DS).
+- `get-datasources` — Phase 0 (enumerate DS).
 - `list-available-fields` (verbosity: full) — Phase 1 (enumerate geographic fields, candidate role-mismatch surfaces).
 - `get-summary-data` — Phase 2 (one sample per field, batched across all applicable checks).
 
@@ -1271,7 +1271,7 @@ For wide-workbook batching, if enumerating fields across 100+ fields, batch `lis
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm data source via `list-workbook-datasources`. If multi-source, ask which. Refuse per Edge-Case Boundary if zero geographic fields.
+1. **Phase 0 Intake.** Confirm data source via `get-datasources`. If multi-source, ask which. Refuse per Edge-Case Boundary if zero geographic fields.
 2. **Phase 1 Inventory Geographic Fields.** `list-available-fields` (verbosity: full). Enumerate fields with geographic roles + candidate role-mismatch surfaces (fields with geography-suggesting names or datatypes but no role assigned).
 3. **Phase 2 Run Six Checks.** G1 Role Mismatch, G2 High Unmatched Rate, G3 High Ambiguous Rate, G4 Wrong Country Resolution, G5 Missing Hierarchy, G6 Role-vs-Datatype Conflict. Batch `get-summary-data` sampling once per field. Apply HC#8 precedence when multiple hits.
 4. **Phase 3 Severity Ranking.** Apply `skill-expertise/severity_rubric.md`. Sort Critical → Warning → Note → Info. Within severity, sort alphabetically by field name for determinism.
@@ -1436,9 +1436,9 @@ Do NOT trigger on: connection setup (`data-source-connector`); publishing to Ser
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 1 (batched inventory).
-- `list-worksheets` — Phase 1 (sheet enumeration for field-placement + filter cross-reference).
-- `list-dashboards` — Phase 1 (batched with worksheets).
+- `get-datasources` — Phase 1 (batched inventory).
+- `get-sheets` (`kind: worksheet`) — Phase 1 (sheet enumeration for field-placement + filter cross-reference).
+- `get-sheets` (`kind: dashboard`) — Phase 1 (batched with worksheets).
 - `list-available-fields` (verbosity: full) — Phase 1 (field inventory, calc detection).
 - `get-summary-data` — Phase 3, 4, 5 (row-count + aggregation + filter-impact sampling).
 
@@ -1448,8 +1448,8 @@ Zero mutating tool calls. Zero file writes.
 
 Batch call sequence in this exact order (never mid-workflow re-call):
 
-1. `list-workbook-datasources` (identifies extracts vs. live).
-2. `list-worksheets` + `list-dashboards` (sheet inventory).
+1. `get-datasources` (identifies extracts vs. live).
+2. `get-sheets` (`kind: worksheet` or `kind: dashboard`; sheet inventory).
 3. `list-available-fields` (verbosity: full) per data source.
 
 Sampling calls (`get-summary-data`) happen in Phase 3-5, one per dimension needing sample data, batched per field where possible.
@@ -1464,7 +1464,7 @@ Impact estimates are reliable when the sample includes at least **1,000 rows**. 
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. If live connection, execute HC#4 refusal.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If live connection, execute HC#4 refusal.
 2. **Phase 1 Inventory.** Batch-call per Phase 1 Batching Order above. Never re-call mid-workflow.
 3. **Phase 2 D1 Incremental Refresh Key.** Identify candidate keys (monotonically increasing datetime or bigint) via field scan and MIN/MAX sampling. Current refresh-mode configuration isnt tool-confirmable; report the candidate and direct the user to verify current mode in Desktop before applying. Flag Warning if a strong candidate exists.
 4. **Phase 3 D2 Aggregation.** If row-level extract with every sheet aggregating on the same few dimensions, recommend aggregation-on-extract with correct grain.

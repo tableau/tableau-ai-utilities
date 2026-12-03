@@ -7,7 +7,7 @@ description: "Use when the user says 'Why is this calc returning NULL?', 'fix th
 
 ## When to use (full trigger detail)
 
-Diagnose why an existing Tableau calculated field is broken (returns NULL, wrong values, syntax error, silent failure) and propose a corrected version. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via list-workbook-datasources and list-available-fields; reads the broken formula; classifies the failure against an error-pattern catalog; proposes fix; re-authors via author-calc; verifies via get-summary-data. Every fix passes the same 8-check Validation Gate as calc-writer before delivery. Signatures looked up from nested function library, never guessed. Triggers on debug this calc, why is this calc returning NULL, fix this broken calc, why does this calc error. Do NOT trigger for authoring new calcs (use calc-writer), performance-only issues (use calc-optimizer), source-dialect translation (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
+Diagnose why an existing Tableau calculated field is broken (returns NULL, wrong values, syntax error, silent failure) and propose a corrected version. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via get-datasources and list-available-fields; reads the broken formula; classifies the failure against an error-pattern catalog; proposes fix; re-authors via author-calc; verifies via get-summary-data. Every fix passes the same 8-check Validation Gate as calc-writer before delivery. Signatures looked up from nested function library, never guessed. Triggers on debug this calc, why is this calc returning NULL, fix this broken calc, why does this calc error. Do NOT trigger for authoring new calcs (use calc-writer), performance-only issues (use calc-optimizer), source-dialect translation (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
 
 ## Purpose
 
@@ -71,7 +71,7 @@ Diagnose one broken Tableau calculated field per run, propose a corrected versio
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` (verbosity: full) — Phase 1 (read the broken calc's formula, verify referenced fields exist).
 - `resolve-field` — Phase 1 fallback (disambiguate field names).
 - `author-calc` — Phase 3 (re-author the fixed calc; typically as a new caption `[original name] Fixed` unless user opts to overwrite).
@@ -174,7 +174,7 @@ Same rule as calc-writer: verification is reliable when the scratch worksheet re
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. Identify the broken calc by name. If user only describes the symptom without naming the calc, ask one clarifier per HC#4 + HC#9. If ambiguous field or role/type across multiple sources, apply calc-writer's Fix 1 pattern: name each candidate source with role/type.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. Identify the broken calc by name. If user only describes the symptom without naming the calc, ask one clarifier per HC#4 + HC#9. If ambiguous field or role/type across multiple sources, apply calc-writer's Fix 1 pattern: name each candidate source with role/type.
 2. **Phase 1 Read + Field Verification.** Call `list-available-fields` (verbosity: full). Read the broken calc's actual formula from the field inventory. Verify every field the formula references still exists. If any missing, classify as E-FIELD per HC#5.
    - **Wide-workbook batching:** on >100-field data sources, batch in groups of ~10.
    - **Inventory reuse:** reuse Phase 1 inventory across chained invocations in the same session.

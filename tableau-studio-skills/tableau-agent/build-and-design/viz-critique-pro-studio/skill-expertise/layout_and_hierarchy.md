@@ -67,7 +67,7 @@ If image aspect ratio is taller than 2:1, Domain 4 scoring depends on seeing the
 
 ## XML Context Sharpening
 
-When workbook is open and `get-dashboard-xml` is available:
+When workbook is open and `get-xml` (`kind: dashboard`) is available:
 
 - Cross-reference visible zones against XML zone declarations for count and ordering.
 - Detect container nesting depth from XML for the depth-4 check.

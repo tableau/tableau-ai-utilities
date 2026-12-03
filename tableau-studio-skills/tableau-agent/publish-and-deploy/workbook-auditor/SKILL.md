@@ -21,18 +21,18 @@ Snapshot a workbooks fields, calcs, sheets, and dashboards, then diff the curren
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Sheets, dashboards, storyboards, workbook file location (for snapshot path). Does NOT enumerate datasources — use `list-workbook-datasources` for that. |
-| `list-workbook-datasources` | The actual datasource list for the workbook (Mode B needs this to know how many datasources exist and their names before looping `list-available-fields` per one). Also the source for `connection_type`/`luid` where available — see Hard Constraint #9 on unverified fields. |
+| `get-sheets` | Sheets, dashboards, storyboards, workbook file location (for snapshot path). Does NOT enumerate datasources — use `get-datasources` for that. |
+| `get-datasources` | The actual datasource list for the workbook (Mode B needs this to know how many datasources exist and their names before looping `list-available-fields` per one). Also the source for `connection_type`/`luid` where available — see Hard Constraint #9 on unverified fields. |
 | `list-available-fields` (verbosity: full) | Full field list with type/role and calc `formula` text — the snapshots core content. |
-| `get-worksheet-xml` | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). |
-| `list-worksheets` / `list-dashboards` | Confirm current sheet/dashboard names for the digests structural-change section. |
+| `get-xml` (`kind: worksheet`) | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. Avoid on dashboard-bound sheets (known 500/`operation-failed` reliability gap). |
+| `get-sheets` (`kind: worksheet` or `kind: dashboard`) | Confirm current sheet/dashboard names for the digests structural-change section. |
 | Read | Load the prior snapshot file for comparison. |
 | Write | Save the new snapshot file after producing the digest. |
 
 **Sequencing and batching:**
 - Mode A: `list-available-fields` first (single call), then Read (snapshot file), then diff logic, then Write (if confirmed).
-- Mode B: call `list-workbook-datasources` FIRST — this is the only tool that actually enumerates datasources; nothing else in this workflow can substitute for it. Its result is a prerequisite for the per-datasource `list-available-fields` loop below, so it cannot be batched with the other three. `get-workbook-inventory`, `list-worksheets`, `list-dashboards` are independent of each other and of `list-workbook-datasources` — issue those three together. Then `list-available-fields` per datasource, processed in the order returned by `list-workbook-datasources`. Each datasources field call is independent of the others.
-- **`get-worksheet-xml` fallback cap:** limit to max 5 calcs per run. If more than 5 calcs have unreadable formulas from `list-available-fields`, report the extras as formula not extractable this run in bulk rather than hammering an unreliable tool.
+- Mode B: call `get-datasources` FIRST — this is the only tool that actually enumerates datasources; nothing else in this workflow can substitute for it. Its result is a prerequisite for the per-datasource `list-available-fields` loop below, so it cannot be batched with the other three. `get-sheets` are independent of each other and of `get-datasources` — issue those three together. Then `list-available-fields` per datasource, processed in the order returned by `get-datasources`. Each datasources field call is independent of the others.
+- **`get-xml` (`kind: worksheet`) fallback cap:** limit to max 5 calcs per run. If more than 5 calcs have unreadable formulas from `list-available-fields`, report the extras as formula not extractable this run in bulk rather than hammering an unreliable tool.
 
 ***
 
@@ -43,7 +43,7 @@ Snapshot a workbooks fields, calcs, sheets, and dashboards, then diff the curren
 3. **Formula-text diffing is textual, not semantic.** A formula thats been reformatted (whitespace, reordered `IF`/`ELSEIF` branches) but is logically identical will still show as changed. Report it as a **formula edit** without claiming to know whether behavior actually changed — dont editorialize past what the diff shows.
 4. **Renames must be inferred carefully.** No tool reports a rename directly — a rename looks identical to field removed + field added. Only infer a rename when a removed field and an added field share the same `dataType` and `role`, and — for calcs — formula text that is identical after whitespace normalization (defined below). Otherwise report them as a separate removal and addition, not a guessed rename. State the inference plainly: `[Inferred rename: Old Name → New Name — same formula/type, name changed]`.
    **Whitespace normalization for formula comparison:** (1) Strip all comments (`// ...` to end-of-line and `/* ... */` blocks). (2) Trim leading/trailing whitespace from the full string. (3) Split on any whitespace (spaces, tabs, newlines) and rejoin with a single space — this collapses all runs and treats line breaks as equivalent to a space. (4) Compare the resulting strings directly (case-sensitive — do not lowercase, since Tableau string literals are case-sensitive). This is safe because Tableau calc syntax has no semantically load-bearing whitespace. If the normalized formulas match, the formulas are considered identical for rename-inference purposes. Reordered branches, changed logic, or altered string literals are NOT whitespace differences and will correctly fail this check.
-5. **Snapshot file location:** write next to the workbook, same convention as `data-scribe` — get the path from `get-workbook-inventory`s `location` field. Default filename: `[datasource-name]_snapshot.json` for field/calc snapshots, `[workbook-name]_workbook_snapshot.json` for whole-workbook snapshots.
+5. **Snapshot file location:** write next to the workbook, same convention as `data-scribe` — get the path from `get-sheets`s `location` field. Default filename: `[datasource-name]_snapshot.json` for field/calc snapshots, `[workbook-name]_workbook_snapshot.json` for whole-workbook snapshots.
    **Temp-path detection (locked substring check):** check the resolved `location` path (case-insensitive) for any of these substrings: `\Temp\`, `/Temp/`, `AppData\Local\Temp`, `TableauTemp`, `AppData\Local\Tableau\Tableau\Caches`, `%TMP%`, `%TEMP%`. If ANY of these appear anywhere in the path, treat it as non-durable and ask the user where to save the snapshot. Anything else (a normal project folder, Documents, Desktop, a mapped drive) is treated as durable without asking.
 6. **Blocking modal awareness.** Same rule as every other skill in this environment: if a tool call hangs, times out, or returns a garbled result right after a document call, stop issuing further calls and tell the user to check Desktop for a blocked dialog. Dont retry blind.
 7. **One-to-one comparison only.** This skill compares current state against a single baseline snapshot. Multi-snapshot history (e.g., what changed between snapshot A and snapshot B or show me all changes across 5 snapshots) is out of scope. Each run diffs current vs. one prior baseline, then optionally overwrites that baseline. If the user asks for multi-point history, state this limitation plainly.
@@ -60,7 +60,7 @@ Trigger words: did this calc change, field change history, audit this calc, or w
 
 **Workflow:**
 
-1. Call `list-workbook-datasources` to determine how many datasources the workbook contains. If exactly one, auto-select it. If two or more, ask the user which datasource to audit.
+1. Call `get-datasources` to determine how many datasources the workbook contains. If exactly one, auto-select it. If two or more, ask the user which datasource to audit.
 2. Call `list-available-fields` (verbosity: full) for that datasource.
 3. Look for an existing snapshot file (`[datasource-name]_snapshot.json`) next to the workbook.
    - **No snapshot found:** tell the user plainly this is the first run — nothing to diff against. Write the current field/calc state as the baseline snapshot and stop there.
@@ -82,10 +82,10 @@ Trigger words: what changed in this workbook, compare to last version, whats dif
 
 **Workflow:**
 
-1. Call `list-workbook-datasources` first to get the actual list of datasources — this is a prerequisite for the field calls below, not optional. In parallel with that, call `get-workbook-inventory`, `list-worksheets`, and `list-dashboards` (independent of each other and of the datasource list). Once the datasource list is back, call `list-available-fields` (verbosity: full) once per datasource returned.
+1. Call `get-datasources` first to get the actual list of datasources — this is a prerequisite for the field calls below, not optional. In parallel with that, call `get-sheets` (independent of the datasource list). Once the datasource list is back, call `list-available-fields` (verbosity: full) once per datasource returned.
 2. Look for an existing whole-workbook snapshot (`[workbook-name]_workbook_snapshot.json`).
    - **No snapshot found:** same as Mode A — establish the baseline, tell the user, stop here (skip the remaining steps below).
-   - **Snapshot found:** compare four top-level counts against the snapshot: datasource count, worksheet count, dashboard count, and per-datasource field count. Also compare each dashboards `member_sheets` array against the snapshots (order-sensitive) — a membership change (sheet added/removed/reordered on a dashboard) does not move the dashboard *count*, so the count check alone cannot rule this out. (Note: this comparison saves diff/render effort only, not tool calls — `list-available-fields` and `get-workbook-inventory` were already called in step 1 to obtain these counts and membership lists.)
+   - **Snapshot found:** compare four top-level counts against the snapshot: datasource count, worksheet count, dashboard count, and per-datasource field count. Also compare each dashboards `member_sheets` array against the snapshots (order-sensitive) — a membership change (sheet added/removed/reordered on a dashboard) does not move the dashboard *count*, so the count check alone cannot rule this out. (Note: this comparison saves diff/render effort only, not tool calls — `list-available-fields` and `get-sheets` were already called in step 1 to obtain these counts and membership lists.)
      - **All four counts match, membership lists match, AND the user did not specifically ask about a rename:** report No changes detected since the last snapshot and stop here (skip to step 7 — there is no digest to save a new baseline over, so step 7s ask still applies in case the user wants to refresh the timestamp).
      - **All four counts match, but the user specifically asked about a rename:** counts alone cant rule out a rename (a rename changes no count). Proceed to step 3, but run ONLY the rename-detection logic within the one dimension the user asked about (Fields/calcs, or Worksheets if they asked about a sheet rename) — skip the New/Removed/Formula/Type-role checks and skip the other three dimensions entirely.
      - **Any count differs, or any dashboards membership list differs:** proceed to step 3 and run the full four-dimension diff.
@@ -111,12 +111,12 @@ Trigger words: what changed in this workbook, compare to last version, whats dif
 
 | Failure | Recovery |
 |---|---|
-| `get-workbook-inventory` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open one and try again. |
+| `get-sheets` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open one and try again. |
 | `list-available-fields` returns empty | Datasource disconnected or in error state — report and stop for that datasource; continue with others in Mode B. |
 | Snapshot file exists but fails to parse (corrupted JSON) | Tell the user plainly: The saved snapshot for this [datasource/workbook] couldnt be read — treating this run as a fresh baseline. Dont attempt partial recovery of a malformed file. |
 | Snapshot path unwritable | Ask the user where to save it instead — same as `data-scribe`s output-path fallback. |
-| Calc formula unreadable via `list-available-fields` and `get-worksheet-xml` fallback | Record Formula not extractable this run — cannot confirm whether it changed. Dont guess. |
-| `get-worksheet-xml` 500s on a dashboard-bound sheet | Known reliability gap — skip that sheets structural diff, note it in the digest as not checked (tool reliability gap on dashboard-bound sheets). |
+| Calc formula unreadable via `list-available-fields` and `get-xml` (`kind: worksheet`) fallback | Record Formula not extractable this run — cannot confirm whether it changed. Dont guess. |
+| `get-xml` (`kind: worksheet`) 500s on a dashboard-bound sheet | Known reliability gap — skip that sheets structural diff, note it in the digest as not checked (tool reliability gap on dashboard-bound sheets). |
 | User asks to diff against a specific named prior snapshot file, not the default path | Honor the explicit path if they give one; otherwise use the default convention. |
 | Write tool fails when saving snapshot | Tell the user: Couldnt write the snapshot file. Heres the snapshot content — you can save it manually. Then paste the JSON to the chat so nothing is lost. |
 | Fields return with access-restricted/permission error (RLS) | Record those fields as access-restricted, not diffed in the digest. Continue with all other fields. Dont treat RLS as a full datasource failure. |

@@ -79,14 +79,14 @@ Explain the construction logic behind a worksheet or dashboard — not just whic
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Confirm target sheet/dashboard exists; workbook file location if a file output is requested. |
-| `get-worksheet-xml` | Shelves, encodings, filters, sorts, mark type for a worksheet. |
-| `get-dashboard-xml` | Zones, member worksheets, actions, parameters exposed at the dashboard level, dynamic zone visibility. |
+| `get-sheets` | Confirm target sheet/dashboard exists; workbook file location if a file output is requested. |
+| `get-xml` (`kind: worksheet`) | Shelves, encodings, filters, sorts, mark type for a worksheet. |
+| `get-xml` (`kind: dashboard`) | Zones, member worksheets, actions, parameters exposed at the dashboard level, dynamic zone visibility. |
 | `list-available-fields` (verbosity: full) | Calc `formula` text — primary source for explaining LOD/table-calc/conditional logic. Reuse this over XML parsing, same as `data-scribe`. |
 | `search-workbook-fields` | Trace where a field/calc is used elsewhere, to explain cross-sheet dependencies on a dashboard. |
 | Write | Only if the user asks for a saved file (see Output Modes). |
 
-**Sequencing and batching:** For a worksheet: `get-worksheet-xml` and `list-available-fields` are independent — issue together. For a dashboard: call `get-dashboard-xml` first (its the prerequisite for knowing which member sheets exist), then issue each member sheets `get-worksheet-xml`/`list-available-fields` pair together, since member sheets are independent of each other.
+**Sequencing and batching:** For a worksheet: `get-xml` (`kind: worksheet`) and `list-available-fields` are independent — issue together. For a dashboard: call `get-xml` (`kind: dashboard`) first (its the prerequisite for knowing which member sheets exist), then issue each member sheets `get-xml` (`kind: worksheet`)/`list-available-fields` pair together, since member sheets are independent of each other.
 
 ***
 
@@ -100,9 +100,9 @@ Explain the construction logic behind a worksheet or dashboard — not just whic
    - **`[Confidence: Low]`** — none of the three: generic field names (`Calculation4`), no matched idiom, opaque formula. State the guess is closer to a cleaned-up mechanical description than a true inference.
    Never state a Low or Medium inference as settled fact. High-confidence claims can be stated plainly without a tag.
 4. **Scope is one worksheet or one dashboard per run.** For a dashboard, explain the dashboard-level layer (actions, parameters shared across sheets, dynamic zone visibility) plus a condensed pass over each member worksheets own logic — not a full standalone report per member sheet (thats this skill run once per sheet, on request).
-5. **Formula source priority:** use `list-available-fields`s `formula` field first. Only fall back to `get-worksheet-xml`/`get-dashboard-xml` parsing if a formula comes back blank.
+5. **Formula source priority:** use `list-available-fields`s `formula` field first. Only fall back to `get-xml` (`kind: worksheet` or `kind: dashboard`) parsing if a formula comes back blank.
 6. **Dont re-explain field meaning.** If a metric dictionary from `data-scribe` exists next to the workbook (`[datasource]_metric_dictionary.md/.txt`), you may reference it for a fields meaning rather than re-deriving it — but your job is still the *construction logic*, not the field glossary.
-7. **`get-worksheet-xml` is unreliable on populated, dashboard-bound sheets (documented 500/`operation-failed` gap).** When explaining a dashboards member worksheets in Phase 1, if a member sheets `get-worksheet-xml` call fails, do not treat this as a generic tool error: fall back to `list-available-fields` formula text plus whatever shelf/action hints the dashboard XML itself exposes, and say plainly in the output that shelf/filter detail for that specific sheet is incomplete due to a known tool reliability gap — dont retry it more than once.
+7. **`get-xml` (`kind: worksheet`) is unreliable on populated, dashboard-bound sheets (documented 500/`operation-failed` gap).** When explaining a dashboards member worksheets in Phase 1, if a member sheets `get-xml` (`kind: worksheet`) call fails, do not treat this as a generic tool error: fall back to `list-available-fields` formula text plus whatever shelf/action hints the dashboard XML itself exposes, and say plainly in the output that shelf/filter detail for that specific sheet is incomplete due to a known tool reliability gap — dont retry it more than once.
 8. **Sets are invisible to every field-resolution tool in this environment.** If a filter or action appears to reference a Set, you cannot enumerate its members or confirm its condition logic via any tool — explain what a Set of that shape typically does (per the pattern library) but state plainly that its actual membership/condition cannot be verified from here, rather than asserting it as fact.
 
 ***
@@ -117,7 +117,7 @@ Scan this block before delivering. These are the failure modes most likely to sl
 - **Stating an inference as settled fact.** Any non-trivial inference needs a three-tier confidence tag (Hard Constraint #3): `[Confidence: High]` when name AND idiom AND formula agree, `[Confidence: Medium]` when only one signal is present, `[Confidence: Low]` when none. This LOD prevents double-counting without evidence is a guess dressed as truth.
 - **Silence on hidden filters.** Silence reads as nothing is hidden. Every explanation must include a hidden-filter line, either disclosing whats hidden (context filter, data source filter, extract filter, hardcoded True/False gate) or stating explicitly no hidden filters — every scope narrowing on this view has a visible control. Phase 2 requires this.
 - **Re-explaining what a field MEANS instead of what the construction is DOING.** If your explanation reads like a field glossary entry, you have drifted into data-scribes job. Reroute to the connective tissue: how this field, filter, calc, and action work together on this specific sheet.
-- **Retrying a failing dashboard-bound `get-worksheet-xml` more than once.** Known platform gap (Hard Constraint #7). Fall back to `list-available-fields` plus dashboard-XML hints and note the incomplete detail; do not burn calls on the same failing read.
+- **Retrying a failing dashboard-bound `get-xml` (`kind: worksheet`) more than once.** Known platform gap (Hard Constraint #7). Fall back to `list-available-fields` plus dashboard-XML hints and note the incomplete detail; do not burn calls on the same failing read.
 - **Offering to fix something.** Read-only, always (Hard Constraint #1). If something looks broken, flag it and defer to an authoring skill. Never propose the calc rewrite yourself.
 
 ***
@@ -133,7 +133,7 @@ Scan this block before delivering. These are the failure modes most likely to sl
 **Long-form: offer, dont default.** Trigger a full breakdown only when the user asks for the full explanation, everything, walk me through all of it, or accepts the offer above. Before writing a file, ask **plain text (.txt) or Markdown (.md)** — same convention as `data-scribe`; dont default silently to one.
 
 - If they want the long version **in chat**, use the full structure from `skill-expertise/output_template.md` inline, still ordered by reading priority (marks/KPIs first, then filters, then calc logic, then interactions).
-- If they want a **file**, assemble the same template, write it next to the workbook (path from `get-workbook-inventory`), default filename `[sheet-or-dashboard-name]_logic_explainer.md` (or `.txt`), and report the path plus a one-line summary — dont also paste the full content into chat once its saved.
+- If they want a **file**, assemble the same template, write it next to the workbook (path from `get-sheets`), default filename `[sheet-or-dashboard-name]_logic_explainer.md` (or `.txt`), and report the path plus a one-line summary — dont also paste the full content into chat once its saved.
 
 **Never produce the long-form output unprompted.** The chat-brief version is always the first response; length is opt-in.
 
@@ -143,12 +143,12 @@ Scan this block before delivering. These are the failure modes most likely to sl
 
 ### Phase 0 — Scope
 1. Identify the target from context (active sheet/dashboard) or ask if ambiguous which sheet/dashboard.
-2. Confirm it exists via `get-workbook-inventory` or `list-worksheets`/`list-dashboards`. **If `get-workbook-inventory` was already called earlier in this session (e.g., by data-scribe or workbook-auditor), reuse its output rather than re-calling — the workbook shape does not change mid-session unless the user has been authoring.**
+2. Confirm it exists via `get-sheets`. **If `get-sheets` was already called earlier in this session (e.g., by data-scribe or workbook-auditor), reuse its output rather than re-calling — the workbook shape does not change mid-session unless the user has been authoring.**
 
 ### Phase 1 — Inventory
-For a worksheet: read `get-worksheet-xml` for shelves (Rows/Cols), encodings (color/size/text/detail/tooltip), filters, sorts, mark type. Pull calc formulas for anything calc-backed via `list-available-fields`.
+For a worksheet: read `get-xml` (`kind: worksheet`) for shelves (Rows/Cols), encodings (color/size/text/detail/tooltip), filters, sorts, mark type. Pull calc formulas for anything calc-backed via `list-available-fields`.
 
-For a dashboard: read `get-dashboard-xml` for zones/member sheets, actions (filter/highlight/parameter/URL), parameters surfaced at the dashboard level, dynamic zone visibility rules. Then run a condensed Phase 1 on each member worksheet: `get-worksheet-xml` for shelves/mark, and `list-available-fields` for every calc-backed field on that sheets shelves — always, not only when `get-worksheet-xml` fails (per Hard Constraint #7 for the failure case specifically).
+For a dashboard: read `get-xml` (`kind: dashboard`) for zones/member sheets, actions (filter/highlight/parameter/URL), parameters surfaced at the dashboard level, dynamic zone visibility rules. Then run a condensed Phase 1 on each member worksheet: `get-xml` (`kind: worksheet`) for shelves/mark, and `list-available-fields` for every calc-backed field on that sheets shelves — always, not only when `get-xml` (`kind: worksheet`) fails (per Hard Constraint #7 for the failure case specifically).
 
 **Multi-datasource dashboards:** if member sheets pull from more than one datasource, group constructs by source datasource in the inventory and note any cross-datasource actions (parameter or filter actions bridging sheets on different sources) as first-class interactions in Phase 3 — they are the most common source of why isnt this filtering confusion on inherited dashboards.
 
@@ -179,9 +179,9 @@ For each action: source sheet → target (sheet/parameter/set) → what selectin
 
 | Failure | Recovery |
 |---|---|
-| `get-workbook-inventory`/`list-worksheets`/`list-dashboards` finds no matching sheet | Tell the user the name wasnt found and list close matches if any. |
-| `get-worksheet-xml`/`get-dashboard-xml` fails or times out (generic) | Report the read failure plainly; dont retry blind more than once. |
-| `get-worksheet-xml` fails specifically on a dashboards member worksheet | Known reliability gap (populated, dashboard-bound sheets). Fall back to `list-available-fields` formula text plus dashboard-XML hints per Hard Constraint #7; note in the output that shelf/filter detail for that sheet is incomplete. Dont retry more than once. |
+| `get-sheets` finds no matching sheet | Tell the user the name wasnt found and list close matches if any. |
+| `get-xml` (`kind: worksheet` or `kind: dashboard`) fails or times out (generic) | Report the read failure plainly; dont retry blind more than once. |
+| `get-xml` (`kind: worksheet`) fails specifically on a dashboards member worksheet | Known reliability gap (populated, dashboard-bound sheets). Fall back to `list-available-fields` formula text plus dashboard-XML hints per Hard Constraint #7; note in the output that shelf/filter detail for that sheet is incomplete. Dont retry more than once. |
 | A filter/action appears to reference a Set | Sets are invisible to field-resolution tools. Explain the likely pattern per the library, but state plainly that membership/condition cant be verified from here — never assert it as confirmed. |
 | Datasource disconnected mid-workflow | Report the disconnect plainly and pause — do not attempt to explain a partial read as if it were complete. Ask the user to reconnect before continuing. |
 | Field-level permission denial (RLS) blocks a field or calc formula | Explain what CAN be seen at the construct level (shelf/encoding position); note that formula/logic detail is unavailable due to row-level security rather than a tool failure. |
@@ -473,14 +473,14 @@ Author has a dashboard built and needs to present it to a stakeholder. Wants pre
 
 ## Workflow
 
-**Tools used.** `list-dashboards` (to enumerate dashboards and confirm which is the target), `list-worksheets` (to resolve zone-to-sheet mapping and identify sheets that may be hidden-on-phone or deprecated), `list-available-fields` (to identify KPI candidates by data type and to resolve field names for the Analyst voice), `get-dashboard-xml` (load-bearing read for spatial order, tab order, title text, caption text, and tooltip templates per sheet; everything the walkthrough actually describes depends on this), `get-workbook-inventory` (to pull data-source names and refresh-date metadata for the Analyst voice's "sourced from X, extract from Y" opener; skip this call when the audience is Executive or External, which don't surface data-source detail).
+**Tools used.** `get-sheets` (`kind: dashboard`; to enumerate dashboards and confirm which is the target), `get-sheets` (`kind: worksheet`; to resolve zone-to-sheet mapping and identify sheets that may be hidden-on-phone or deprecated), `list-available-fields` (to identify KPI candidates by data type and to resolve field names for the Analyst voice), `get-xml` (`kind: dashboard`; load-bearing read for spatial order, tab order, title text, caption text, and tooltip templates per sheet; everything the walkthrough actually describes depends on this), `get-sheets` (to pull data-source names and refresh-date metadata for the Analyst voice's "sourced from X, extract from Y" opener; skip this call when the audience is Executive or External, which don't surface data-source detail).
 
 Steps:
 
-1. Call `list-dashboards`. If more than one, ask which is the target. If `list-dashboards` returns empty or errors, state that no workbook or dashboard was found. Do not proceed, but offer to walk through the audience-voice guide so the author can preview how the output will shape once a workbook is open.
+1. Call `get-sheets` (`kind: dashboard`). If more than one, ask which is the target. If `get-sheets` (`kind: dashboard`) returns empty or errors, state that no workbook or dashboard was found. Do not proceed, but offer to walk through the audience-voice guide so the author can preview how the output will shape once a workbook is open.
 2. Ask the author to declare the audience from the locked taxonomy (executive, analyst, operations, external). If the author describes a non-standard audience ("my team," "my VP"), map to the closest locked profile and state the mapping.
-3. Call `get-dashboard-xml` on the target dashboard to read sheet order, titles, captions, filters, and tooltip content.
-4. Call `list-worksheets` and `list-available-fields` to resolve zone-to-sheet mapping and identify KPI sheets.
+3. Call `get-xml` (`kind: dashboard`) on the target dashboard to read sheet order, titles, captions, filters, and tooltip content.
+4. Call `get-sheets` (`kind: worksheet`) and `list-available-fields` to resolve zone-to-sheet mapping and identify KPI sheets.
 5. Build the walkthrough using audience-voice-guide.md tone rules and script-templates.md scaffolding.
 6. Emit the output in the template below.
 
@@ -497,12 +497,12 @@ Full detail in `skill-expertise/audience-voice-guide.md`.
 
 | Failure | Cause | Recovery |
 |---|---|---|
-| `list-dashboards` returns empty or errors | No workbook open, or workbook has zero dashboards | State plainly that no workbook or dashboard was found. Offer to walk through the audience-voice guide as reading reference until a workbook is open. Do not proceed on an assumed dashboard. |
+| `get-sheets` (`kind: dashboard`) returns empty or errors | No workbook open, or workbook has zero dashboards | State plainly that no workbook or dashboard was found. Offer to walk through the audience-voice guide as reading reference until a workbook is open. Do not proceed on an assumed dashboard. |
 | Single-sheet dashboard | Target dashboard has exactly one worksheet | Per HC-4, emit a talking-points list rather than a numbered walkthrough. Keep the elevator, speaker notes for the one sheet, and the three likely questions. Skip the numbered walkthrough-order section explicitly. State the mode switch plainly. |
 | Dashboard has no title or captions | Dashboard is auto-generated or title/caption zones removed | Proceed with the walkthrough using sheet names and field names in place of the dashboard title. Flag in the output: "This dashboard has no title or captions. The walkthrough uses sheet names as structural anchors." Do not fabricate a dashboard title. |
-| `get-dashboard-xml` returns empty, errors, or missing spatial layout data | Dashboard XML corrupted, Studio tool failure, or dashboard was never saved after last change | Fall back to `list-worksheets` for sheet enumeration only. State plainly in the output: "Spatial order could not be read; walkthrough uses workbook-tab order instead of dashboard-canvas order." Do not fabricate spatial positions. |
+| `get-xml` (`kind: dashboard`) returns empty, errors, or missing spatial layout data | Dashboard XML corrupted, Studio tool failure, or dashboard was never saved after last change | Fall back to `get-sheets` (`kind: worksheet`) for sheet enumeration only. State plainly in the output: "Spatial order could not be read; walkthrough uses workbook-tab order instead of dashboard-canvas order." Do not fabricate spatial positions. |
 | Author declares non-standard audience ("my boss's boss", "a mixed group") | Audience outside the four locked profiles | Map to the closest locked profile per audience-voice-guide.md mapping rules. State the mapping in the output ("Mapping 'mixed group' to External voice because that's the lowest-context audience likely present"). Let the author correct the mapping if wrong. |
-| `list-worksheets` or `list-available-fields` returns empty or errors | Workbook has no worksheets enumerated, or field metadata call fails | Fall back to the sheet names and fields already read from `get-dashboard-xml`. State plainly: "Zone-to-sheet mapping and KPI-candidate detection used dashboard XML only; worksheet/field metadata was unavailable." Do not fabricate sheet or field names. |
+| `get-sheets` (`kind: worksheet`) or `list-available-fields` returns empty or errors | Workbook has no worksheets enumerated, or field metadata call fails | Fall back to the sheet names and fields already read from `get-xml` (`kind: dashboard`). State plainly: "Zone-to-sheet mapping and KPI-candidate detection used dashboard XML only; worksheet/field metadata was unavailable." Do not fabricate sheet or field names. |
 | Author declines to pick an audience ("just pick one", silence, "whatever is fine") | Author wants the output but does not want to answer the audience question | Default to **Analyst** voice (middle of the four profiles for voice-mixing risk, safest fallback). State the default plainly in the opening line: "Defaulting to Analyst voice because you did not declare one. Say 'use executive voice' or any other profile and I will re-emit." Deliver the full output; do not loop on the audience question. |
 | Author changes the audience mid-run | Author declared one audience, received partial output, then asks for a different voice | Do not force a full rerun. Re-emit only the sections affected by voice (elevator, speaker notes, likely-questions, closer). The numbered walkthrough-order and the dashboard-structural facts stay. State plainly: "Rewriting elevator, speaker notes, questions, and closer in [new audience] voice. Walkthrough order and structural facts unchanged." |
 | Opt-in file save fails (`.md` / `.txt` write errors) | Filesystem permissions, path collision, disk full, or user cancels the save | Emit the full walkthrough content inline in chat regardless of save status. State the save failure plainly: "File save to [path] failed with [error]. Full walkthrough is in this response; copy and paste into your notes." Never gate the walkthrough itself on the save succeeding. |
@@ -571,7 +571,7 @@ Source: https://tableau.github.io/tableau-ai-utilities/tableau-studio-skills/tab
 
 ## What it does
 
-Reads a live workbook via Studio tools (`list-dashboards`, `list-worksheets`, `list-available-fields`, `get-workbook-inventory`, `get-worksheet-xml` per sheet) and produces one of two outputs. **Orient mode** returns an 8-section summary capped at 500 words, meant to be read in 5 minutes. **Complexity-score mode** returns a per-worksheet ranking with C1-C6 breakdowns and a bucket count (Simple / Moderate / Complex).
+Reads a live workbook via Studio tools (`get-sheets` (`kind: dashboard` or `kind: worksheet`), `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet`) per sheet) and produces one of two outputs. **Orient mode** returns an 8-section summary capped at 500 words, meant to be read in 5 minutes. **Complexity-score mode** returns a per-worksheet ranking with C1-C6 breakdowns and a bucket count (Simple / Moderate / Complex).
 
 The complexity ranking is a prioritization aid, not a quality judgment. A score-10 sheet is often the right design for its question; the score only tells the inheriting author "this one will take longer to read than the simple sheets."
 
@@ -642,25 +642,25 @@ Author just opened a workbook built by someone else (consultant, departed collea
 - **HC-3 Honest "this workbook is simple, no triage needed" verdict.** For workbooks under 5 sheets and 10 calcs, emit a 2-sentence summary and skip the full orientation.
 - **HC-4 Locked C1-C6 complexity rubric.** No ad-hoc factors.
 - **HC-5 Routes to exhaustive skills optional.** Data-scribe, calc-documenter, workbook-summary-onepager, workbook-auditor all offered as handoffs with manual fallbacks.
-- **HC-6 Never fabricate changelog data.** If `get-workbook-inventory` modified-date is absent, say so.
+- **HC-6 Never fabricate changelog data.** If `get-sheets` modified-date is absent, say so.
 - **HC-7 Standalone-safe.**
 - **HC-8 Complexity score is a prioritization aid, not a quality judgment.** A score-10 sheet is not "bad," just complex. The output never calls complex sheets wrong.
 - **HC-9 No pasted URLs to community resources.**
 
 ## Workflow
 
-**Tools used.** `list-dashboards` (to enumerate dashboards for Orient-mode Section 2), `list-worksheets` (to enumerate every worksheet for C1-C6 scoring; load-bearing read for scope), `list-available-fields` (to resolve the data-source origin per field for C6 cross-DS check, and to pull calc text for C2 nesting-depth parsing and C4 LOD-pattern detection), `get-workbook-inventory` (to pull last-modified-date for the headline; HC-6 degrade path if unavailable), `get-worksheet-xml` (to extract per-sheet shelf-level signatures: Rows pills, Columns pills, Marks card, filters-shelf field count for C5, table-calc delta glyphs for C3, pill-count density proxy for C1; the load-bearing read for all per-sheet scoring). Note: `get-dashboard-xml` returns zone layout only, not shelf-level data, and cannot be used for C1-C6 scoring.
+**Tools used.** `get-sheets` (`kind: dashboard`; to enumerate dashboards for Orient-mode Section 2), `get-sheets` (`kind: worksheet`; to enumerate every worksheet for C1-C6 scoring; load-bearing read for scope), `list-available-fields` (to resolve the data-source origin per field for C6 cross-DS check, and to pull calc text for C2 nesting-depth parsing and C4 LOD-pattern detection), `get-sheets` (to pull last-modified-date for the headline; HC-6 degrade path if unavailable), `get-xml` (`kind: worksheet`; to extract per-sheet shelf-level signatures: Rows pills, Columns pills, Marks card, filters-shelf field count for C5, table-calc delta glyphs for C3, pill-count density proxy for C1; the load-bearing read for all per-sheet scoring). Note: `get-xml` (`kind: dashboard`) returns zone layout only, not shelf-level data, and cannot be used for C1-C6 scoring.
 
 Steps:
 
-1. Call `list-dashboards`, `list-worksheets`, `list-available-fields`, `get-workbook-inventory`.
+1. Call `get-sheets` and `list-available-fields`.
 2. If workbook has fewer than 5 sheets AND fewer than 10 calcs, emit the HC-3 short-circuit summary and stop.
 3. Otherwise:
    - Build the headline (what this workbook is, modified-date if available).
    - Enumerate primary dashboards (3-5) with 1-sentence "answers X" phrases.
    - Count data sources and name each.
    - Tier calcs by complexity (simple / LOD-heavy / nested).
-   - Call `get-worksheet-xml` on each worksheet and score against C1-C6. Surface the top-10.
+   - Call `get-xml` (`kind: worksheet`) on each worksheet and score against C1-C6. Surface the top-10.
    - Compose the "where to start reading" recommendation.
    - Flag any known issues workbook-auditor would catch (default sheet names, orphan sheets, hidden sheets).
 4. Emit the Orient-mode output template.
@@ -672,11 +672,11 @@ Every recovery path below delivers partial value, never a bare refusal. Name the
 
 | Failure | Cause | Recovery |
 |---|---|---|
-| No workbook open (`list-dashboards` or `list-worksheets` returns empty or errors) | No workbook open, Studio tool failure, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `complexity-rubric.md` and `triage-output-template.md` as reading reference until a workbook is open. Do not fabricate a triage. |
+| No workbook open (`get-sheets` (`kind: dashboard` or `kind: worksheet`) returns empty or errors) | No workbook open, Studio tool failure, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `complexity-rubric.md` and `triage-output-template.md` as reading reference until a workbook is open. Do not fabricate a triage. |
 | Workbook has 0 worksheets | Workbook exists but is empty | Short-circuit: "This workbook has 0 worksheets. Nothing to triage yet. Open or build the first sheet to proceed. If you want to understand the triage output format in advance, I can walk you through `triage-output-template.md`." |
 | Workbook has fewer than 5 sheets AND fewer than 10 calcs (HC-3 short-circuit) | Small-workbook case | Emit the HC-3 2-sentence summary per the `triage-output-template.md` short-circuit template: "This workbook is small. [N] sheets, [M] calcs, [K] data source(s). No full triage needed. Start with [the one or two dashboards]; everything else is a worksheet feeding them." Skip the 8-section orient output. Do not emit a false "clean, nothing to orient" output on a small-but-valid workbook. |
-| `get-workbook-inventory` returns no modified-date | Server did not expose last-modified metadata, or workbook has never been saved | Per HC-6, state plainly: "Modified date not available in the file metadata." Deliver all other orient-mode sections normally. Do not fabricate a date or author. |
-| `get-worksheet-xml` fails on one or more sheets | Studio tool error, unsaved sheet, or a dashboard-bound sheet with no standalone XML | Score the sheets that succeeded. For each failed sheet, include it in the ranked list with "unscored (XML did not load)" and skip the C-factor breakdown. State plainly at the top of the output: "[N] of [M] sheets scored. [N-M] could not be scored because shelf XML did not load; re-save those sheets and re-run to include them." Do not fabricate scores. |
+| `get-sheets` returns no modified-date | Server did not expose last-modified metadata, or workbook has never been saved | Per HC-6, state plainly: "Modified date not available in the file metadata." Deliver all other orient-mode sections normally. Do not fabricate a date or author. |
+| `get-xml` (`kind: worksheet`) fails on one or more sheets | Studio tool error, unsaved sheet, or a dashboard-bound sheet with no standalone XML | Score the sheets that succeeded. For each failed sheet, include it in the ranked list with "unscored (XML did not load)" and skip the C-factor breakdown. State plainly at the top of the output: "[N] of [M] sheets scored. [N-M] could not be scored because shelf XML did not load; re-save those sheets and re-run to include them." Do not fabricate scores. |
 | `get-summary-data` not available for C1 mark count | Tool unavailable in this session, or workbook not connected to data | Default C1 to 1 point for every sheet and announce "unverified mark counts (C1 defaulted to 1 point across all sheets)" at the top of the output. Alternatively, offer to self-report: "If you can tell me the approximate mark count per top-10 sheet, I will re-score C1 with real numbers." Deliver the ranking with the degraded C1 regardless. |
 | Workbook has 100+ sheets (scalability) | Noisy-output risk; full scoring would exceed useful attention budget | Before scoring, confirm with author: "This workbook has [N] sheets. Options: (1) full scan with top-20 complexity surfaced in orient mode, (2) scope to a single dashboard's contained sheets, (3) scope to sheets scoring 7+ only (defer full ranking), (4) scope to a filename substring. Pick one and I will proceed." Do not scan silently. |
 | Author asks "is this workbook good or bad" | HC-8 interpretive-request guard | Per HC-8, do not render a quality judgment. Convert to structural output: "Complexity scores are for prioritization, not quality judgment. A score-10 sheet is often the right design for its question; a score-2 sheet is often a scratch pad. Here is the structural ranking." Deliver the full orient or complexity output. |
@@ -747,7 +747,7 @@ Word count cap: 500.
 - Running Orient mode on a trivial workbook (should short-circuit per HC-3).
 - Exceeding 500 words in Orient mode.
 - Inventing a C-factor not in C1-C6.
-- Fabricating a modified-date when `get-workbook-inventory` returns none.
+- Fabricating a modified-date when `get-sheets` returns none.
 - Framing a complex worksheet as "bad" or "wrong" (HC-8).
 - Running the full orient summary when the author triggered Complexity-score mode.
 - Pasting a URL to any community resource.
@@ -853,19 +853,19 @@ Author has built a technical dashboard and needs to describe it to a non-technic
 
 ## Workflow
 
-**Tools used.** `list-dashboards` (to enumerate dashboards and confirm which is the target), `list-worksheets` (to resolve zone-to-sheet mapping and identify sheets referenced in the translation), `list-available-fields` (to resolve technical field names for jargon-swap lookups and to identify data-source references for the Business sponsor voice), `get-dashboard-xml` (load-bearing read for current title, caption, label, and tooltip text; everything the translation actually swaps depends on this), `get-workbook-inventory` (to pull data-source names for the Business sponsor voice's "sourced from X" clarification; skip this call for C-suite and Operational manager audiences, which don't surface data-source detail by default).
+**Tools used.** `get-sheets` (`kind: dashboard`; to enumerate dashboards and confirm which is the target), `get-sheets` (`kind: worksheet`; to resolve zone-to-sheet mapping and identify sheets referenced in the translation), `list-available-fields` (to resolve technical field names for jargon-swap lookups and to identify data-source references for the Business sponsor voice), `get-xml` (`kind: dashboard`; load-bearing read for current title, caption, label, and tooltip text; everything the translation actually swaps depends on this), `get-sheets` (to pull data-source names for the Business sponsor voice's "sourced from X" clarification; skip this call for C-suite and Operational manager audiences, which don't surface data-source detail by default).
 
-**Why `get-dashboard-xml`, not `get-worksheet-xml`.** `get-worksheet-xml` has a confirmed 500/`operation-failed` risk on sheets that are already placed on a dashboard with real data (exactly the sheets this skill reads). `get-dashboard-xml` is used deliberately to avoid that failure mode, not as an oversight.
+**Why `get-xml` (`kind: dashboard`), not `get-xml` (`kind: worksheet`).** `get-xml` (`kind: worksheet`) has a confirmed 500/`operation-failed` risk on sheets that are already placed on a dashboard with real data (exactly the sheets this skill reads). `get-xml` (`kind: dashboard`) is used deliberately to avoid that failure mode, not as an oversight.
 
-**General call-skipping rule.** Skip any read whose output the current branch cannot use. This already applies to `get-workbook-inventory` for C-suite/Operational audiences (above); it also applies to `list-available-fields` under the HC-4 "already plain" branch. If `get-dashboard-xml` text shows no analyst-jargon surfaces, do not call `list-available-fields` for jargon-swap lookups, since there is nothing left to swap.
+**General call-skipping rule.** Skip any read whose output the current branch cannot use. This already applies to `get-sheets` for C-suite/Operational audiences (above); it also applies to `list-available-fields` under the HC-4 "already plain" branch. If `get-xml` (`kind: dashboard`) text shows no analyst-jargon surfaces, do not call `list-available-fields` for jargon-swap lookups, since there is nothing left to swap.
 
-**Mid-session audience change.** When the author asks for a different voice after already receiving output (see Error Handling table below), reuse the `get-dashboard-xml` read already in hand. Do not re-call it. Only the voice-dependent prose is regenerated.
+**Mid-session audience change.** When the author asks for a different voice after already receiving output (see Error Handling table below), reuse the `get-xml` (`kind: dashboard`) read already in hand. Do not re-call it. Only the voice-dependent prose is regenerated.
 
 Steps:
 
-1. Call `list-dashboards`. Confirm target. If `list-dashboards` returns empty or errors, state so and offer to walk through the stakeholder-voice-guide as reading reference until a workbook is open.
+1. Call `get-sheets` (`kind: dashboard`). Confirm target. If `get-sheets` (`kind: dashboard`) returns empty or errors, state so and offer to walk through the stakeholder-voice-guide as reading reference until a workbook is open.
 2. Ask the author to declare the audience from the five locked profiles. Map any non-standard phrasing before proceeding.
-3. Call `get-dashboard-xml` to read current title, caption, and tooltip text.
+3. Call `get-xml` (`kind: dashboard`) to read current title, caption, and tooltip text.
 4. Apply the jargon-swap-list against identified technical terms.
 5. Generate the five-section output.
 
@@ -883,10 +883,10 @@ Full detail in `skill-expertise/stakeholder-voice-guide.md`.
 
 | Failure | Cause | Recovery |
 |---|---|---|
-| `list-dashboards` returns empty or errors | No workbook open, or workbook has zero dashboards | State plainly that no workbook or dashboard was found. Offer to walk through the stakeholder-voice-guide and jargon-swap-list as reading reference until a workbook is open. Do not proceed on an assumed dashboard. |
+| `get-sheets` (`kind: dashboard`) returns empty or errors | No workbook open, or workbook has zero dashboards | State plainly that no workbook or dashboard was found. Offer to walk through the stakeholder-voice-guide and jargon-swap-list as reading reference until a workbook is open. Do not proceed on an assumed dashboard. |
 | Dashboard already reads in plain language | Dashboard title, captions, and tooltips use plain-language terms with no analyst-jargon surfaces | Per HC-4, state "The dashboard already reads in plain language. Here is the follow-up-question set anyway." Deliver sections 3-5 (scope boundaries, three questions, headline chart). Skip section 2 (translation paragraph) explicitly. |
-| `get-dashboard-xml` returns empty, errors, or missing text | Dashboard XML corrupted, Studio tool failure, or dashboard was never saved after last change | Fall back to `list-worksheets` and `list-available-fields` for sheet and field enumeration only. State plainly in the output: "Dashboard title and caption text could not be read; translation uses sheet and field names only." Do not fabricate title text. |
-| `list-worksheets` or `list-available-fields` returns empty or errors | Workbook has no worksheets enumerated, or field metadata call fails | Fall back to data already read from `get-dashboard-xml`. State plainly: "Jargon-swap lookups used dashboard XML only; worksheet/field metadata was unavailable." Do not fabricate sheet or field names. |
+| `get-xml` (`kind: dashboard`) returns empty, errors, or missing text | Dashboard XML corrupted, Studio tool failure, or dashboard was never saved after last change | Fall back to `get-sheets` (`kind: worksheet`) and `list-available-fields` for sheet and field enumeration only. State plainly in the output: "Dashboard title and caption text could not be read; translation uses sheet and field names only." Do not fabricate title text. |
+| `get-sheets` (`kind: worksheet`) or `list-available-fields` returns empty or errors | Workbook has no worksheets enumerated, or field metadata call fails | Fall back to data already read from `get-xml` (`kind: dashboard`). State plainly: "Jargon-swap lookups used dashboard XML only; worksheet/field metadata was unavailable." Do not fabricate sheet or field names. |
 | Author declares non-standard audience ("my boss's boss", "a mixed group", "the readout") | Audience outside the five locked profiles | Map to the closest locked profile per stakeholder-voice-guide.md mapping rules. State the mapping in the output ("Mapping 'the readout' to C-suite voice because that's the typical skip-level audience"). Let the author correct the mapping if wrong. |
 | Author declines to pick an audience ("just pick one", silence, "whatever works") | Author wants the output but does not want to answer the audience question | Default to **Business sponsor** voice (middle of the five profiles for voice-mixing risk, assumes some business vocabulary but defines terms on first use). State the default plainly: "Defaulting to Business sponsor voice because you did not declare one. Say 'use C-suite voice' or any other profile and I will re-emit." Deliver the full output; do not loop on the audience question. |
 | Author changes the audience mid-run | Author declared one audience, received the translation, then asks for a different voice | Do not force a full rerun. Re-emit sections 2 (translation paragraph) and 4 (three questions in stakeholder voice) in the new voice. Sections 1 (confirmation), 3 (scope boundaries), and 5 (headline chart) stay. State plainly: "Rewriting translation and questions in [new audience] voice. Scope boundaries and headline chart unchanged." |
@@ -961,7 +961,7 @@ Source: https://tableau.github.io/tableau-ai-utilities/tableau-studio-skills/tab
 
 Takes your natural-language what-if question and classifies it against a 9-rule mapping into one of six locked W-mechanisms (W1-W6) or into one of three honest-limitation paths (parameter-only, Monte Carlo, predictive). Returns the mechanism recommendation, numbered Desktop steps, and a caveat section stating what the analysis does and does not prove. You own execution; the skill never mutates the workbook.
 
-Two output paths. **Verified-fit path** reads the named target sheet via `get-worksheet-xml` to confirm prerequisites (continuous axis for W1/W2, time dimension on Columns for W3, continuous measure for W5) before emitting the recommendation. **General-recommendation path** proceeds on your question wording alone when you want a mechanism-level answer first; prerequisites are announced as unverified and you confirm fit before executing.
+Two output paths. **Verified-fit path** reads the named target sheet via `get-xml` (`kind: worksheet`) to confirm prerequisites (continuous axis for W1/W2, time dimension on Columns for W3, continuous measure for W5) before emitting the recommendation. **General-recommendation path** proceeds on your question wording alone when you want a mechanism-level answer first; prerequisites are announced as unverified and you confirm fit before executing.
 
 Pairs with calc-writer (W6 scenario calc authoring), calc-debugger (W6 debugging), calc-optimizer (W6 performance), and viz-planner (dashboard redesign around the what-if) as optional downstream routes, each with a manual Desktop fallback.
 
@@ -1033,13 +1033,13 @@ Author wants to add a scenario, hypothetical, or projection to a worksheet. Does
 
 ## Workflow
 
-**Tools used.** `list-dashboards` (to enumerate dashboards), `list-worksheets` (to confirm the target sheet exists), `list-available-fields` (to resolve the measures and dimensions on the target sheet), `get-worksheet-xml` (to read per-sheet shelf composition: Rows pills, Columns pills, Marks card, continuous-axis presence; the load-bearing read for W1 and W2 continuous-axis prerequisite, W3 time-dimension-on-Columns prerequisite, and W5 continuous-measure prerequisite). Note: `get-dashboard-xml` returns zone layout only, not shelf-level data, and cannot be used to confirm continuous-axis or time-dimension prerequisites.
+**Tools used.** `get-sheets` (`kind: dashboard`; to enumerate dashboards), `get-sheets` (`kind: worksheet`; to confirm the target sheet exists), `list-available-fields` (to resolve the measures and dimensions on the target sheet), `get-xml` (`kind: worksheet`; to read per-sheet shelf composition: Rows pills, Columns pills, Marks card, continuous-axis presence; the load-bearing read for W1 and W2 continuous-axis prerequisite, W3 time-dimension-on-Columns prerequisite, and W5 continuous-measure prerequisite). Note: `get-xml` (`kind: dashboard`) returns zone layout only, not shelf-level data, and cannot be used to confirm continuous-axis or time-dimension prerequisites.
 
 Steps:
 
 1. Ask the author to state the what-if question in plain language.
-2. Ask the author to name the target sheet. Sheet declaration is optional for all W1-W6 mechanisms, not just W6: if the author wants a general mechanism recommendation first, proceed on the question text alone and flag prerequisites as unverified (same wording as the `get-worksheet-xml` failure row below). Only block on a named sheet when the author asks for a verified fit.
-3. If a target sheet is named: call `list-worksheets` to confirm it exists, then `list-available-fields` to resolve its measures and dimensions, then `get-worksheet-xml` on the target sheet to read its shelf composition. Do not rely on `get-dashboard-xml` for prerequisite checks; it carries zone layout only.
+2. Ask the author to name the target sheet. Sheet declaration is optional for all W1-W6 mechanisms, not just W6: if the author wants a general mechanism recommendation first, proceed on the question text alone and flag prerequisites as unverified (same wording as the `get-xml` (`kind: worksheet`) failure row below). Only block on a named sheet when the author asks for a verified fit.
+3. If a target sheet is named: call `get-sheets` (`kind: worksheet`) to confirm it exists, then `list-available-fields` to resolve its measures and dimensions, then `get-xml` (`kind: worksheet`) on the target sheet to read its shelf composition. Do not rely on `get-xml` (`kind: dashboard`) for prerequisite checks; it carries zone layout only.
 4. Classify the question against W1-W6 using the rules in `question-classification.md`.
 5. If the question maps to parameter authoring (not W1-W6), emit the HC-3 honest-limitation verdict with the manual Desktop parameter path.
 6. If the question maps to W1-W6, emit the mechanism recommendation and numbered Desktop steps.
@@ -1051,8 +1051,8 @@ Every recovery path below delivers partial value, never a bare refusal. Name the
 
 | Failure | Cause | Recovery |
 |---|---|---|
-| No workbook open (`list-dashboards` or `list-worksheets` returns empty or errors) | No workbook open, Studio tool failure, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `mechanism-catalog.md` and `question-classification.md` as reading reference until a workbook is open. Do not fabricate a classification. |
-| Author declines to name the target sheet | Author wants a mechanism recommendation without declaring the sheet | Call `list-worksheets` and offer the first candidate sheets with continuous axes (based on `get-worksheet-xml` reads). State plainly: "You did not name a target sheet. Candidates with continuous axes: [Sheet A], [Sheet B], [Sheet C]. Say 'use [name]' and I will proceed. If no candidate fits, name a different sheet." Do not pick for the author on W1-W5. For a general W6 scenario calc question (reusable field), the sheet declaration is optional; proceed to the calc-writer handoff. |
+| No workbook open (`get-sheets` (`kind: dashboard` or `kind: worksheet`) returns empty or errors) | No workbook open, Studio tool failure, or workbook has zero worksheets | State plainly that no workbook or worksheets were found. Offer to walk through `mechanism-catalog.md` and `question-classification.md` as reading reference until a workbook is open. Do not fabricate a classification. |
+| Author declines to name the target sheet | Author wants a mechanism recommendation without declaring the sheet | Call `get-sheets` (`kind: worksheet`) and offer the first candidate sheets with continuous axes (based on `get-xml` (`kind: worksheet`) reads). State plainly: "You did not name a target sheet. Candidates with continuous axes: [Sheet A], [Sheet B], [Sheet C]. Say 'use [name]' and I will proceed. If no candidate fits, name a different sheet." Do not pick for the author on W1-W5. For a general W6 scenario calc question (reusable field), the sheet declaration is optional; proceed to the calc-writer handoff. |
 | Target sheet has no continuous axis | W1 or W2 prerequisite fails | State plainly: "[Sheet name] has no continuous axis, so W1 (reference line) and W2 (reference band) cannot apply. Based on the sheet's structure, I can offer W4 (set-based scenario on a dimension), W5 (dual-axis overlay with a hypothetical calc), or W6 (scenario calc as a reusable field). Which would you like?" Deliver the viable mechanisms; do not refuse. |
 | Target sheet has no time dimension on Columns | W3 prerequisite fails | State plainly: "[Sheet name] has no time dimension on Columns, so W3 (trend line extension) cannot project forward. Alternatives: W1 (reference line at a hypothetical value), W5 (dual-axis overlay with a hypothetical calc), or W6 (scenario calc). Which fits?" Do not force W3 onto a non-time viz. |
 | Author declines to declare the hypothetical value | HC-5 forbids inventing values | State plainly: "I will not invent a business-realistic hypothetical value (HC-5). Options: (1) state a value and I will use it in the Desktop steps, (2) proceed with a placeholder `[VALUE]` in the steps and you replace it before executing, or (3) tell me the baseline (e.g., current revenue) and the shift (e.g., +10%) and I will calculate the hypothetical." Default to option 2 if the author does not choose; announce the placeholder plainly. |
@@ -1061,7 +1061,7 @@ Every recovery path below delivers partial value, never a bare refusal. Name the
 | Author's question is Monte Carlo (Rule 8) | Out of scope | Honest-limitation: "Monte Carlo simulation is out of scope. Options: (1) model externally in R, Python, or Excel and import the result set back into Tableau as a datasource, or (2) run a single-point W6 scenario calc for the midpoint of your range as a partial answer." Offer the W6 fallback explicitly. |
 | Author's question is predictive (Rule 9) | Out of scope | Honest-limitation: "The skill does not support predictive modeling. Tableau's Forecast feature on the Analytics pane is the closest in-platform option. Right-click the viz, Forecast, Show Forecast; then edit forecast model and confidence bounds. I can also offer W3 (trend line extension) as a projection, which is weaker than Forecast but faster to apply. Which fits?" Point to the right native feature; deliver the W3 fallback as an option. |
 | Author asks the skill to write the W6 calc itself | HC-1 (read-only advisory) | Convert the request: "I recommend; I do not write calcs. Here is the formula template seeded with your values: `[Base Measure] * (1 + [Hypothetical Rate])`. If `calc-writer` is installed, hand off to it with these seed values; otherwise paste into Tableau's calc editor manually (Data pane right-click, Create Calculated Field, paste, name, OK)." Deliver the template; do not block the author on calc-writer availability. |
-| `get-worksheet-xml` returns empty or errors on the target sheet | Studio tool error, sheet not saved after last change, or sheet is a dashboard-bound sheet with no standalone XML | Fall back to classification based on the author's declared field names and the question's natural-language shape. State plainly: "Could not read shelf composition for [sheet]. Classification will be based on your question wording only; prerequisite checks (continuous axis, time dimension on Columns) are not verified. Verify fit before executing Desktop steps." Degrade; do not fabricate a verified-fit confirmation. |
+| `get-xml` (`kind: worksheet`) returns empty or errors on the target sheet | Studio tool error, sheet not saved after last change, or sheet is a dashboard-bound sheet with no standalone XML | Fall back to classification based on the author's declared field names and the question's natural-language shape. State plainly: "Could not read shelf composition for [sheet]. Classification will be based on your question wording only; prerequisite checks (continuous axis, time dimension on Columns) are not verified. Verify fit before executing Desktop steps." Degrade; do not fabricate a verified-fit confirmation. |
 | Opt-in file save fails | Filesystem permissions, path collision, disk full, or user cancels | Emit the full mechanism recommendation and Desktop steps inline in chat regardless of save status. State the save failure plainly with path and error. Never gate the output on the save succeeding. Default save location is the user's Downloads folder. |
 | Author asks for a mechanism not in W1-W6 ("do a what-if with a slider widget", "run a sensitivity table") | HC-4 scope-boundary | Honest-limitation per HC-4: "Mechanism outside W1-W6. [For slider: route to parameter-authoring honest-limitation path above. For sensitivity table: suggest external modeling or a hand-built matrix in a worksheet with multiple W6 calc fields.] If one of W1-W6 would partially satisfy, I can offer it; just say the word." Convert the gap into a scoped offer; do not refuse flat. |
 
@@ -1096,7 +1096,7 @@ What-if question confirmed: "If we doubled marketing spend, where would
 revenue land in 6 months at the current rate."
 Classification: W3 trend line extension (projection, not prediction).
 Target sheet: Monthly Revenue Trend (continuous time on Columns,
-SUM(Revenue) on Rows). Prerequisites verified via get-worksheet-xml.
+SUM(Revenue) on Rows). Prerequisites verified via get-xml (kind=worksheet).
 
 Why W3. The question asks where revenue lands under a continued-rate
 assumption, which maps to extending the current slope forward. Note:
@@ -1128,7 +1128,7 @@ File save: .md, .txt, or chat only?
 
 - **V1.** Author's question is restated before classification.
 - **V2.** Classified against W1-W6 (or explicitly flagged as parameter-only).
-- **V3.** If the author asked for a verified-fit recommendation, the target sheet is named and prerequisites are read via `get-worksheet-xml`. If the author asked for a general mechanism recommendation first (sheet declaration optional per Workflow Step 2), V3 passes when the output explicitly announces "prerequisites unverified" and names which prerequisites would need checking before executing Desktop steps.
+- **V3.** If the author asked for a verified-fit recommendation, the target sheet is named and prerequisites are read via `get-xml` (`kind: worksheet`). If the author asked for a general mechanism recommendation first (sheet declaration optional per Workflow Step 2), V3 passes when the output explicitly announces "prerequisites unverified" and names which prerequisites would need checking before executing Desktop steps.
 - **V4.** Numbered Desktop steps match the catalog block for the recommended mechanism.
 - **V5.** W3 output flags "projection, not prediction" explicitly (HC-6).
 - **V6.** Caveat section present on every output.
@@ -1246,7 +1246,7 @@ Produce a single-page onepager summarizing a Tableau workbook for a stakeholder 
 
 ## Scope Boundaries
 
-- **IN.** One workbook per run. Read-only. Five-section locked catalog. Opportunistic handoff consumption from `calc_documentation/1`, `data_model_documentation/1`, and `caption_audit_report/1` when in session context. Local-extract fallback via `list-available-fields`, `get-workbook-inventory`, `get-worksheet-xml`, `get-dashboard-xml`. `signal_source` labeled per section (`handoff` or `local_extract`). Handoff staleness detection per HC#15 (portfolio-wide). Two-tier delivery: compact Tier A chat + opt-in Tier B file save as `.md` or `.txt`.
+- **IN.** One workbook per run. Read-only. Five-section locked catalog. Opportunistic handoff consumption from `calc_documentation/1`, `data_model_documentation/1`, and `caption_audit_report/1` when in session context. Local-extract fallback via `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet` or `kind: dashboard`). `signal_source` labeled per section (`handoff` or `local_extract`). Handoff staleness detection per HC#15 (portfolio-wide). Two-tier delivery: compact Tier A chat + opt-in Tier B file save as `.md` or `.txt`.
 - **OUT.** Any workbook mutation. Live-data snapshot (queries for current metric values). Multi-workbook runs. PDF or DOCX output (`.md` and `.txt` only). Rewriting content the author declared (author caption preserved verbatim per HC#5).
 
 ## The 5-Section Onepager Catalog (Locked)
@@ -1257,8 +1257,8 @@ Every section is populated from upstream handoff, local extract, or an empty-sta
 |---|---|---|---|
 | 1 | What this workbook shows | Workbook-level author caption (if present), else local-extract dashboard-title aggregation | Yes |
 | 2 | Key metrics defined | `calc_documentation/1` handoff → top 5 most-referenced calcs. Local-extract fallback: `list-available-fields` on primary datasource. | Yes |
-| 3 | Data sources used | `data_model_documentation/1` handoff → per-DS summary with row count and relationship shape. Local-extract fallback: `get-workbook-inventory` datasource enumeration. | Yes |
-| 4 | Dashboards included | `caption_audit_report/1` handoff → dashboard names with title/caption presence flags. Local-extract fallback: `get-workbook-inventory` dashboard enumeration. | Yes |
+| 3 | Data sources used | `data_model_documentation/1` handoff → per-DS summary with row count and relationship shape. Local-extract fallback: `get-sheets` datasource enumeration. | Yes |
+| 4 | Dashboards included | `caption_audit_report/1` handoff → dashboard names with title/caption presence flags. Local-extract fallback: `get-sheets` dashboard enumeration. | Yes |
 | 5 | Known limitations | Workbook-level author caption Known limitations: section (if declared), else empty-state prose (No known limitations documented in workbook caption.) | Yes |
 
 **No section omitted.** If a section cant be populated with real evidence, the skill renders an empty-state prose fallback rather than skipping the section per HC#5 and HC#6.
@@ -1267,13 +1267,13 @@ Every section is populated from upstream handoff, local extract, or an empty-sta
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. When local-extract falls back to `list-available-fields` (Section 2) and that call returns empty on a connected-but-broken datasource, retry once, then render Section 2 as Metric definitions could not be read this run (tool error) with `signal_source: empty_state` and reason `read_failed`. Never use the No calcs defined prose for a read failure.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. When local-extract falls back to `list-available-fields` (Section 2) and that call returns empty on a connected-but-broken datasource, retry once, then render Section 2 as Metric definitions could not be read this run (tool error) with `signal_source: empty_state` and reason `read_failed`. Never use the No calcs defined prose for a read failure.
 - **Phase 1 Handoff Discovery.** Check session context for three upstream handoffs: `calc_documentation/1`, `data_model_documentation/1`, `caption_audit_report/1`. For each, verify workbook-fingerprint match against current state per HC#15 staleness detection. Populate `handoffs_available[]` with fresh handoffs; log stale or missing handoffs in `handoffs_missing[]`.
 - **Phase 2 Section Population (numbered checklist).**
-  1. Section 1 (What this workbook shows): read workbook caption via `get-workbook-inventory` (if the XML exposes it). If empty, aggregate dashboard titles from `get-dashboard-xml` across all dashboards — issue these as one batched pass over the dashboard list rather than one call per dashboard, and reuse the same batch for Section 4s dashboard enumeration instead of re-reading.
+  1. Section 1 (What this workbook shows): read workbook caption via `get-sheets` (if the XML exposes it). If empty, aggregate dashboard titles from `get-xml` (`kind: dashboard`) across all dashboards — issue these as one batched pass over the dashboard list rather than one call per dashboard, and reuse the same batch for Section 4s dashboard enumeration instead of re-reading.
   2. Section 2 (Key metrics): if `calc_documentation/1` handoff is fresh, extract top 5 most-referenced calcs from the reference graph. If missing/stale, local-extract the primary datasources calc list via `list-available-fields` and rank by name-recency (weaker signal, labeled clearly).
-  3. Section 3 (Data sources): if `data_model_documentation/1` handoff is fresh, extract per-DS summary. If missing/stale, local-extract from `get-workbook-inventory` datasource enumeration with `row_count: unknown` sentinel.
-  4. Section 4 (Dashboards): if `caption_audit_report/1` handoff is fresh, extract dashboard names with title/caption presence flags. If missing/stale, local-extract dashboard names from `get-workbook-inventory` with `title_present: unknown` sentinels.
+  3. Section 3 (Data sources): if `data_model_documentation/1` handoff is fresh, extract per-DS summary. If missing/stale, local-extract from `get-sheets` datasource enumeration with `row_count: unknown` sentinel.
+  4. Section 4 (Dashboards): if `caption_audit_report/1` handoff is fresh, extract dashboard names with title/caption presence flags. If missing/stale, local-extract dashboard names from `get-sheets` with `title_present: unknown` sentinels.
   5. Section 5 (Known limitations): parse workbook caption for a Known limitations: or Limitations: section. If absent, render empty-state prose.
 - **Phase 3 Signal-Source Attribution.** For each section, populate `signal_source: handoff | local_extract | empty_state`. HC#5 requires transparent attribution; user must be able to tell where each fact came from.
 - **Phase 4 Validate.** Run the 4-check V-gate: section coverage, signal-source attribution, ordering determinism, handoff completeness.
@@ -1417,8 +1417,8 @@ Downstream consumers: `publish-readiness` (post-summary pre-publish sweep), `wor
 
 - **Live-data snapshot out of scope.** Summary is structural, not data-content. Section 2 lists metric definitions; not their current values.
 - Supports `.md` and `.txt` only per HC#15.
-- **Workbook-level author caption may not be exposed by all `get-workbook-inventory` implementations** in this environment. Section 1 falls back to dashboard-title aggregation if the caption is empty or unreadable.
-- **`get-worksheet-xml` reliability gap on dashboard-bound sheets**. Section 4 dashboard enumeration may hit unreadable dashboards; skill emits `unknown` sentinel for those dashboards per HC#5.
+- **Workbook-level author caption may not be exposed by all `get-sheets` implementations** in this environment. Section 1 falls back to dashboard-title aggregation if the caption is empty or unreadable.
+- **`get-xml` (`kind: worksheet`) reliability gap on dashboard-bound sheets**. Section 4 dashboard enumeration may hit unreadable dashboards; skill emits `unknown` sentinel for those dashboards per HC#5.
 - **DPC-style aspect-ratio and orientation properties are out of scope.** Section 4 lists dashboards by name and caption presence; layout details defer to `dashboard-print-check`.
 - **`resolve-field` case-sensitivity concern** (a known platform gap, shared with calc-family skills). Section 2 metric-ranking uses handoff data preferentially to avoid triggering this gap.
 

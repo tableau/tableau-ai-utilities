@@ -24,7 +24,7 @@ Save the full findings and Desktop-fix instructions to Downloads? (.md default, 
 
 - Target under 25 lines total.
 - One TL;DR line per dashboard. If workbook has 10+ dashboards, collapse remaining dashboards after the first 8 into `+ {N} more (see full report)`.
-- Per-dashboard TL;DR ordering locked per HC#15: render in `list-dashboards` enumeration order. Never sort by finding count, severity mix, or judgment.
+- Per-dashboard TL;DR ordering locked per HC#15: render in `get-sheets` (`kind: dashboard`) enumeration order. Never sort by finding count, severity mix, or judgment.
 - Zero findings on a dashboard renders inline in its enumeration slot as `{Dashboard}: fully labeled`.
 - Top 3 recommendations one-line only. No rationale, no rule ID, no XML citation in chat.
 - Top-3 selection is locked per HC#14: sort by severity (Warning → Info), then dashboard enumeration order, then rule ID ascending; take the first 3. Never selected by subjective importance.
@@ -74,7 +74,7 @@ Path: `{Downloads}/{workbook_name}_caption-audit.md` (or `.txt`). Fresh-filename
 
 {If any dashboard flagged UNSCANNED per HC#9, list here with reason.}
 
-- **{dashboard_name}:** {reason} (e.g., "get-dashboard-xml returned partial results")
+- **{dashboard_name}:** {reason} (e.g., "get-xml (kind=dashboard) returned partial results")
 
 ## Recommended Actions
 
@@ -133,7 +133,7 @@ routing:
 
 - **Many findings (30+).** No inline cap in Tier B; every finding renders. Group by dashboard preserves scan-ability.
 - **10+ dashboards.** Tier A collapses remaining dashboards after the first 8 into `+ {N} more (see full report)`. Tier B renders every dashboard.
-- **UNSCANNED dashboards.** Fire only when `get-dashboard-xml` returns partial results (HC#9). Report explains why the dashboard was skipped.
+- **UNSCANNED dashboards.** Fire only when `get-xml` (`kind: dashboard`) returns partial results (HC#9). Report explains why the dashboard was skipped.
 
 ## File-Write Confirmation Flow
 

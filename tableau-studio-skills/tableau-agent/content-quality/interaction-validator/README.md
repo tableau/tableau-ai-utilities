@@ -53,7 +53,7 @@ Every phase restores original state (parameter value, filter, set membership) af
 ## What you'll need
 
 - Tableau Studio with the target workbook open and the dashboard you want validated already built
-- The MCP tools Interaction Validator uses: `get-workbook-inventory`, `list-available-fields`, `get-summary-data`
+- The MCP tools Interaction Validator uses: `get-sheets`, `list-available-fields`, `get-summary-data`
 - For dashboards with 8+ candidate source sheets, you'll be asked which to prioritize (default cap of 6 for filter-action sweeps because runtime is O(source × target))
 - For dashboards with 20+ sheets, you'll be asked whether to validate all targets or focus on a specific zone
 

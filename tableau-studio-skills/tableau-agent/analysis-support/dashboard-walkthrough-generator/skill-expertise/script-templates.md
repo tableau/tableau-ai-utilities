@@ -1,6 +1,6 @@
 # Script Templates
 
-Narration scaffolding for walkthrough output. The skill composes final text by filling these templates with dashboard-specific content read from `get-dashboard-xml`.
+Narration scaffolding for walkthrough output. The skill composes final text by filling these templates with dashboard-specific content read from `get-xml` (`kind: dashboard`).
 
 ## 30-second elevator opener
 

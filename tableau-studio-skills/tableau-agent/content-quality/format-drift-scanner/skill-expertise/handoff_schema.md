@@ -96,7 +96,7 @@ When all `findings_by_drift_type` counters are `0`:
 
 ## "UNSCANNED" Handling
 
-When placements cannot be evaluated (e.g., `get-worksheet-xml` fails):
+When placements cannot be evaluated (e.g., `get-xml` (`kind: worksheet`) fails):
 
 - Every affected placement appears in `unscanned_placements` with a `reason` of `tool_failure`, `user_skip`, or `fallback_unavailable`.
 - Findings still cite baseline drift where partial data is available.
