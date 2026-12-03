@@ -49,7 +49,7 @@ notes: {optional_free_text}
 - **unused_calcs:** convenience list of calc names with `usage.flag: "unused"`. Empty list if all calcs are in use. Derived from `calcs[].usage.flag`; kept separate for downstream ease-of-use.
 - **cycle_report:** list of nested-calc cycles detected during V3. Empty list if no cycles. Each entry names the full cycle chain.
 - **batching_method:** how the enumeration was performed. `single_pass` for <20 calcs. `paginated_20` for 20-99 calcs. `paginated_20_plus_field_batching` for 100+ calcs.
-- **usage_metadata_available:** `true` only if both `get-workbook-inventory` (dashboards) and `search-workbook-fields` (shelf placements) succeeded and populated `usage.*` fields with real data for every entry. `false` if either tool failed for any entry, even if the other tool's data is real — see per-entry `usage.unavailable_this_run` for which half is missing.
+- **usage_metadata_available:** `true` only if both `get-sheets` (dashboards) and `search-workbook-fields` (shelf placements) succeeded and populated `usage.*` fields with real data for every entry. `false` if either tool failed for any entry, even if the other tool's data is real — see per-entry `usage.unavailable_this_run` for which half is missing.
 - **run_metadata:** operational metadata for debugging/audit. `timestamp` when the inventory was delivered. `total_batches` for pagination stats. `reconciliation_retries` for V2 retry count (should be 0 or 1).
 - **notes:** optional free-text. Common uses: multi-batch reconciliation warnings, external-reference callouts, DS-wide caveats.
 
@@ -69,7 +69,7 @@ When `total_count: 0`:
 - `unused_calcs: []`.
 - `cycle_report: []`.
 - `batching_method: single_pass`.
-- `usage_metadata_available` reflects the actual availability of both `get-workbook-inventory` and `search-workbook-fields` (may be true or false).
+- `usage_metadata_available` reflects the actual availability of both `get-sheets` and `search-workbook-fields` (may be true or false).
 - `notes` should explain scope of check (e.g., "Data source `Sample - Superstore` has zero calculated fields.").
 
 ## Bulk-Action Refusal Contract

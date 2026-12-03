@@ -54,7 +54,7 @@ Proactively offers a quick metadata teaser when a new datasource is connected. D
 ## What you'll need
 
 - Tableau Studio with the datasource actively connected (Desktop live connections only, no published-datasource scans)
-- The MCP tools Data Quality Review uses: `list-available-fields`, `list-workbook-datasources`, `resolve-field`, `get-summary-data`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `list-worksheets`, `get-workbook-inventory`, `author-calc`
+- The MCP tools Data Quality Review uses: `list-available-fields`, `get-datasources`, `resolve-field`, `get-summary-data`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `get-sheets`, `author-calc`
 - For row-level scans, a sample size preference (default 1,000). Adjustable up to full population.
 - For very large datasources (>1M rows or slow live connections), Data Quality Review flags the size before sampling at the default cap and offers alternatives (date filter, extract review) for full coverage.
 
@@ -106,7 +106,7 @@ If you accept the full scan, Data Quality Review runs the row-level deep scan wi
 - **Metadata findings can only see what the field inventory exposes.** Findings labeled "from field inventory" are explicitly separated from row-level findings backed by data reads. Metadata inferences are never presented as if confirmed by data.
 - **Row-level findings require an actual data read.** If `get-summary-data` fails on a target field, the finding is skipped and noted, not fabricated.
 - **Does not modify data.** Every fix is additive (a new calc, a filter). Data Quality Review never edits raw data, and never deletes an existing field.
-- **`author-calc` needs the internal datasource ID, not the display caption.** Data Quality Review pulls the internal ID from `list-workbook-datasources` or an earlier `resolve-field` call. If you see "Datasource not found" errors, the caption was passed instead of the ID.
+- **`author-calc` needs the internal datasource ID, not the display caption.** Data Quality Review pulls the internal ID from `get-datasources` or an earlier `resolve-field` call. If you see "Datasource not found" errors, the caption was passed instead of the ID.
 - **Not a substitute for ETL fixes.** If the root cause of a data issue is upstream (bad source system, broken extract refresh, incorrect join), Data Quality Review flags the symptom. The workbook-level fix mitigates; the source system needs a separate fix.
 
 ## Troubleshooting
@@ -117,7 +117,7 @@ If you accept the full scan, Data Quality Review runs the row-level deep scan wi
 - **"The sample size seems too small for this data."** Default is 1,000. Ask for a larger sample or a full-population scan. If the datasource has >1M rows, Data Quality Review will flag the tradeoff before sampling.
 - **"It proposed a fix I don't understand."** Every fix names the finding it addresses, the calc/filter it would create, and what changes downstream. If it's unclear, ask "explain this fix" — Data Quality Review will walk through the mechanics before you approve.
 - **"A metadata finding said 'pending confirmation' and then disappeared."** Deduplication gate. If M2 flags the same field that Check #3 would also catch at row level, M2 is marked "pending confirmation" and either kept or removed after the row-level scan runs. Working as designed.
-- **"`author-calc` errored with 'Datasource not found'."** The internal federated ID needs to be passed, not the display caption. Data Quality Review normally pulls it from `list-workbook-datasources`. If it errored anyway, that lookup failed — restart the run and it retries.
+- **"`author-calc` errored with 'Datasource not found'."** The internal federated ID needs to be passed, not the display caption. Data Quality Review normally pulls it from `get-datasources`. If it errored anyway, that lookup failed — restart the run and it retries.
 
 ## Support
 

@@ -39,7 +39,7 @@ Sits parallel to Worksheet Builder in the pipeline. Worksheet Builder authors ne
 
 ## Scope Boundaries
 
-- **IN.** One worksheet per run. Question-type classification against the 9-type taxonomy. Mark-type read from `get-worksheet-xml`. Anti-pattern detection (3D, pie >5 slices, dual-axis when single-axis suffices). Audience-override honoring when audience is stated. Swap recommendation with rationale. Handoff to `worksheet-builder` for the rebuild. Read-only output. Handoff schema `chart_swap_recommendation/1`.
+- **IN.** One worksheet per run. Question-type classification against the 9-type taxonomy. Mark-type read from `get-xml` (`kind: worksheet`). Anti-pattern detection (3D, pie >5 slices, dual-axis when single-axis suffices). Audience-override honoring when audience is stated. Swap recommendation with rationale. Handoff to `worksheet-builder` for the rebuild. Read-only output. Handoff schema `chart_swap_recommendation/1`.
 - **OUT.** Any workbook mutation. Rebuilding the chart directly. Evaluating multiple worksheets in one run. Dashboard-level chart-mix advisory. Data-quality issues. Format-string drift.
 
 **Cross-datasource worksheets.** Chart type is a worksheet-level property, so DS count doesnt change the audit. If the worksheet blends multiple DS, note that in the handoff but dont downgrade the recommendation.
@@ -54,13 +54,13 @@ Sits parallel to Worksheet Builder in the pipeline. Worksheet Builder authors ne
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Identify the target worksheet. If the workbook contains multiple worksheets and the user did not name one, ask which one. Reuse `get-workbook-inventory` output if a prior skill already called it. **Override points:** the user may state upfront to force a full re-scan (skip diff-mode reuse) or to scope to a stated audience/question type immediately (skip classification per HC#5) — honor these without asking a follow-up. **Prior-report reuse:** if a `chart_swap_recommendation/1` handoff for this worksheet exists in session context (or on disk next to the workbook), offer to diff against it rather than re-scan. Diff-mode trigger map:
+- **Phase 0 Scope.** Identify the target worksheet. If the workbook contains multiple worksheets and the user did not name one, ask which one. Reuse `get-sheets` output if a prior skill already called it. **Override points:** the user may state upfront to force a full re-scan (skip diff-mode reuse) or to scope to a stated audience/question type immediately (skip classification per HC#5) — honor these without asking a follow-up. **Prior-report reuse:** if a `chart_swap_recommendation/1` handoff for this worksheet exists in session context (or on disk next to the workbook), offer to diff against it rather than re-scan. Diff-mode trigger map:
   - Mark type changed since the prior report (rebuild happened) → full re-scan.
   - Field list on the worksheet changed (measures/dimensions added or removed) → full re-scan.
   - Audience specification changed (user restates target audience) → full re-scan.
   - Session conversation references a rebuild (I just switched Sales Trend to a line chart) → re-scan that worksheet.
   - If none of the above changed, reuse the prior recommendation verbatim and note diff-mode in the report.
-- **Phase 1 Inventory.** Read the worksheets mark type, shelf-placement inventory (Rows, Columns, Marks, Filters, Detail), current view fit, and field references via `get-worksheet-xml` and `list-available-fields`. For multiple mark types (dual-axis, multi-mark), inventory each separately.
+- **Phase 1 Inventory.** Read the worksheets mark type, shelf-placement inventory (Rows, Columns, Marks, Filters, Detail), current view fit, and field references via `get-xml` (`kind: worksheet`) and `list-available-fields`. For multiple mark types (dual-axis, multi-mark), inventory each separately.
 - **Phase 2 Classify.** Assign a question type from the locked 9-type taxonomy per the classification rules in `skill-expertise/question_type_taxonomy.md`. Use a three-tier confidence tag (High/Medium/Low) matching Logic Explainers convention.
 - **Phase 3 Evaluate.** Compare current mark type against the recommended default for the classified question type per `skill-expertise/chart_recommendation_catalog.md`. Run the anti-pattern gate against `skill-expertise/anti_patterns.md` (3D auto-block, pie >5 slices auto-block, dual-axis when single-axis suffices Warning, executive-audience-with-analytical-chart Warning).
 - **Phase 4 Recommend.** Assemble a swap recommendation with: verdict (Keep / Swap Recommended / Anti-Pattern Block), rationale (question type + confidence tag + why the current chart mismatches or matches), recommended chart type, and Worksheet Builder handoff payload. Report shape follows `skill-expertise/report_template.md`.
@@ -146,16 +146,16 @@ Any V-gate failure blocks delivery per HC#8. Fail-open is NOT applied since the 
 
 Locked sequence to minimize latency and honor tool dependencies.
 
-- **Phase 0.** Reuse session-context `get-workbook-inventory` if available. Otherwise, call `get-workbook-inventory` + `list-worksheets` in parallel.
-- **Phase 1.** `get-worksheet-xml` on target worksheet (fallback if it fails on a dashboard-bound populated sheet). Batch `list-available-fields` (verbosity: full) in parallel; neither depends on the other.
+- **Phase 0.** Reuse session-context `get-sheets` if available. Otherwise, call `get-sheets` in parallel.
+- **Phase 1.** `get-xml` (`kind: worksheet`) on target worksheet (fallback if it fails on a dashboard-bound populated sheet). Batch `list-available-fields` (verbosity: full) in parallel; neither depends on the other.
 - **Phase 2, 3, 4.** No tool calls. In-memory classification and evaluation.
 - **Phase 5.** No tool calls unless file-write opted in.
 
 **Batching rules:**
 
-- Never call `get-workbook-inventory` twice per run.
+- Never call `get-sheets` twice per run.
 - Never call `list-available-fields` twice unless the first return was truncated (fewer fields returned than the datasources reported field count, or the response is explicitly flagged truncated by the tool).
-- `get-worksheet-xml` called once per target worksheet. For multi-mark worksheets, the same XML call covers every mark; do not re-call.
+- `get-xml` (`kind: worksheet`) called once per target worksheet. For multi-mark worksheets, the same XML call covers every mark; do not re-call.
 - `resolve-field` only if a fields role (measure vs. dimension) is ambiguous from `list-available-fields`; do not resolve every field.
 
 **Early-exit condition.** If Phase 1 inventory returns a worksheet with zero fields (empty shell), skip Phases 2-4, deliver empty worksheet report, and route to `worksheet-builder` per HC#10.
@@ -170,7 +170,7 @@ Emits `chart_swap_recommendation/1` per `skill-expertise/handoff_schema.md`. Con
 
 ## Known Limitations
 
-- `get-worksheet-xml` reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` formula text plus dashboard-XML hints. Findings flagged UNSCANNED when the fallback still fails.
+- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets (platform gap). Fallback: use `list-available-fields` formula text plus dashboard-XML hints. Findings flagged UNSCANNED when the fallback still fails.
 - Cannot verify visual result of the current chart. Sees mark type + shelf-placement, not rendered output.
 - Cannot detect chart-type issues that require pixel-level judgment (label overlap, tick-mark spacing, color-blindness contrast).
 - Cannot recommend chart types outside the locked 9-type taxonomy without a catalog revision.
@@ -180,9 +180,9 @@ Emits `chart_swap_recommendation/1` per `skill-expertise/handoff_schema.md`. Con
 
 | Failure | Response |
 |---|---|
-| `get-workbook-inventory` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
-| `list-worksheets` fails | Retry once. If still failing, refuse delivery and diagnose. |
-| `get-worksheet-xml` fails on dashboard-bound sheet | Fallback to `list-available-fields` formula text + dashboard-XML hints discipline. Flag mark-type inference as UNSCANNED if fallback still fails. |
+| `get-sheets` fails | Report tool failure, ask user to reopen workbook. Do not proceed. |
+| `get-sheets` (`kind: worksheet`) fails | Retry once. If still failing, refuse delivery and diagnose. |
+| `get-xml` (`kind: worksheet`) fails on dashboard-bound sheet | Fallback to `list-available-fields` formula text + dashboard-XML hints discipline. Flag mark-type inference as UNSCANNED if fallback still fails. |
 | Multi-worksheet workbook, user did not name target | Ask one clarifying question with worksheet names. |
 | User asks recommend swaps for all my worksheets | Refuse per HC#3. Suggest one-at-a-time invocation. |
 | Workbook has zero worksheets | Report that there is nothing to evaluate. Do not proceed. |

@@ -62,7 +62,7 @@ Every finding cites a rule ID. Multi-rule findings tier by highest severity. Ful
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. Enumerate calcs across all datasources via `list-available-fields`. If zero calcs exist, exit cleanly per HC#7 with no calculated fields defined; hygiene scan not applicable.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. Enumerate calcs across all datasources via `list-available-fields`. If zero calcs exist, exit cleanly per HC#7 with no calculated fields defined; hygiene scan not applicable.
 - **Phase 1 Handoff Discovery.** Check session context for `calc_documentation/1` handoff. If present, verify V5 formula-hash match per calc against current workbook state per HC#13. Populate `handoff_consumed` (true/false), `stale_handoff` (true/false), and per-calc `signal_source` flags. Stale handoff forces local-extract fallback per HC#13; skill does not render against stale data.
 - **Phase 2 Rule Evaluation (numbered checklist).**
   1. For each calc in the workbook, apply each of the 8 rules from `skill-expertise/rule_catalog.md`.

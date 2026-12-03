@@ -57,12 +57,12 @@ Read-only scanner for Tableau Studio workbooks that surfaces localization risks 
 
 | Tool | Purpose | When to skip |
 |------|---------|--------------|
-| `list-workbook-datasources` | Confirm workbook connection and identify per-data-source parameters. Batch with list-available-fields and list-worksheets in Phase 0. | Never skip. |
+| `get-datasources` | Confirm workbook connection and identify per-data-source parameters. Batch with list-available-fields and get-sheets (kind=worksheet) in Phase 0. | Never skip. |
 | `list-available-fields` | Enumerate fields, aliases, format strings, and calc formula text. | Never skip. |
-| `list-worksheets` | Enumerate worksheets for title/caption/tooltip scanning. | Never skip. |
-| `list-dashboards` | Enumerate dashboards for title/text-object scanning. | Skip only if the workbook has zero dashboards. |
-| `get-workbook-inventory` | Broader workbook-state check (parameters, sets, hierarchies) to inventory parameter labels. | Never skip. |
-| `get-worksheet-xml` | Read tooltip templates, title formatting, and caption text for a specific worksheet when list-available-fields doesnt surface them at sufficient fidelity. | Skip if get-worksheet-xml has proven unreliable this session (falls back to noting UNSCANNED for that worksheet in the findings report). |
+| `get-sheets` (`kind: worksheet`) | Enumerate worksheets for title/caption/tooltip scanning. | Never skip. |
+| `get-sheets` (`kind: dashboard`) | Enumerate dashboards for title/text-object scanning. | Skip only if the workbook has zero dashboards. |
+| `get-sheets` | Broader workbook-state check (parameters, sets, hierarchies) to inventory parameter labels. | Never skip. |
+| `get-xml` (`kind: worksheet`) | Read tooltip templates, title formatting, and caption text for a specific worksheet when list-available-fields doesnt surface them at sufficient fidelity. | Skip if get-xml (kind=worksheet) has proven unreliable this session (falls back to noting UNSCANNED for that worksheet in the findings report). |
 | `Write` | Write two output files: `{workbook-name}_i18n.csv` and `{workbook-name}_i18n_findings.md` to the testers Downloads folder (or an alternate location). | Never skip both. Skip the CSV only if the scan surfaces zero user-facing strings (extremely unusual, indicates a scan failure worth flagging). |
 
 **Never call any mutation tool.** No `author-calc`, no `add-field`, no `add-worksheet` for scratch worksheets, no `build-and-apply-worksheet`, no `bind-template`. This skills only writes are to the two output files, never to the workbook.
@@ -88,7 +88,7 @@ Read-only scanner for Tableau Studio workbooks that surfaces localization risks 
 
 6. **Blank workbook floor.** If the workbook has fewer than 3 worksheets, no dashboards, and fewer than 10 user-facing strings across all fields and objects, decline to run a full scan. Testing something this thin produces noise. Instead, recommend the tester either add substantive content first or explain what theyre actually trying to audit.
 
-7. **Parameter-safe reading.** If the target data source contains parameter-referencing calcs (detected via `[Parameters].` in existing calc formulas), do not attempt to read via any worksheet-mutating tool. Use `list-available-fields`, `get-worksheet-xml`, and `get-workbook-inventory` only. This skill never invokes `build-and-apply-worksheet` regardless of data source, but the parameter-safe posture reinforces the read-only design.
+7. **Parameter-safe reading.** If the target data source contains parameter-referencing calcs (detected via `[Parameters].` in existing calc formulas), do not attempt to read via any worksheet-mutating tool. Use `list-available-fields`, `get-xml` (`kind: worksheet`), and `get-sheets` only. This skill never invokes `build-and-apply-worksheet` regardless of data source, but the parameter-safe posture reinforces the read-only design.
 
 8. **CSV encoding is UTF-8 with BOM.** So that Excel on Windows opens it with correct multi-byte character rendering. Translators frequently open the CSV in Excel; a BOM prevents mojibake for non-ASCII source strings. **How to actually produce the BOM with the `Write` tool:** prepend the literal Unicode BOM character (U+FEFF) as the very first character of the file content passed to `Write`. This only reliably lands as `EF BB BF` bytes when writing to a path that does not already exist (a fresh filename, or the same path after the tester has deleted the old file). Overwriting an existing file at the same path with new content that starts with U+FEFF has been observed to NOT add the BOM — the tool appears to preserve the original files encoding on overwrite rather than re-encoding from the new content. If a CSV must be rewritten (e.g., after a Phase 3.5 validation-gate mismatch), write it to a new filename or ask the tester to delete the existing file first, then confirm the BOM landed by asking the tester to check their editors encoding indicator (e.g., Notepad++ bottom-right status bar, VS Code status bar) before treating Hard Constraint 8 as satisfied.
 
@@ -111,7 +111,7 @@ Scan before delivering the output files:
 - **Merging multiple workbooks into one CSV.** Never. One workbook per run.
 - **Inferring severity from context.** Severity is locked to the pattern-match table (Hard Constraint 4 and the Locale-Fragility Patterns section below). If a pattern doesnt match any tier, log as Info by default, never invent a new tier.
 - **Skipping worksheets because they look like scratch sheets.** Scratch sheets often contain calcs that leak into dashboards later. Scan everything the tools can read, and use the severity tier to indicate that a finding on a scratch sheet is lower-priority (Info), not that the scan should skip it.
-- **Trusting `list-available-fields` alone for tooltip content.** Tooltips are worksheet-level and often need `get-worksheet-xml` to read at fidelity. If get-worksheet-xml fails or is unavailable, log the worksheet as UNSCANNED-TOOLTIPS in the findings report and continue rather than pretending the scan was complete.
+- **Trusting `list-available-fields` alone for tooltip content.** Tooltips are worksheet-level and often need `get-xml` (`kind: worksheet`) to read at fidelity. If get-xml (kind=worksheet) fails or is unavailable, log the worksheet as UNSCANNED-TOOLTIPS in the findings report and continue rather than pretending the scan was complete.
 - **Producing a findings report without the mandatory summary.** Every findings file ends with the summary paragraph per Hard Constraint 12. If a run produces zero findings, the summary states that explicitly rather than being omitted.
 - **Using a CSV encoding other than UTF-8-with-BOM.** Excel on Windows renders non-ASCII characters incorrectly without the BOM. Translators use Excel. Always UTF-8 BOM.
 - **Overwriting an existing CSV path and assuming the BOM took effect.** Prepending U+FEFF only reliably produces a real BOM byte sequence when writing to a path that doesnt already exist. Rewriting an existing file at the same path can silently keep the old (non-BOM) encoding. If the CSV must be regenerated, write to a fresh filename or have the tester delete the old file first, then verify.
@@ -122,9 +122,9 @@ Scan before delivering the output files:
 
 ### Phase 0 — Intake and Setup
 
-Batching: issue list-workbook-datasources, list-available-fields, list-worksheets, list-dashboards, and get-workbook-inventory in one turn.
+Batching: issue get-datasources, list-available-fields, get-sheets in one turn.
 
-**Large-workbook batching:** if the workbook has more than 30 worksheets, dont issue `get-worksheet-xml` calls one at a time as you go — group worksheets into batches (e.g., 10 at a time) and note scan progress in chat between batches (scanned 10 of 34 worksheets...). This keeps per-batch latency predictable and gives the tester a visible progress signal on large scans.
+**Large-workbook batching:** if the workbook has more than 30 worksheets, dont issue `get-xml` (`kind: worksheet`) calls one at a time as you go — group worksheets into batches (e.g., 10 at a time) and note scan progress in chat between batches (scanned 10 of 34 worksheets...). This keeps per-batch latency predictable and gives the tester a visible progress signal on large scans.
 
 1. Confirm the target workbook is open and connected. If not, ask the tester to open it.
 2. Ask the tester:
@@ -200,7 +200,7 @@ Scanned {date}. Target audience: {region or general international}.
 {same shape, or none surfaced if empty}
 
 ## UNSCANNED Sections
-{list any worksheets/dashboards where get-worksheet-xml failed or a tool call was unreliable}
+{list any worksheets/dashboards where get-xml (kind=worksheet) failed or a tool call was unreliable}
 
 ## Recommended Fix Order
 1. {highest-severity item first}
@@ -267,7 +267,7 @@ Do not offer to apply any fix. Every fix is manual.
 |---|---|
 | Workbook is not open or not connected | Ask the tester to open the workbook and retry. Do not proceed. |
 | A `list-*` tool returns partial or garbled results | Retry once. If still partial, note the affected section as UNSCANNED in the findings report and continue scanning whats readable. |
-| `get-worksheet-xml` fails on a specific worksheet | Log as UNSCANNED-TOOLTIPS in the findings report for that worksheet. Do not retry more than once. Continue with the rest of the scan. |
+| `get-xml` (`kind: worksheet`) fails on a specific worksheet | Log as UNSCANNED-TOOLTIPS in the findings report for that worksheet. Do not retry more than once. Continue with the rest of the scan. |
 | Workbook below the Blank-workbook floor | Decline the run. Suggest the tester add substantive content or clarify their goal. |
 | Save-location path is invalid or write-protected | Ask the tester for an alternate location. Do not partial-write. |
 | CSV write succeeds but findings report write fails | Deliver the CSV, report the findings-report failure, and ask the tester where to write the report instead. |

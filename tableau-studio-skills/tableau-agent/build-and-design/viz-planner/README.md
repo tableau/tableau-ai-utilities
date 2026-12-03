@@ -39,7 +39,7 @@ It designs, delegates, and instructs. It does not build calcs, worksheets, or da
 ## What you'll need
 
 - Tableau Studio with a datasource actively connected (Viz Planner reads its field inventory via `list-available-fields`)
-- The MCP tools Viz Planner uses directly: `list-available-fields`, `resolve-field`, `get-workbook-inventory`, `list-dashboards`, `get-summary-data`
+- The MCP tools Viz Planner uses directly: `list-available-fields`, `resolve-field`, `get-sheets`, `get-summary-data`
 - **For the build step**, the Calc Writer and Worksheet Builder skills must both be available in the session. If either is missing, Viz Planner stops at the spec and says so — it never falls back to calling build tools directly.
 
 ## Example walkthrough

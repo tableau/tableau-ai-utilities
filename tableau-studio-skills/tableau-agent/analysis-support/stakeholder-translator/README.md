@@ -102,7 +102,7 @@ Save goes to your Downloads folder by default.
 - One dashboard per run. Switching dashboards mid-run triggers fresh reads against the new target.
 - Dashboards with 15+ sheets handled by translating the primary surface (KPI tile + headline chart + 1-2 supporting views). The skill names the omitted count and offers to extend on request.
 - Splash / navigation / cover-page dashboards are flagged plainly rather than forced through the "already reads plain" verdict. The skill offers to translate the content dashboard they link to instead.
-- `get-worksheet-xml` is deliberately avoided for dashboard-placed sheets due to a known 500 error on real data; the skill reads via `get-dashboard-xml` instead.
+- `get-xml` (`kind: worksheet`) is deliberately avoided for dashboard-placed sheets due to a known 500 error on real data; the skill reads via `get-xml` (`kind: dashboard`) instead.
 
 ## Troubleshooting
 

@@ -7,7 +7,7 @@ description: "Use when the user says 'Document this data model', 'export the tab
 
 ## When to use (full trigger detail)
 
-Export a Tableau data sources logical model (tables, relationships, join conditions, calc-to-field dependencies) to a shareable markdown file. Read-only plus one file write per run. Uses list-workbook-datasources, list-available-fields, get-workbook-inventory, and one get-summary-data sample per table for row-count estimation. Writes to a fresh filename (increments _v2, _v3 on collision) to match CSV BOM overwrite discipline. Triggers on document this data model, export data model, share this data model, document the data source structure, export the tables and relationships, make a data model doc, data model export. Do NOT trigger for field-meaning documentation (use data-scribe), change tracking over time (use workbook-auditor), model recommendations (use join-and-relationship-advisor), connection setup (use data-source-connector), or data-content audit (use data-quality-review).
+Export a Tableau data sources logical model (tables, relationships, join conditions, calc-to-field dependencies) to a shareable markdown file. Read-only plus one file write per run. Uses get-datasources, list-available-fields, get-sheets, and one get-summary-data sample per table for row-count estimation. Writes to a fresh filename (increments _v2, _v3 on collision) to match CSV BOM overwrite discipline. Triggers on document this data model, export data model, share this data model, document the data source structure, export the tables and relationships, make a data model doc, data model export. Do NOT trigger for field-meaning documentation (use data-scribe), change tracking over time (use workbook-auditor), model recommendations (use join-and-relationship-advisor), connection setup (use data-source-connector), or data-content audit (use data-quality-review).
 
 ## Purpose
 
@@ -54,8 +54,8 @@ Do NOT trigger on: documenting what individual fields mean (`data-scribe`); trac
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (enumerate DS, identify target).
-- `get-workbook-inventory` — Phase 1 (batched inventory).
+- `get-datasources` — Phase 0 (enumerate DS, identify target).
+- `get-sheets` — Phase 1 (batched inventory).
 - `list-available-fields` (verbosity: full) — Phase 1 (per-table field enumeration).
 - `get-summary-data` — Phase 3 (one COUNT per table for row-count estimate; also one COUNTD/COUNT sample per candidate key pair for cardinality inference per relationship, per Cardinality Inference below).
 - `Write` — Phase 5 (single file write to disk).
@@ -98,8 +98,8 @@ Parse calc formula text outer to inner. Never re-order. Deterministic output.
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. Confirm output path (default: `{datasource-name}_model.md` next to the workbook). If multi-source, ask which; refuse all.
-2. **Phase 1 Inventory.** Batch-call `list-workbook-datasources`, `get-workbook-inventory`, `list-available-fields` (verbosity: full). Read tables, fields, relationships, calc formulas.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. Confirm output path (default: `{datasource-name}_model.md` next to the workbook). If multi-source, ask which; refuse all.
+2. **Phase 1 Inventory.** Batch-call `get-datasources`, `get-sheets`, `list-available-fields` (verbosity: full). Read tables, fields, relationships, calc formulas.
 3. **Phase 2 Calc Dependency Graph.** Parse formula text per Calc-Parsing Precedence table. Build `{calc name} → [ordered references list]` map.
 4. **Phase 3 Row-Count and Cardinality Estimation.** One `get-summary-data` COUNT per table for row counts. For every relationship pair, one COUNTD/COUNT sample per side per Cardinality Inference above. Cache both. Apply sample-size threshold labeling to each independently.
 5. **Phase 4 Assembly.** Fill `skill-expertise/output_template.md`. Sections: metadata, table inventory, relationship map, calc-dependency graph, appendix, Not Extractable.

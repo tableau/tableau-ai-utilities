@@ -44,7 +44,7 @@ Severity is locked to three tiers by pattern match, not by model judgment. A har
 ## What you'll need
 
 - Tableau Studio with the workbook you want scanned already open and connected
-- The MCP tools i18n Scanner uses: `list-workbook-datasources`, `list-available-fields`, `list-worksheets`, `list-dashboards`, `get-workbook-inventory`, `get-worksheet-xml`, `Write`
+- The MCP tools i18n Scanner uses: `get-datasources`, `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet`), `Write`
 - A save location for the two output files (defaults to your Downloads folder)
 - Optional: a target audience note ("EU customers", "Japan"). Affects Critical severity assignment for date-format collisions and currency findings. If unspecified, i18n Scanner defaults to "general international" and applies Critical to any US-specific hard-coding.
 
@@ -100,7 +100,7 @@ The findings report on disk includes a Recommended Fix Order section (highest se
 - **Translator handoff instructions** in the findings report so the translator knows exactly what to do with the CSV.
 - **Mandatory summary paragraph** at the end of every findings report. Safe to paste into Slack.
 - **Fix estimate** based on count and severity mix.
-- **UNSCANNED section** for any worksheet where `get-worksheet-xml` failed (so tooltip content couldn't be read at fidelity). Never omitted silently.
+- **UNSCANNED section** for any worksheet where `get-xml` (`kind: worksheet`) failed (so tooltip content couldn't be read at fidelity). Never omitted silently.
 
 ## Limitations
 
@@ -109,7 +109,7 @@ The findings report on disk includes a Recommended Fix Order section (highest se
 - **Does not apply translations back.** Even after the translator returns the filled-in CSV, the workbook author does the alias edits, calc rewrites, and format-string updates manually in Desktop.
 - **Cannot recommend target locales.** Strategic question, not a scan output.
 - **Cannot scan text inside embedded images.** Dashboard image objects with text rendered as pixels are invisible.
-- **Cannot read every tooltip at full fidelity when `get-worksheet-xml` fails on that worksheet.** The worksheet is added to UNSCANNED-TOOLTIPS in the findings report and the scan continues with what's readable.
+- **Cannot read every tooltip at full fidelity when `get-xml` (`kind: worksheet`) fails on that worksheet.** The worksheet is added to UNSCANNED-TOOLTIPS in the findings report and the scan continues with what's readable.
 - **One workbook per run.** Each workbook gets its own complete cycle with its own CSV and findings file. No merging.
 - **Blank-workbook floor.** Workbooks with fewer than 3 worksheets, no dashboards, and fewer than 10 user-facing strings get declined with a note. Scans on thin content produce noise.
 - **UTF-8 BOM only lands reliably on a fresh filename.** Overwriting an existing CSV at the same path can silently keep the old encoding. If a rewrite is needed, i18n Scanner writes to a new filename or asks you to delete the existing file first.
@@ -117,7 +117,7 @@ The findings report on disk includes a Recommended Fix Order section (highest se
 ## Troubleshooting
 
 - **"The CSV opens in Excel with garbled characters."** UTF-8 BOM should have prevented this. Check your editor's encoding indicator (Notepad++ bottom-right, VS Code status bar). If the BOM didn't land, the CSV was probably written over an existing file. Delete the old file and re-run, or write to a fresh filename.
-- **"A worksheet is in UNSCANNED-TOOLTIPS."** `get-worksheet-xml` returned an error on that sheet (documented platform flakiness on dashboard-bound sheets). Tooltip content couldn't be read at fidelity; other categories on that worksheet were still scanned via `list-available-fields`. Nothing to do unless you specifically need tooltip coverage; if so, re-run the scan later.
+- **"A worksheet is in UNSCANNED-TOOLTIPS."** `get-xml` (`kind: worksheet`) returned an error on that sheet (documented platform flakiness on dashboard-bound sheets). Tooltip content couldn't be read at fidelity; other categories on that worksheet were still scanned via `list-available-fields`. Nothing to do unless you specifically need tooltip coverage; if so, re-run the scan later.
 - **"It said the workbook is below the Blank-workbook floor."** Fewer than 3 worksheets, no dashboards, and fewer than 10 user-facing strings. i18n Scanner declines these because they produce more noise than signal. Add substantive content or clarify what you're actually auditing.
 - **"Zero findings on a workbook I know has hard-coded text."** Confirm the target audience note. Without one, the scanner defaults to "general international" and flags US-specific hard-coding as Critical. If you set the target audience to "US customers," some Critical findings drop to Warning. Also confirm the workbook is actually open and connected.
 - **"A calc formula in the CSV has weird quoting."** Formulas containing quotes, commas, or newlines are escaped per RFC 4180 (wrapped in double-quotes, internal quotes doubled). Excel opens this correctly; some naive CSV parsers don't.

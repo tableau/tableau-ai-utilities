@@ -205,7 +205,7 @@ Options:
 
 3. **Filter actions need clearing.** ALWAYS set clearing to "Show All Values." This is the single most common mistake in dashboard assembly. Without it, users click once and can never get back to the unfiltered state without refreshing.
 
-4. **Cross-datasource filter actions require field mapping.** If source and target use different datasources, you must manually map which source field corresponds to which target field. Never guess or invent field names for the mapping. Verify both the source field and target field exist (via `get-workbook-inventory` or field inspection) before wiring the action. A wrong mapping silently produces no results rather than erroring.
+4. **Cross-datasource filter actions require field mapping.** If source and target use different datasources, you must manually map which source field corresponds to which target field. Never guess or invent field names for the mapping. Verify both the source field and target field exist (via `get-sheets` or field inspection) before wiring the action. A wrong mapping silently produces no results rather than erroring.
 
 5. **Navigation actions should pass filters.** When navigating to a detail page, pass the relevant dimension filters so the detail page is pre-scoped. Otherwise the user navigates to an unfiltered detail page and wonders why.
 

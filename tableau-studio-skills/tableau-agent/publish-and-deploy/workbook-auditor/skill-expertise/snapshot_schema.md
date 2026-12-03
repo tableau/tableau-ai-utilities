@@ -101,8 +101,8 @@ Filename: `[workbook-name]_workbook_snapshot.json`
 | `schema_version` | string | yes | Always "1.0" for now. Enables future-proofing if schema evolves. |
 | `mode` | string | yes | "field_calc" or "workbook" |
 | `created_at` | string (ISO 8601) | yes | Timestamp when snapshot was taken |
-| `workbook_name` | string | yes | From `get-workbook-inventory` |
-| `workbook_location` | string | yes | Full path from `get-workbook-inventory`'s `location` field |
+| `workbook_name` | string | yes | From `get-sheets` |
+| `workbook_location` | string | yes | Full path from `get-sheets`'s `location` field |
 | `datasources` | array | Mode B only | One entry per datasource in the workbook |
 | `worksheets` | array | Mode B only | One entry per worksheet |
 | `dashboards` | array | Mode B only | One entry per dashboard |
@@ -112,7 +112,7 @@ Filename: `[workbook-name]_workbook_snapshot.json`
 | Property | Type | Description |
 |---|---|---|
 | `name` | string | Datasource name |
-| `connection_type` | string or null | "hyper" (extract), "live", or the connection class if detectable. **Unconfirmed field** (see Hard Constraint #9 in SKILL.md) — use `null` if `list-workbook-datasources` doesn't return it, never guess. |
+| `connection_type` | string or null | "hyper" (extract), "live", or the connection class if detectable. **Unconfirmed field** (see Hard Constraint #9 in SKILL.md) — use `null` if `get-datasources` doesn't return it, never guess. |
 | `field_count` | integer | Total fields in this datasource |
 | `fields` | array | Same structure as Mode A fields |
 

@@ -8,7 +8,7 @@ Detectable performance concerns to flag before publish. These are derived from t
 
 ### Mark Count / View Complexity
 
-**Signal:** Sheets with high field density on Rows/Columns/Detail shelves (via `get-worksheet-xml` or field count from `list-available-fields` cross-referenced with sheet placement).
+**Signal:** Sheets with high field density on Rows/Columns/Detail shelves (via `get-xml` (`kind: worksheet`) or field count from `list-available-fields` cross-referenced with sheet placement).
 
 **Why it matters:** The majority of slow dashboards are caused by too many marks rendered at once. Each field on Detail multiplies the mark count.
 
@@ -20,7 +20,7 @@ Detectable performance concerns to flag before publish. These are derived from t
 
 ### Dashboard Sheet Count
 
-**Signal:** Dashboard with 8+ visible sheets (from `get-workbook-inventory`).
+**Signal:** Dashboard with 8+ visible sheets (from `get-sheets`).
 
 **Why it matters:** Each sheet on a dashboard fires its own query. More sheets = more queries = slower initial load. Tableau's guidance: "The majority of slow dashboards are caused by too many charts on a single dashboard."
 
@@ -58,7 +58,7 @@ Detectable performance concerns to flag before publish. These are derived from t
 
 ### Filter Configuration Concerns
 
-**Signal:** From `get-workbook-inventory` or `get-worksheet-xml`, detect:
+**Signal:** From `get-sheets` or `get-xml` (`kind: worksheet`), detect:
 - Filters applied to "All Using This Data Source" (applies to multiple worksheets, creating multiple queries)
 - Filters set to "Only Relevant Values" (creates a query each time other filters change)
 - Cross-database filters without "Show Apply Button"
@@ -73,7 +73,7 @@ Detectable performance concerns to flag before publish. These are derived from t
 
 ### Extract vs. Live Connection
 
-**Signal:** From `list-workbook-datasources` or datasource metadata, detect connection type.
+**Signal:** From `get-datasources` or datasource metadata, detect connection type.
 
 **Why it matters:** "Extracts are a quick and easy way to make most workbooks run faster. If you don't need real-time data and aren't working over billions of rows, you should try them."
 

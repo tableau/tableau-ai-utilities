@@ -21,7 +21,7 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 
 **Signals evaluated.**
 
-- Read `<dashboard>` element from `get-dashboard-xml`.
+- Read `<dashboard>` element from `get-xml` (`kind: dashboard`).
 - Look for `<title>` child with non-empty text.
 - Detect `<title style='hidden'>` or `<title show='false'>` attribute states.
 
@@ -52,7 +52,7 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 
 **Signals evaluated.**
 
-- Read `<worksheet>` element from `get-worksheet-xml` for each worksheet on a dashboard.
+- Read `<worksheet>` element from `get-xml` (`kind: worksheet`) for each worksheet on a dashboard.
 - Look for `<title>` child with non-empty text.
 - Detect hidden-title states (`style='hidden'`, `show='false'`).
 
@@ -83,7 +83,7 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 
 **Signals evaluated.**
 
-- Read `<zone type='text'>` or `<text-object>` elements from `get-dashboard-xml`.
+- Read `<zone type='text'>` or `<text-object>` elements from `get-xml` (`kind: dashboard`).
 - Look for `<formatted-text>` child with non-empty content.
 
 **Fires when.** Text object zone exists but has no `<formatted-text>` content, OR content is empty string after whitespace trim.
@@ -121,7 +121,7 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 
 **Signals evaluated.**
 
-- Read `<dashboard>` element from `get-dashboard-xml` for a `<devicelayouts>` child element (confirmed live 2026-09-12 against Superstore's "Overview" dashboard; no `<device-layouts>` hyphenated form exists).
+- Read `<dashboard>` element from `get-xml` (`kind: dashboard`) for a `<devicelayouts>` child element (confirmed live 2026-09-12 against Superstore's "Overview" dashboard; no `<device-layouts>` hyphenated form exists).
 - For each device variant (`<devicelayout name='Phone'>`, `<devicelayout name='Tablet'>` — name, not type, is the discriminating attribute), a variant is **not independently customized** in either of two confirmed shapes, and both must be treated as "carries the parent's state, not an independent override":
   - **Shape A — auto-generated with duplicated content.** `auto-generated='true'` on the `<devicelayout>` element, with a full `<layout-options><title>` that mechanically copies the parent's exact title text and a full `<zones>` tree. Confirmed live on the "Phone" variant after Tableau auto-generated it.
   - **Shape B — bare untouched stub.** No `auto-generated` attribute at all, and no `<layout-options>`/`<title>`/`<zones>` children — only a `<size sizing-mode='automatic' />` (or similar) self-closing element. Confirmed live on the "Tablet" variant before it had ever been opened/generated. This is the *more* untouched state, not a customized one — do not treat the absence of `auto-generated='true'` as evidence of customization.
@@ -142,7 +142,7 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 
 **Signals evaluated.**
 
-- Read `<title><formatted-text>` runs from `get-dashboard-xml` (dashboard-level) or `get-worksheet-xml` (worksheet-level).
+- Read `<title><formatted-text>` runs from `get-xml` (`kind: dashboard`; dashboard-level) or `get-xml` (`kind: worksheet`; worksheet-level).
 - Match the concatenated run text against known Tableau placeholder patterns: `<Sheet Name>`, `<Dashboard Name>`, and locale-equivalent bracketed boilerplate. Confirmed live 2026-09-14 against Superstore's "Order Details" dashboard: `<run>&lt;</run><run>Sheet Name</run><run>&gt;</run>` renders as literal `<Sheet Name>`.
 
 **Fires when.** Title text, after concatenating all `<run>` children, exactly matches a known placeholder pattern. Does not fire on DC-TITLE-01/DC-WS-TITLE-03 (those require empty or hidden titles — this rule catches present-but-never-edited text, a distinct failure mode).
@@ -154,7 +154,7 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 ## Detection Discipline
 
 - **Trust XML evidence first.** Every rule fires on specific XML markers, not on impression.
-- **Confidence flag on ambiguous signals.** If `get-dashboard-xml` returns partial results, flag UNSCANNED for that dashboard per HC#9.
+- **Confidence flag on ambiguous signals.** If `get-xml` (`kind: dashboard`) returns partial results, flag UNSCANNED for that dashboard per HC#9.
 - **Do not fabricate findings.** Every fire cites the specific XML element and attribute that triggered it.
 - **Do not skip default-name detection.** HC#11 locks default names as Warning.
 

@@ -7,7 +7,7 @@ description: "Use when the user says 'I need a calc that...', 'write a calc for.
 
 ## When to use (full trigger detail)
 
-Author a new Tableau calculated field from a natural-language ask. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via list-workbook-datasources and list-available-fields; writes via author-calc; verifies via get-summary-data. Every authored calc passes an 8-check Validation Gate (R-TYPE, R-AGG, R-LOD, R-TC, R-NULL, R-BOOL, R-PERF, R-NAME) before delivery. Signatures looked up from nested function library, never guessed. Triggers on "write this calc," "author a calc for," "I need a calc that," "create a calc for," "make a calc that." Do NOT trigger for debugging broken calcs (use calc-debugger), improving performance (use calc-optimizer), translating from SQL/Excel/DAX (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
+Author a new Tableau calculated field from a natural-language ask. Single-calc-per-pass discipline by default, with an opt-in sequential multi-calc mode when the user is asked and agrees. Reads workbook via get-datasources and list-available-fields; writes via author-calc; verifies via get-summary-data. Every authored calc passes an 8-check Validation Gate (R-TYPE, R-AGG, R-LOD, R-TC, R-NULL, R-BOOL, R-PERF, R-NAME) before delivery. Signatures looked up from nested function library, never guessed. Triggers on "write this calc," "author a calc for," "I need a calc that," "create a calc for," "make a calc that." Do NOT trigger for debugging broken calcs (use calc-debugger), improving performance (use calc-optimizer), translating from SQL/Excel/DAX (use calc-translator), style/naming audits (use calc-linter), cataloging existing calcs (use calc-inventory), or ambiguous calc questions (use calc-orchestrator).
 
 ## Purpose
 
@@ -73,7 +73,7 @@ Author one new Tableau calculated field per run from a natural-language ask. Sin
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (identify target DS).
+- `get-datasources` — Phase 0 (identify target DS).
 - `list-available-fields` (verbosity: full) — Phase 1 (verify field references, check for parameter-corruption risk).
 - `author-calc` — Phase 3 (write the calc).
 - `add-worksheet`, `delete-sheet` — Phase 4 (create/clean scratch worksheet for verification).
@@ -122,7 +122,7 @@ Always state which happened in the reply: "Checked on N rows" or "Not checked in
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. If multi-source, ask which. Parse the users natural-language ask into an intent: measure, dimension, calc-type hint, expected return type. If the ask names more than one calc, apply HC#1s clarifier before proceeding.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If multi-source, ask which. Parse the users natural-language ask into an intent: measure, dimension, calc-type hint, expected return type. If the ask names more than one calc, apply HC#1s clarifier before proceeding.
 2. **Phase 1 Field Verification.** Call `list-available-fields` (verbosity: full). Verify every field the ask references exists. If any missing, refuse per HC#5. Check for parameter-referencing calcs already in the data source (parameter-corruption avoidance).
    - **Wide-workbook batching:** on data sources with >100 fields, batch `list-available-fields` calls in groups of ~10 with inline progress notes. Skip on <100-field sources.
    - **Inventory reuse:** if the same session already ran Phase 1 on this data source (e.g., a prior calc-writer invocation, or a chained handoff from calc-optimizer / calc-linter), reuse the cached inventory rather than re-calling. Detect this by checking whether the previous handoffs `datasource_name` matches the current target.

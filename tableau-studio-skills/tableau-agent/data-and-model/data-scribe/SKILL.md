@@ -19,9 +19,9 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 
 | Tool | Purpose |
 |------|---------|
-| `get-workbook-inventory` | Discover datasources, sheets, workbook file location (for output path). |
+| `get-sheets` | Discover datasources, sheets, workbook file location (for output path). |
 | `list-available-fields` (verbosity: full) | Full field list with type/role AND, for calcs, the actual `formula` text — this is the PRIMARY source for calc logic, not XML inspection. |
-| `get-worksheet-xml` | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. |
+| `get-xml` (`kind: worksheet`) | Fallback only, if a calcs `formula` comes back missing/blank from `list-available-fields`. |
 | `add-worksheet` | Create a scratch sheet for sampling, if no empty sheet is available. |
 | `add-field` (target: encoding, encodingType: detail) | Stage fields on the scratch sheets Detail shelf for sampling, batched 5-6 at a time. |
 | `get-summary-data` | Read sample values / min / max / avg for staged fields. |
@@ -38,13 +38,13 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 2. **Scratch sheet cleanup is mandatory.** If you create one via `add-worksheet`, delete it with `delete-sheet` when sampling finishes — including on early exit or partial failure. The workbook must look the same before/after, minus the new file on disk.
 3. **Scope is one datasource.** If the workbook has multiple, ask which one (or offer all of them as a multi-run option).
 3b. **Sets and Hierarchies are out of scope for automated discovery.** No inventory tool reliably enumerates Sets or Hierarchies the way it does dimensions/measures/calcs. If the output templates Sets/Hierarchies sections would otherwise appear, state plainly in the Notes section: Sets/Hierarchies not scanned this run — no reliable discovery tool for this environment; check Desktops Data pane manually. Do not omit the caveat silently, and never fabricate a Set or Hierarchy entry from inference alone.
-3a. **Never modify a calculated field.** This skill is documentation-only for calc logic — it reads `formula` from `list-available-fields`/`get-worksheet-xml`, it never calls `author-calc`, and it never edits an existing calcs definition, not even to fix something found broken during Phase 2 extraction. If a calc looks broken, report it in the output/Notes and defer any fix to the user or to a calc-authoring skill if one is available — do not touch it. This also applies transitively to Phase 4 sampling: the scratch-sheet build (whether via `add-field` or the `build-and-apply-worksheet` fallback) must only place fields on shelves/encodings — if a sampling step appears to have altered an existing calcs formula (confirmed a real occurrence once: a calc broke mid-run with no `author-calc` call in between), stop, do not attempt an in-skill fix, and tell the user exactly which calc and when in the sequence it was last known-good.
+3a. **Never modify a calculated field.** This skill is documentation-only for calc logic — it reads `formula` from `list-available-fields`/`get-xml` (`kind: worksheet`), it never calls `author-calc`, and it never edits an existing calcs definition, not even to fix something found broken during Phase 2 extraction. If a calc looks broken, report it in the output/Notes and defer any fix to the user or to a calc-authoring skill if one is available — do not touch it. This also applies transitively to Phase 4 sampling: the scratch-sheet build (whether via `add-field` or the `build-and-apply-worksheet` fallback) must only place fields on shelves/encodings — if a sampling step appears to have altered an existing calcs formula (confirmed a real occurrence once: a calc broke mid-run with no `author-calc` call in between), stop, do not attempt an in-skill fix, and tell the user exactly which calc and when in the sequence it was last known-good.
 4. **Blocking modal awareness.** Tableau Studio has no command to dismiss an error dialog once one opens — it blocks the single UI thread, and every later tool call queues behind it instead of failing cleanly (it can look like a hang, a timeout, or a garbled/unexpected result). Prevention is the only lever:
-   - Always validate a worksheet/dashboard name against a fresh `list-worksheets` call before navigating to it. Use `activate-sheet` (which validates internally).
+   - Always validate a worksheet/dashboard name against a fresh `get-sheets` (`kind: worksheet`) call before navigating to it. Use `activate-sheet` (which validates internally).
    - If a tool call returns no response, times out, or comes back with a garbled/unexpected result right after a document-mutation call (`add-field`, `add-worksheet`, `author-calc`, etc.), stop issuing further calls immediately. Tell the user plainly: Desktop may have a blocked dialog open — please check and dismiss any error popup before I continue. Do not retry blind; retries queue behind the same blocked thread and wont recover the session on their own.
 
 ### Output Conventions
-4. **Output file location:** write next to the open workbook. Get the path from `get-workbook-inventory`s `location` field (the `.twb`/`.twbx` path) and write the dictionary into that same folder. Default filename: `[datasource-name]_metric_dictionary.md`.
+4. **Output file location:** write next to the open workbook. Get the path from `get-sheets`s `location` field (the `.twb`/`.twbx` path) and write the dictionary into that same folder. Default filename: `[datasource-name]_metric_dictionary.md`.
 5. **Calc ordering:** output calculated fields in dependency order — leaf calcs first, compound calcs after the calcs they reference — so the file reads top-to-bottom without forward references.
 6. **Overflow grouping (50+ calcs):** when the datasource has 50+ calculated fields, group them by type (LOD, Table Calc, Basic, String/Date, Conditional) with sub-headers rather than rendering one flat list.
 7. **Multi-table / blended datasources:** render a unified field list (not grouped by source table). Add a **Source Table** property to each field entry so the reader knows where it originates. For fields that appear in multiple tables (e.g. a join key), list once with all source tables noted. If a relationship or blend introduces granularity ambiguity (fanout risk), add a one-line note under the field: `[Note: appears at [grain] in [table] — joins may duplicate rows at finer grain.]`
@@ -55,11 +55,11 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 
 ### Phase 0 — Orientation & Scope
 
-1. Call `get-workbook-inventory` to list datasources, sheets, and the workbook file path (needed later for output location).
+1. Call `get-sheets` to list datasources, sheets, and the workbook file path (needed later for output location).
 2. **Tool-health check:** before investing effort in Phases 1-3, make one cheap probe call (e.g. `get-summary-data` on any sheet named in the inventory) to confirm document/mark-level tools are actually responding. If it fails with a server/operation error (not just empty sheet), the environment has a systemic tool outage — tell the user plainly (Desktops document tools arent responding right now — field inventory and calc extraction may still work, but sample values and usage mapping wont. Want me to proceed with a partial run, or wait?) before continuing, rather than discovering the outage mid-Phase-4.
-3. **Unsaved/temp workbook path:** if `location` from `get-workbook-inventory` resolves inside a temp directory (e.g. contains `Temp\TableauTemp`, `AppData\Local\Temp`, or similar OS temp patterns), dont assume its writable/durable. Proactively ask the user where to save the dictionary instead of defaulting to that folder.
+3. **Unsaved/temp workbook path:** if `location` from `get-sheets` resolves inside a temp directory (e.g. contains `Temp\TableauTemp`, `AppData\Local\Temp`, or similar OS temp patterns), dont assume its writable/durable. Proactively ask the user where to save the dictionary instead of defaulting to that folder.
 4. If multiple datasources exist, ask which to document.
-4a. **Blend vs. relationship distinction (setup confusion is real and common):** before treating any datasource as blended, confirm its genuinely a separate datasource object in the workbook, not a Tableau relationship producing a single combined federated datasource (which often shows a caption suffixed with `+`, e.g. `X+`, and surfaces every related tables fields under one `datasource` entry in `list-available-fields`). A true blend means two independent datasource entries exist, and the blend link only becomes visible/active when a worksheet combines fields from both. If a user describes something as blended but `list-workbook-datasources` shows only one combined entry, say so plainly before proceeding — dont silently document it as a blend when its actually a relationship model (see Multi-table rule #7 for that case instead).
+4a. **Blend vs. relationship distinction (setup confusion is real and common):** before treating any datasource as blended, confirm its genuinely a separate datasource object in the workbook, not a Tableau relationship producing a single combined federated datasource (which often shows a caption suffixed with `+`, e.g. `X+`, and surfaces every related tables fields under one `datasource` entry in `list-available-fields`). A true blend means two independent datasource entries exist, and the blend link only becomes visible/active when a worksheet combines fields from both. If a user describes something as blended but `get-datasources` shows only one combined entry, say so plainly before proceeding — dont silently document it as a blend when its actually a relationship model (see Multi-table rule #7 for that case instead).
 5. If the user names a subset (just the calcs, only measures), scope accordingly and note which phases to skip:
    - just calcs → run Phases 1-2-3 only, skip Phases 4-5. Assemble output with Calc and Parameter sections only.
    - only measures → run Phases 1-4-5, skip Phase 2-3 calc extraction for non-measure calcs.
@@ -86,7 +86,7 @@ Generate a field-level metric dictionary (markdown/text file) from a connected T
 For each calc found in Phase 1:
 
 1. **Primary path:** use the `formula` field already returned by `list-available-fields` — no extra tool call needed. This covers the common case (verified: e.g. `SUM([Profit])/SUM([Sales])`, `IF [Parameters].[...] = "Sales" THEN ... END`).
-2. **Fallback only** if `formula` is missing/blank for a calc: call `get-worksheet-xml` on a sheet that uses it and extract the calc definition from there. If still unreadable, record: Formula not extractable via current tools — flagged for manual inspection.
+2. **Fallback only** if `formula` is missing/blank for a calc: call `get-xml` (`kind: worksheet`) on a sheet that uses it and extract the calc definition from there. If still unreadable, record: Formula not extractable via current tools — flagged for manual inspection.
 3. From the formula text, identify: referenced fields/calcs (dependencies), calc type (basic / LOD FIXED-INCLUDE-EXCLUDE / table calc / string / date / conditional), and any `[Parameters].` references.
 4. Write a one-sentence plain-English explanation, avoiding jargon where possible.
 5. Build the dependency chain: which other calcs reference this one (scan all calc formulas for this calcs name/caption).
@@ -112,7 +112,7 @@ If no `[Parameters].` reference turns up in any calc formula, state plainly that
 
 For dimensions, date fields, and string measures (skip for calcs already fully described by their formula):
 
-1. Find or create a scratch worksheet. Prefer an existing empty sheet; otherwise call `add-worksheet` and read the new sheet's name from `get-workbook-inventory`.
+1. Find or create a scratch worksheet. Prefer an existing empty sheet; otherwise call `add-worksheet` and read the new sheet's name from `get-sheets`.
 2. Batch up to 5-6 fields at a time onto the scratch sheets Detail encoding via `add-field`.
 3. Call `get-summary-data` once per batch to pull real values.
 4. Record 3-5 representative values per field (for high-cardinality fields: min/max/sample instead of a full list). **Cardinality thresholds (locked):** Low = fewer than 10 distinct values (record full member list), Medium = 10-50 (record full member list unless it makes the entry unreadably long, in which case sample the top 10 by row count plus a total count), High = more than 50 (record 3-5 sample values plus the count only, never attempt a full list).
@@ -121,7 +121,7 @@ For dimensions, date fields, and string measures (skip for calcs already fully d
 7. If a field returns no data (all NULL, disconnected), record No data available and continue — dont fail the whole run.
 8. **When sampling is done, delete the scratch sheet** via `delete-sheet` (skip this if you reused an existing sheet — restore it to its prior field state instead by removing the fields you added).
 
-**Fallback if `add-field`/`get-worksheet-xml` fail:** if `add-field` returns a server/operation error rather than a normal failure, dont retry it repeatedly — that risks stacking calls behind a stuck dialog per Blocking Modal Awareness above. See the hard stop below before reaching for `build-and-apply-worksheet` as a substitute — it is not a safe fallback for a datasource with parameter-referencing calcs.
+**Fallback if `add-field`/`get-xml` (`kind: worksheet`) fail:** if `add-field` returns a server/operation error rather than a normal failure, dont retry it repeatedly — that risks stacking calls behind a stuck dialog per Blocking Modal Awareness above. See the hard stop below before reaching for `build-and-apply-worksheet` as a substitute — it is not a safe fallback for a datasource with parameter-referencing calcs.
 
 **Hard stop: no worksheet-mutation sampling when parameter-referencing calcs exist (confirmed, unresolved corruption risk).** Across three separate test runs, a `build-and-apply-worksheet` call during Phase 4 sampling coincided with an unrelated parameter-referencing calc becoming corrupted in Tableau Studios engine, with no `author-calc` call from this skill in between. Formula-text comparison via `list-available-fields` does **not** reliably detect this — the corrupted calcs formula text can read back character-identical to its healthy state while still being broken in Desktop. Because there is no reliable way to detect or prevent this with the tools available to this skill:
 - If the datasource being documented contains **any** calc referencing a parameter (`[Parameters].[...]` in its formula), do not call `build-and-apply-worksheet`, `add-field`, or any other worksheet-shelf-mutating tool during Phase 4 for that datasource, full stop — no exceptions, no just this one field fallback.
@@ -138,7 +138,7 @@ For dimensions, date fields, and string measures (skip for calcs already fully d
 
 **Skip this phase entirely if the user scoped to just calcs.**
 
-1. From `get-workbook-inventory`s sheet list, check each sheets shelves/encodings to see which fields are placed.
+1. From `get-sheets`s sheet list, check each sheets shelves/encodings to see which fields are placed.
 2. Build Field → [sheets using it].
 3. Flag fields used on 0 sheets (defined but never placed) and fields used on 5+ sheets (core metrics).
 
@@ -157,7 +157,7 @@ For dimensions, date fields, and string measures (skip for calcs already fully d
 
 | Failure | Recovery |
 |---|---|
-| `get-workbook-inventory` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open a workbook with a connected datasource and try again. |
+| `get-sheets` fails or returns no workbook | No workbook is open. Tell the user: No workbook detected — open a workbook with a connected datasource and try again. |
 | `list-available-fields` returns empty | No datasource connected or datasource in error state — report and stop (see Phase 1 early exit). |
 | Calc formula missing from inventory AND from XML fallback | Report the calc exists but formula is not extractable via current tools. Flag for manual inspection. Continue with other fields. |
 | Sample data returns empty for a field | Record No data available. Continue with the rest. |

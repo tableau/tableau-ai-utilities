@@ -293,22 +293,22 @@ Ported from the retired Dashboard Assembler skill. These show what to hand the u
 **Situation:** 4 worksheets built and verified (KPI Sales, KPI Profit, Monthly Trend, Region Bar), no spatial requirements beyond "put them on a dashboard," no filter scoping, no actions.
 
 **Instructions to give:**
-1. Call `get-workbook-inventory` (read-only) to confirm all 4 sheets exist.
+1. Call `get-sheets` (read-only) to confirm all 4 sheets exist.
 2. Tell the user: "Click New Dashboard, then drag each of these sheets onto the canvas in this order: KPI Sales, KPI Profit, Monthly Trend, Region Bar. Then set the dashboard to Fixed size, 1400x900, via the Size dropdown in the Dashboard pane — this alone noticeably improves how the default tiled layout looks."
-3. Report: "Here are the instructions for a 4-sheet dashboard — KPIs first, then the trend chart, then the region bar. Let me know once you've built it and I'll confirm it landed correctly with `get-workbook-inventory`/`list-dashboards`."
+3. Report: "Here are the instructions for a 4-sheet dashboard — KPIs first, then the trend chart, then the region bar. Let me know once you've built it and I'll confirm it landed correctly with `get-sheets`."
 
 ### Example B: Full Manual Assembly Instructions (7 sheets, KPI row, 60/40 split, filters, actions)
 
 **Situation:** DASHBOARD ASSEMBLY SPEC calls for a 1400x900 fixed dashboard, 4 KPIs across the top, a primary trend chart at 60% width on the left, two secondary charts stacked at 40% width on the right, two filters scoped to all sheets, and two dashboard actions.
 
 **Instructions to give (in this order):**
-1. Confirm all 7 sheets exist via `get-workbook-inventory` (read-only).
+1. Confirm all 7 sheets exist via `get-sheets` (read-only).
 2. Container structure: "Build outside-in using placeholders — drop the outer vertical container first, add Blank placeholders for Header/KPI/Body/Footer, then replace each placeholder with the real container." Give exact sizes: Header 70px fixed, KPI row 80px fixed (Distribute Contents Evenly across the 4 KPI tiles), Body fills remaining height and splits into a Left Vertical container (60% width) and Right Vertical container (40% width, itself split 50/50 top-to-bottom).
 3. Worksheet placement: name which sheet goes in which container slot.
 4. Filters: "Add each filter as a Single Value dropdown in the header. Right-click each → Apply to Worksheets → All Using This Data Source (since all 7 sheets share one source) — or Selected Worksheets, listing specific sheets, if sources differ."
 5. Actions: "Dashboard menu → Actions → Add Action" with the exact source sheet, type, target sheet(s), and clearing = "Show All Values" for each action.
 6. Sizing: "Set the dashboard to Fixed, 1400x900."
-7. Report the complete instruction set, then ask the user to confirm once built — verify with `get-workbook-inventory`/`list-dashboards` afterward, but note that filter scope, action wiring, and clipping still need the user's visual confirmation.
+7. Report the complete instruction set, then ask the user to confirm once built — verify with `get-sheets` afterward, but note that filter scope, action wiring, and clipping still need the user's visual confirmation.
 
 ### Example C: Missing Sheet During Assembly Instructions
 

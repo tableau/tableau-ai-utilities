@@ -6,7 +6,7 @@ A read-only advisory skill that orients an author who just opened an unfamiliar 
 
 ## What it does
 
-Reads a live workbook via Studio tools (`list-dashboards`, `list-worksheets`, `list-available-fields`, `get-workbook-inventory`, `get-worksheet-xml` per sheet) and produces one of two outputs. **Orient mode** returns an 8-section summary capped at 500 words, meant to be read in 5 minutes. **Complexity-score mode** returns a per-worksheet ranking with C1-C6 breakdowns and a bucket count (Simple / Moderate / Complex).
+Reads a live workbook via Studio tools (`get-sheets` (`kind: dashboard` or `kind: worksheet`), `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet`) per sheet) and produces one of two outputs. **Orient mode** returns an 8-section summary capped at 500 words, meant to be read in 5 minutes. **Complexity-score mode** returns a per-worksheet ranking with C1-C6 breakdowns and a bucket count (Simple / Moderate / Complex).
 
 The complexity ranking is a prioritization aid, not a quality judgment. A score-10 sheet is often the right design for its question; the score only tells the inheriting author "this one will take longer to read than the simple sheets."
 
@@ -52,7 +52,7 @@ Complexity-score mode:
 - Tableau Studio open with the agent connected
 - A workbook with at least a few sheets. Workbooks under 5 sheets AND under 10 calcs trigger the HC-3 short-circuit (2-sentence summary) rather than the full 8-section orient.
 - If the workbook has 100+ sheets, the skill will ask you to scope the scan before proceeding (full with top-20, scope to a dashboard, scope to sheets scoring 7+, or scope to a filename substring).
-- `get-worksheet-xml` must succeed per sheet for a full C1-C6 score. Sheets whose XML fails to load are included in the ranked list with "unscored" and no fabricated score.
+- `get-xml` (`kind: worksheet`) must succeed per sheet for a full C1-C6 score. Sheets whose XML fails to load are included in the ranked list with "unscored" and no fabricated score.
 
 ## The 6-factor complexity rubric (C1-C6)
 
@@ -144,7 +144,7 @@ Save goes to your Downloads folder by default.
 
 - An 8-section Orient summary at or under 500 words, or a full per-worksheet complexity ranking with C1-C6 breakdowns, depending on which mode fires
 - Honest short-circuit for small workbooks (fewer than 5 sheets AND fewer than 10 calcs): 2 sentences, not 8 sections
-- An honest "Modified date not available in file metadata" statement when `get-workbook-inventory` returns no timestamp
+- An honest "Modified date not available in file metadata" statement when `get-sheets` returns no timestamp
 - A ranked complexity list with hidden sheets sorted to the bottom as a block and visible sheets ordered by score (with within-tie tie-breakers: named-field-count descending, then alphabetical)
 - Optional `.md` or `.txt` save to the Downloads folder
 
@@ -158,14 +158,14 @@ Save goes to your Downloads folder by default.
 - Complex sheets are not "bad" sheets. The output never renders a quality judgment on a complex sheet per HC-8. Interpretive-judgment requests ("is this workbook good or bad") are refused and converted to structural output.
 - The skill does not guess at business purpose beyond what the shelf composition shows. "Answers X" phrases are structural, not interpretive. If you want business context folded into the headline, provide it and the skill will re-emit.
 - 100+ sheet workbooks require you to pick a scope before scanning. The skill does not scan 100+ sheets silently.
-- `get-worksheet-xml` failures on individual sheets degrade gracefully: the failed sheet appears in the ranked list with "unscored (XML did not load)" and no fabricated score; the top-of-output announces "[N] of [M] sheets scored."
+- `get-xml` (`kind: worksheet`) failures on individual sheets degrade gracefully: the failed sheet appears in the ranked list with "unscored (XML did not load)" and no fabricated score; the top-of-output announces "[N] of [M] sheets scored."
 
 ## Troubleshooting
 
 - **"No workbook open."** The skill does not refuse. It offers to walk through `complexity-rubric.md` and `triage-output-template.md` as reading reference until a workbook is open.
 - **"My workbook has 0 worksheets."** The skill short-circuits with a 1-sentence message and offers to walk through the output template format in advance.
 - **"My workbook is small (fewer than 5 sheets, fewer than 10 calcs)."** The HC-3 short-circuit fires: 2-sentence summary, no full 8-section orient. This is correct behavior for a trivial workbook; it is not a bug or a "clean" verdict.
-- **"The modified date is missing from the headline."** HC-6 held: `get-workbook-inventory` returned no timestamp (common for local .twb files that have never been published to Server). The absence is stated plainly rather than fabricated.
+- **"The modified date is missing from the headline."** HC-6 held: `get-sheets` returned no timestamp (common for local .twb files that have never been published to Server). The absence is stated plainly rather than fabricated.
 - **"The complexity top-10 does not match my gut sense of complex."** The rubric is structural (fields, nesting, LODs, filters, cross-DS, marks), not interpretive. If a sheet feels complex to read but scores low, that is often because the complexity is in the dashboard composition or in the author's naming, not in the shelf structure. Run data-scribe or calc-documenter for the deeper layer.
 - Say "complexity for Overview" and the skill emits the top-3 scoring sheets contained in that dashboard.
 - **"The skill refused to say whether a complex sheet is bad."** HC-8 held: complexity is prioritization, not quality judgment. A score-10 sheet is often the right design for its question. The skill will not render evaluative framing on any sheet.

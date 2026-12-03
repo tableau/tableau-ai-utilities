@@ -161,7 +161,7 @@ Workbook has 3 visible dashboards and 2 hidden dashboards (Draft Metrics, Deprec
 **Edge cases:**
 - No device-layout XML declared (workbook uses default responsive behavior). Rule clears; not fired.
 - Device-layout XML present but `auto-generated='true'`. Treated the same as "not declared" — rule clears; not fired. This is the common case for most dashboards and must not be flagged.
-- Device-layout XML unreadable `get-dashboard-xml` reliability gap, on a non-auto-generated layout. Emit `"unable to determine"` sentinel per HC#5.
+- Device-layout XML unreadable `get-xml` (`kind: dashboard`) reliability gap, on a non-auto-generated layout. Emit `"unable to determine"` sentinel per HC#5.
 - Device-layout explicitly matches desktop (same tab order). Rule clears; not fired.
 - Device-layout intentionally reorders (e.g., putting Alerts first on phone for critical-notification workflow), and is not auto-generated. User can dismiss; Warning-tier reflects that the mismatch is worth surfacing but may be intentional.
 

@@ -50,7 +50,7 @@ Compares against exactly one baseline. Multi-snapshot history ("show me changes 
 ## What you'll need
 
 - Tableau Studio with the workbook open and the datasource connected
-- The MCP tools Workbook Auditor uses: `get-workbook-inventory`, `list-workbook-datasources`, `list-available-fields` (verbosity: full), `list-worksheets`, `list-dashboards`, `get-worksheet-xml` (fallback for missing formulas, capped at 5 calcs per run), `Read`, `Write`
+- The MCP tools Workbook Auditor uses: `get-sheets`, `get-datasources`, `list-available-fields` (verbosity: full), `get-sheets` (`kind: worksheet` or `kind: dashboard`), `get-xml` (`kind: worksheet`; fallback for missing formulas, capped at 5 calcs per run), `Read`, `Write`
 - A saved workbook so the snapshot writes next to it. If the workbook path resolves inside a temp directory (matched against a locked list of temp-path substrings: `\Temp\`, `/Temp/`, `AppData\Local\Temp`, `TableauTemp`, `AppData\Local\Tableau\Tableau\Caches`, `%TMP%`, `%TEMP%`), Workbook Auditor asks where to save instead.
 - On the first run against a workbook, no prior snapshot exists. Workbook Auditor tells you plainly, writes the baseline, and stops there. Future runs diff against it.
 
@@ -138,7 +138,7 @@ The `-- documented as: "..."` lines come from the context enrichment step: Workb
 - **Parameters, Sets, and Hierarchies may be invisible.** `list-available-fields` doesn't reliably surface parameters (unless referenced in a calc formula), sets, or hierarchies. Workbook Auditor states this rather than reporting "no changes" with false confidence when the user asks about them specifically.
 - **`hidden` flag and `connection_type` are best-effort.** Not empirically verified as returned by any tool in this session. Recorded as `null`/`"unknown"` if missing, and never reported as a change on a null-vs-value flip alone.
 - **Whole-workbook mode compares four top-level counts plus per-dashboard membership lists.** If all counts match and all membership lists match, Workbook Auditor reports "No changes detected" and stops (unless you specifically asked about a rename — counts alone can't rule out a rename, so rename-detection runs even on unchanged counts).
-- **`get-worksheet-xml` 500s on dashboard-bound sheets.** Known platform gap. Workbook Auditor caps its use of `get-worksheet-xml` at 5 calcs per run and reports the excess as "formula not extractable this run."
+- **`get-xml` (`kind: worksheet`) 500s on dashboard-bound sheets.** Known platform gap. Workbook Auditor caps its use of `get-xml` (`kind: worksheet`) at 5 calcs per run and reports the excess as "formula not extractable this run."
 - **No workbook mutations.** Every run writes only a snapshot file. Never touches a calc, field, sheet, or dashboard.
 
 ## Troubleshooting
@@ -146,7 +146,7 @@ The `-- documented as: "..."` lines come from the context enrichment step: Workb
 - **"It said this is the first run but I know I ran it before."** Snapshot files live next to the workbook. If the workbook was moved or renamed, or if the snapshot was written into a temp directory, the baseline is elsewhere. Point Workbook Auditor at the snapshot path explicitly if you know where it went.
 - **"It flagged a formula change but I didn't touch the logic."** Textual diff. Whitespace, reordered branches, or reformatting all show as "changed." Compare in Desktop's calc editor to confirm intent — Workbook Auditor doesn't claim behavior changed.
 - **"It missed a rename."** The rename inference requires same `dataType`, `role`, AND whitespace-normalized formula text match. If any of those differ, Workbook Auditor reports separate removal and addition rather than guessing. Rename a field AND change its type or logic and Workbook Auditor can't distinguish that from a coincidental drop + create.
-- **"A dashboard-bound worksheet is missing from the diff."** `get-worksheet-xml` returned an error (documented reliability gap on dashboard-bound sheets). Workbook Auditor notes "not checked (tool reliability gap)" for those sheets rather than assuming they're unchanged.
+- **"A dashboard-bound worksheet is missing from the diff."** `get-xml` (`kind: worksheet`) returned an error (documented reliability gap on dashboard-bound sheets). Workbook Auditor notes "not checked (tool reliability gap)" for those sheets rather than assuming they're unchanged.
 - **"Snapshot file failed to parse."** Corrupted JSON. Workbook Auditor treats the run as a fresh baseline and tells you plainly rather than attempting partial recovery.
 - **"It won't write to my chosen location."** Path unwritable. Workbook Auditor asks for an alternate. If the path resolved inside a temp folder, that's the temp-path guard — Workbook Auditor asks proactively rather than defaulting to a temp write.
 - **"I want history across three snapshots."** Out of scope. Save named copies of snapshot files between runs (`snapshot_2026-09-01.json`, `snapshot_2026-09-08.json`) and diff them manually or with a separate tool. Workbook Auditor's mechanism is current-vs-one-baseline only.

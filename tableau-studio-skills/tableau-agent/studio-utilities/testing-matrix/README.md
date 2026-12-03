@@ -47,7 +47,7 @@ Capped at 20-25 prompts across 5-8 sequences, 4-hour total tester budget. If the
 - The target skill's SKILL.md accessible (either as a folder path or pasted directly)
 - Tableau Studio with the agent active
 - A workbook to test against — Superstore by default, or one you already own. Testing Matrix asks which before Phase 0 begins.
-- The MCP tools Testing Matrix uses: `Read`, `Write`, `Edit`, and occasionally `get-workbook-inventory` / `list-worksheets` / `list-dashboards` for fixture-shape verification
+- The MCP tools Testing Matrix uses: `Read`, `Write`, `Edit`, and occasionally `get-sheets` for fixture-shape verification
 - A Downloads folder (or a location you specify) writable for the two output files
 - Ideally, a skill-grader-desktop report from earlier in the session. If present, Testing Matrix orders sequences by weighted-criteria score (lowest first) so the time budget hits the weakest surface.
 

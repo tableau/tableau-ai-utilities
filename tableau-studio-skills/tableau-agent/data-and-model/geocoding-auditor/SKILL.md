@@ -50,7 +50,7 @@ Do NOT trigger on: building a map (`worksheet-builder`); designing a maps intera
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 0 (enumerate DS).
+- `get-datasources` — Phase 0 (enumerate DS).
 - `list-available-fields` (verbosity: full) — Phase 1 (enumerate geographic fields, candidate role-mismatch surfaces).
 - `get-summary-data` — Phase 2 (one sample per field, batched across all applicable checks).
 
@@ -70,7 +70,7 @@ For wide-workbook batching, if enumerating fields across 100+ fields, batch `lis
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm data source via `list-workbook-datasources`. If multi-source, ask which. Refuse per Edge-Case Boundary if zero geographic fields.
+1. **Phase 0 Intake.** Confirm data source via `get-datasources`. If multi-source, ask which. Refuse per Edge-Case Boundary if zero geographic fields.
 2. **Phase 1 Inventory Geographic Fields.** `list-available-fields` (verbosity: full). Enumerate fields with geographic roles + candidate role-mismatch surfaces (fields with geography-suggesting names or datatypes but no role assigned).
 3. **Phase 2 Run Six Checks.** G1 Role Mismatch, G2 High Unmatched Rate, G3 High Ambiguous Rate, G4 Wrong Country Resolution, G5 Missing Hierarchy, G6 Role-vs-Datatype Conflict. Batch `get-summary-data` sampling once per field. Apply HC#8 precedence when multiple hits.
 4. **Phase 3 Severity Ranking.** Apply `skill-expertise/severity_rubric.md`. Sort Critical → Warning → Note → Info. Within severity, sort alphabetically by field name for determinism.

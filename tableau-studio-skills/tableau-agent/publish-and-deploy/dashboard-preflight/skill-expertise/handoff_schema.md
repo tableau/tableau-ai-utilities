@@ -54,7 +54,7 @@ notes: {optional_free_text}
 - **unscanned_checks:** list of catalog rule IDs that could not be evaluated, with reason and notes. Distinct from findings; a check that was evaluated cleanly (no finding) does NOT appear here.
 - **run_metadata.timestamp:** ISO-8601 timestamp of report delivery.
 - **run_metadata.tool_failures:** list of Desktop tools that returned errors during the run.
-- **run_metadata.fallback_paths_used:** list of documented fallback paths triggered (e.g., `get-worksheet-xml-fallback-to-list-available-fields`).
+- **run_metadata.fallback_paths_used:** list of documented fallback paths triggered (e.g., `get-xml-fallback-to-list-available-fields`).
 - **handoff_ready:** `true` if the report is complete and downstream skills can consume it. `false` if there are unrecoverable gaps.
 - **handoff_block_reason:** required when `handoff_ready: false`. Concise reason string.
 - **notes:** optional free-text for reporter comments.

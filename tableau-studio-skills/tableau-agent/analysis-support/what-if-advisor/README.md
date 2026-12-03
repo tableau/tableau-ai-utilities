@@ -8,7 +8,7 @@ A read-only advisory skill that reads your what-if question, maps it to a locked
 
 Takes your natural-language what-if question and classifies it against a 9-rule mapping into one of six locked W-mechanisms (W1-W6) or into one of three honest-limitation paths (parameter-only, Monte Carlo, predictive). Returns the mechanism recommendation, numbered Desktop steps, and a caveat section stating what the analysis does and does not prove. You own execution; the skill never mutates the workbook.
 
-Two output paths. **Verified-fit path** reads the named target sheet via `get-worksheet-xml` to confirm prerequisites (continuous axis for W1/W2, time dimension on Columns for W3, continuous measure for W5) before emitting the recommendation. **General-recommendation path** proceeds on your question wording alone when you want a mechanism-level answer first; prerequisites are announced as unverified and you confirm fit before executing.
+Two output paths. **Verified-fit path** reads the named target sheet via `get-xml` (`kind: worksheet`) to confirm prerequisites (continuous axis for W1/W2, time dimension on Columns for W3, continuous measure for W5) before emitting the recommendation. **General-recommendation path** proceeds on your question wording alone when you want a mechanism-level answer first; prerequisites are announced as unverified and you confirm fit before executing.
 
 Pairs with calc-writer (W6 scenario calc authoring), calc-debugger (W6 debugging), calc-optimizer (W6 performance), and viz-planner (dashboard redesign around the what-if) as optional downstream routes, each with a manual Desktop fallback.
 
@@ -85,7 +85,7 @@ Full classification rules with example questions and ambiguity handling in `skil
 ```
 What-if question confirmed: "project this sales trend out 6 months."
 Target sheet: Monthly Sales Trend (active). Prerequisites verified
-via get-worksheet-xml: continuous MONTH(Order Date) on Columns,
+via get-xml (kind=worksheet): continuous MONTH(Order Date) on Columns,
 SUM(Sales) on Rows. Time dimension on Columns confirmed.
 
 Classification: W3 trend line extension (projection, not prediction).

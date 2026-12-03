@@ -27,7 +27,7 @@ Save the full dictionary to Downloads? (.md default, .txt option, or skip)
 - Target under 25 lines total.
 - Datasources line always shown.
 - Cycle banner and PARTIAL-EXTRACT banner render only if fired; one line each.
-- Per-datasource TL;DR renders in `list-workbook-datasources` enumeration order per HC#15.
+- Per-datasource TL;DR renders in `get-datasources` enumeration order per HC#15.
 - Top 3 selection locked: sort by used-by count descending, then by sheet count descending, then by calc name ascending; take the first 3. Ties never depend on judgment.
 - Save-file offer is the last line.
 
@@ -162,7 +162,7 @@ run_metadata:
 
 **Cycle Warnings.** Renders only if CD-CYCLE-01 fired. If empty, section omitted entirely.
 
-**Per-datasource sections.** Every datasource renders a section, even those with zero calcs (renders "No calculated fields in this datasource"). Never omit a datasource that appears in `list-workbook-datasources`.
+**Per-datasource sections.** Every datasource renders a section, even those with zero calcs (renders "No calculated fields in this datasource"). Never omit a datasource that appears in `get-datasources`.
 
 **Per-calc entries.** All 5 required dimensions rendered per HC#4. Author caption and annotation preserved verbatim per HC#11. Dependency-order sort per HC#15.
 

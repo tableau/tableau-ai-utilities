@@ -37,7 +37,7 @@ Produce a single-page onepager summarizing a Tableau workbook for a stakeholder 
 
 ## Scope Boundaries
 
-- **IN.** One workbook per run. Read-only. Five-section locked catalog. Opportunistic handoff consumption from `calc_documentation/1`, `data_model_documentation/1`, and `caption_audit_report/1` when in session context. Local-extract fallback via `list-available-fields`, `get-workbook-inventory`, `get-worksheet-xml`, `get-dashboard-xml`. `signal_source` labeled per section (`handoff` or `local_extract`). Handoff staleness detection per HC#15 (portfolio-wide). Two-tier delivery: compact Tier A chat + opt-in Tier B file save as `.md` or `.txt`.
+- **IN.** One workbook per run. Read-only. Five-section locked catalog. Opportunistic handoff consumption from `calc_documentation/1`, `data_model_documentation/1`, and `caption_audit_report/1` when in session context. Local-extract fallback via `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet` or `kind: dashboard`). `signal_source` labeled per section (`handoff` or `local_extract`). Handoff staleness detection per HC#15 (portfolio-wide). Two-tier delivery: compact Tier A chat + opt-in Tier B file save as `.md` or `.txt`.
 - **OUT.** Any workbook mutation. Live-data snapshot (queries for current metric values). Multi-workbook runs. PDF or DOCX output (`.md` and `.txt` only). Rewriting content the author declared (author caption preserved verbatim per HC#5).
 
 ## The 5-Section Onepager Catalog (Locked)
@@ -48,8 +48,8 @@ Every section is populated from upstream handoff, local extract, or an empty-sta
 |---|---|---|---|
 | 1 | What this workbook shows | Workbook-level author caption (if present), else local-extract dashboard-title aggregation | Yes |
 | 2 | Key metrics defined | `calc_documentation/1` handoff → top 5 most-referenced calcs. Local-extract fallback: `list-available-fields` on primary datasource. | Yes |
-| 3 | Data sources used | `data_model_documentation/1` handoff → per-DS summary with row count and relationship shape. Local-extract fallback: `get-workbook-inventory` datasource enumeration. | Yes |
-| 4 | Dashboards included | `caption_audit_report/1` handoff → dashboard names with title/caption presence flags. Local-extract fallback: `get-workbook-inventory` dashboard enumeration. | Yes |
+| 3 | Data sources used | `data_model_documentation/1` handoff → per-DS summary with row count and relationship shape. Local-extract fallback: `get-sheets` datasource enumeration. | Yes |
+| 4 | Dashboards included | `caption_audit_report/1` handoff → dashboard names with title/caption presence flags. Local-extract fallback: `get-sheets` dashboard enumeration. | Yes |
 | 5 | Known limitations | Workbook-level author caption Known limitations: section (if declared), else empty-state prose (No known limitations documented in workbook caption.) | Yes |
 
 **No section omitted.** If a section cant be populated with real evidence, the skill renders an empty-state prose fallback rather than skipping the section per HC#5 and HC#6.
@@ -58,13 +58,13 @@ Every section is populated from upstream handoff, local extract, or an empty-sta
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. When local-extract falls back to `list-available-fields` (Section 2) and that call returns empty on a connected-but-broken datasource, retry once, then render Section 2 as Metric definitions could not be read this run (tool error) with `signal_source: empty_state` and reason `read_failed`. Never use the No calcs defined prose for a read failure.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. If the call fails, returns no workbook, or the session is disconnected, stop and tell the user to confirm Tableau Studio is open with a workbook loaded — do not proceed to Phase 1 on an empty or failed inventory read. Ensure one workbook per run per HC#2. When local-extract falls back to `list-available-fields` (Section 2) and that call returns empty on a connected-but-broken datasource, retry once, then render Section 2 as Metric definitions could not be read this run (tool error) with `signal_source: empty_state` and reason `read_failed`. Never use the No calcs defined prose for a read failure.
 - **Phase 1 Handoff Discovery.** Check session context for three upstream handoffs: `calc_documentation/1`, `data_model_documentation/1`, `caption_audit_report/1`. For each, verify workbook-fingerprint match against current state per HC#15 staleness detection. Populate `handoffs_available[]` with fresh handoffs; log stale or missing handoffs in `handoffs_missing[]`.
 - **Phase 2 Section Population (numbered checklist).**
-  1. Section 1 (What this workbook shows): read workbook caption via `get-workbook-inventory` (if the XML exposes it). If empty, aggregate dashboard titles from `get-dashboard-xml` across all dashboards — issue these as one batched pass over the dashboard list rather than one call per dashboard, and reuse the same batch for Section 4s dashboard enumeration instead of re-reading.
+  1. Section 1 (What this workbook shows): read workbook caption via `get-sheets` (if the XML exposes it). If empty, aggregate dashboard titles from `get-xml` (`kind: dashboard`) across all dashboards — issue these as one batched pass over the dashboard list rather than one call per dashboard, and reuse the same batch for Section 4s dashboard enumeration instead of re-reading.
   2. Section 2 (Key metrics): if `calc_documentation/1` handoff is fresh, extract top 5 most-referenced calcs from the reference graph. If missing/stale, local-extract the primary datasources calc list via `list-available-fields` and rank by name-recency (weaker signal, labeled clearly).
-  3. Section 3 (Data sources): if `data_model_documentation/1` handoff is fresh, extract per-DS summary. If missing/stale, local-extract from `get-workbook-inventory` datasource enumeration with `row_count: unknown` sentinel.
-  4. Section 4 (Dashboards): if `caption_audit_report/1` handoff is fresh, extract dashboard names with title/caption presence flags. If missing/stale, local-extract dashboard names from `get-workbook-inventory` with `title_present: unknown` sentinels.
+  3. Section 3 (Data sources): if `data_model_documentation/1` handoff is fresh, extract per-DS summary. If missing/stale, local-extract from `get-sheets` datasource enumeration with `row_count: unknown` sentinel.
+  4. Section 4 (Dashboards): if `caption_audit_report/1` handoff is fresh, extract dashboard names with title/caption presence flags. If missing/stale, local-extract dashboard names from `get-sheets` with `title_present: unknown` sentinels.
   5. Section 5 (Known limitations): parse workbook caption for a Known limitations: or Limitations: section. If absent, render empty-state prose.
 - **Phase 3 Signal-Source Attribution.** For each section, populate `signal_source: handoff | local_extract | empty_state`. HC#5 requires transparent attribution; user must be able to tell where each fact came from.
 - **Phase 4 Validate.** Run the 4-check V-gate: section coverage, signal-source attribution, ordering determinism, handoff completeness.
@@ -208,8 +208,8 @@ Downstream consumers: `publish-readiness` (post-summary pre-publish sweep), `wor
 
 - **Live-data snapshot out of scope.** Summary is structural, not data-content. Section 2 lists metric definitions; not their current values.
 - Supports `.md` and `.txt` only per HC#15.
-- **Workbook-level author caption may not be exposed by all `get-workbook-inventory` implementations** in this environment. Section 1 falls back to dashboard-title aggregation if the caption is empty or unreadable.
-- **`get-worksheet-xml` reliability gap on dashboard-bound sheets**. Section 4 dashboard enumeration may hit unreadable dashboards; skill emits `unknown` sentinel for those dashboards per HC#5.
+- **Workbook-level author caption may not be exposed by all `get-sheets` implementations** in this environment. Section 1 falls back to dashboard-title aggregation if the caption is empty or unreadable.
+- **`get-xml` (`kind: worksheet`) reliability gap on dashboard-bound sheets**. Section 4 dashboard enumeration may hit unreadable dashboards; skill emits `unknown` sentinel for those dashboards per HC#5.
 - **DPC-style aspect-ratio and orientation properties are out of scope.** Section 4 lists dashboards by name and caption presence; layout details defer to `dashboard-print-check`.
 - **`resolve-field` case-sensitivity concern** (a known platform gap, shared with calc-family skills). Section 2 metric-ranking uses handoff data preferentially to avoid triggering this gap.
 

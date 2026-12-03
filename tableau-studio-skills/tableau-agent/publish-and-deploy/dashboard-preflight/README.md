@@ -52,7 +52,7 @@ Emits `dashboard_preflight_report/1` per the locked schema in `skill-expertise/h
 ## Known Limitations
 
 - One dashboard per run. Batching is refused.
-- `get-worksheet-xml` reliability on dashboard-bound populated sheets can cause partial UNSCANNED findings. Fallback to `list-available-fields` + dashboard-XML hints.
+- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets can cause partial UNSCANNED findings. Fallback to `list-available-fields` + dashboard-XML hints.
 - Cannot verify visual pixel-level alignment. Sees coordinates, not rendered output.
 - Cannot simulate interaction firing (use interaction-validator for that).
 

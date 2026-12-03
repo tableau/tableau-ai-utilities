@@ -82,7 +82,7 @@ Save full onepager to file? (.md or .txt)
 
 - Live-data snapshot out of scope. Section 2 lists metric definitions, not their current values.
 - Supports `.md` and `.txt` only.
-- Workbook-level author caption may not be exposed by all `get-workbook-inventory` implementations; falls back to dashboard-title aggregation.
+- Workbook-level author caption may not be exposed by all `get-sheets` implementations; falls back to dashboard-title aggregation.
 - Data-model handoff is one-datasource-per-run. Multi-DS workbooks get partial handoff coverage plus local-extract fallback for uncovered DSes; the skill labels this transparently.
 - `list-available-fields` doesn't surface the Desktop Description field (platform gap), so calc descriptions from Section 2 rely on handoff data preferentially.
 

@@ -92,15 +92,15 @@ If image aspect ratio is taller than 2:1, Domain 7 scoring depends on seeing the
 
 ## XML Context Sharpening
 
-When workbook is open and `get-dashboard-xml` / `get-worksheet-xml` are available:
+When workbook is open and `get-xml` (`kind: dashboard` or `kind: worksheet`) are available:
 
 - Cross-reference visible filter controls against declared filter actions.
 - Detect parameter references in calc formulas (via `list-available-fields`).
 - Detect dynamic-zone-visibility bindings.
 
-Note that action-configuration XML is partially unreliable (`get-dashboard-xml` action-block gap). If action-config is unavailable, score from image signals only and note the limitation in the rationale.
+Note that action-configuration XML is partially unreliable (`get-xml` (`kind: dashboard`) action-block gap). If action-config is unavailable, score from image signals only and note the limitation in the rationale.
 
-`get-worksheet-xml` has also been observed failing with a 500 error on worksheets already placed on a dashboard. If it fails, fall back to image-only signals for that worksheet and note the limitation in the rationale rather than retrying indefinitely.
+`get-xml` (`kind: worksheet`) has also been observed failing with a 500 error on worksheets already placed on a dashboard. If it fails, fall back to image-only signals for that worksheet and note the limitation in the rationale rather than retrying indefinitely.
 
 ## Handoff Payload for Fixes
 

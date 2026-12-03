@@ -42,7 +42,7 @@ Pairs with worksheet-cleanup (orphan and empty sheets), publish-readiness (unuse
 - Tableau Studio open with the agent connected
 - A workbook with at least 2 worksheets (clusters require minimum 2 members by definition; a workbook with only 1 worksheet triggers reading-reference mode rather than a false "clean" verdict)
 - If the workbook has 50+ worksheets, the skill will ask you to scope the scan before proceeding (full scan, scope to one dashboard, scope to a filename substring, or Spot-check mode)
-- Each contained worksheet is read via `get-worksheet-xml` for shelf-level signatures. The scan does not require you to activate sheets one-by-one; the skill iterates automatically.
+- Each contained worksheet is read via `get-xml` (`kind: worksheet`) for shelf-level signatures. The scan does not require you to activate sheets one-by-one; the skill iterates automatically.
 
 ## The 5-cluster catalog (A-E)
 
@@ -109,13 +109,13 @@ Save goes to your Downloads folder by default.
 
 - Read-only. The skill does not modify the workbook. All output is text.
 - Clusters require at least 2 members by definition. A workbook with only 1 worksheet triggers reading-reference mode rather than a false "clean" verdict.
-- Field signatures live in `get-worksheet-xml` per worksheet. The scan iterates automatically; the skill does not use `get-dashboard-xml` for signature extraction because that tool returns zone layout only.
+- Field signatures live in `get-xml` (`kind: worksheet`) per worksheet. The scan iterates automatically; the skill does not use `get-xml` (`kind: dashboard`) for signature extraction because that tool returns zone layout only.
 - Cross-datasource false-positive guard: if two sheets have identical shelf signatures but their fields come from different datasources, they are not reported as a cluster. V7 of the Validation Gate enforces this.
 - The current scan works regardless of which dashboards the members are on; to compare sheets across different dashboards specifically, use Spot-check mode.
 - The current scan includes dashboard-less sheets with a flag.
 - Intentional-variant declarations are session-scoped. If a cluster is intentional (small-multiples pattern, A/B test), declaring it drops the finding for that scan only. Future scans will re-flag unless the pattern is addressed structurally.
 - 50+ worksheet workbooks trigger a scope-pick confirmation before scanning to prevent noisy output.
-- `get-workbook-inventory` modified-date metadata is unavailable in practice, so when the author declines to pick Spot-check targets, the skill defaults to the first two sheets in `list-worksheets` order rather than the two most-recently-modified.
+- `get-sheets` modified-date metadata is unavailable in practice, so when the author declines to pick Spot-check targets, the skill defaults to the first two sheets in `get-sheets` (`kind: worksheet`) order rather than the two most-recently-modified.
 
 ## Troubleshooting
 

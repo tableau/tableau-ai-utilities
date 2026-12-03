@@ -14,7 +14,7 @@ Locked reference file for worksheet-cleanup's 8-rule cleanup catalog. Cited by H
 ## WC-ORPHAN-01: Orphaned Scratch Sheet
 
 **Severity:** Warning
-**Detection:** `get-workbook-inventory` returns worksheet with `dashboard_placements: []` (zero placements) AND worksheet is not `hidden: true`.
+**Detection:** `get-sheets` returns worksheet with `dashboard_placements: []` (zero placements) AND worksheet is not `hidden: true`.
 
 **Evidence pattern:** `worksheet_name: "..."; dashboard_placements: []; hidden: false`.
 
@@ -50,14 +50,14 @@ Superstore has a worksheet `Old-Analysis-Q2` marked hidden, not on any dashboard
 ## WC-EMPTY-03: Empty Shelves
 
 **Severity:** Warning
-**Detection:** `get-worksheet-xml` returns worksheet with all mark-shelf placements empty: no fields on Rows, Columns, Text, Detail, Color, Size, Shape, Tooltip, Label, or Filter shelves. Parameter-only placements are excluded from the empty check.
+**Detection:** `get-xml` (`kind: worksheet`) returns worksheet with all mark-shelf placements empty: no fields on Rows, Columns, Text, Detail, Color, Size, Shape, Tooltip, Label, or Filter shelves. Parameter-only placements are excluded from the empty check.
 
 **Evidence pattern:** `worksheet_name: "..."; shelves: {rows: [], columns: [], marks: {detail: [], color: [], ...}, filters: []}`.
 
 **Edge cases:**
 - Worksheet with a parameter dragged onto Filter shelf but no measures/dimensions → does NOT fire WC-EMPTY-03 (parameter-only placement).
 - Worksheet with a hidden field on Detail → fires WC-EMPTY-03 (hidden fields don't count as active placements for this rule).
-- `get-worksheet-xml` reliability gap on dashboard-bound sheets → skill emits `"unable to determine"` sentinel for WC-EMPTY-03 per HC#5. No false positive.
+- `get-xml` (`kind: worksheet`) reliability gap on dashboard-bound sheets → skill emits `"unable to determine"` sentinel for WC-EMPTY-03 per HC#5. No false positive.
 
 **Worked example:**
 

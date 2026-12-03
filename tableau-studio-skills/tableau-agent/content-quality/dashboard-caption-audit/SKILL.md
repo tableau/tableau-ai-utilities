@@ -74,11 +74,11 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. If not open, ask user to open it. Enumerate every dashboard via `list-dashboards`; enumerate every worksheet on each dashboard via `get-dashboard-xml`. Ask which dashboard(s) to audit only if the workbook has 10+ dashboards (default: all).
-- **Phase 1 Inventory.** For each dashboard: read `get-dashboard-xml` for title/caption XML and text-object elements. For each worksheet on the dashboard: read `get-worksheet-xml` for title/caption XML. Batch by dashboard per HC#5 (10 sheets per parallel `get-worksheet-xml` call, sequence remaining).
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. If not open, ask user to open it. Enumerate every dashboard via `get-sheets` (`kind: dashboard`); enumerate every worksheet on each dashboard via `get-xml` (`kind: dashboard`). Ask which dashboard(s) to audit only if the workbook has 10+ dashboards (default: all).
+- **Phase 1 Inventory.** For each dashboard: read `get-xml` (`kind: dashboard`) for title/caption XML and text-object elements. For each worksheet on the dashboard: read `get-xml` (`kind: worksheet`) for title/caption XML. Batch by dashboard per HC#5 (10 sheets per parallel `get-xml` (`kind: worksheet`) call, sequence remaining).
 - **Phase 2 Detect Completeness.** Apply the 8-rule catalog to every dashboard, worksheet, and text object. Every failing element gets its own finding record (do not collapse multiple worksheet-level failures under one rule into a single finding) — a dashboard with 3 worksheets missing titles reports 3 DC-WS-TITLE-03 findings, one per worksheet, matching the per-element counts shown in the Tier A/B templates. Do not fabricate findings; every rule fire cites specific XML evidence.
 - **Phase 3 Assemble Report.** Group findings by dashboard (primary) then by severity (Warning → Info). Every finding includes a Desktop-fix instruction. Report shape follows `skill-expertise/report_template.md`.
-- **Phase 4 Deliver Tier A.** Compact chat summary: one-line TL;DR per dashboard, then top 3 recommendations across the workbook, then file-save offer. If the workbook has more than 8 dashboards, render TL;DR lines for the first 8 in enumeration order and collapse the remainder into a single `+ {N} more (see full report)` line; Tier B always renders every dashboard regardless of this collapse. Top-3 selection is locked (HC#14): sort all findings by severity (Warning before Info), then by dashboard enumeration order (as returned by `list-dashboards`), then by rule ID ascending (`DC-TITLE-01` before `DC-DEFAULT-NAME-06`, etc.); take the first 3. Ties never depend on judgment.
+- **Phase 4 Deliver Tier A.** Compact chat summary: one-line TL;DR per dashboard, then top 3 recommendations across the workbook, then file-save offer. If the workbook has more than 8 dashboards, render TL;DR lines for the first 8 in enumeration order and collapse the remainder into a single `+ {N} more (see full report)` line; Tier B always renders every dashboard regardless of this collapse. Top-3 selection is locked (HC#14): sort all findings by severity (Warning before Info), then by dashboard enumeration order (as returned by `get-sheets` (`kind: dashboard`)), then by rule ID ascending (`DC-TITLE-01` before `DC-DEFAULT-NAME-06`, etc.); take the first 3. Ties never depend on judgment.
 - **Phase 5 Deliver Tier B (opt-in).** Full findings written to Downloads as `.md` (default) or `.txt` only after user confirms path.
 
 ## Hard Constraints
@@ -91,7 +91,7 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
 
 **HC#4 Locked catalog.** Every finding cites one of the 8 rule IDs. No fabricated rules. No severity reassignment mid-run.
 
-**HC#5 Batching cap.** `get-worksheet-xml` batches capped at 10 sheets per parallel call regardless of workbook size; sequence remaining sheets in additional batches.
+**HC#5 Batching cap.** `get-xml` (`kind: worksheet`) batches capped at 10 sheets per parallel call regardless of workbook size; sequence remaining sheets in additional batches.
 
 **HC#6 Never auto-invoke another skill.** Adjacent-skill routing (desktop-spellcheck for spelling, viz-critique-pro-studio for tooltip content) is an opt-in handoff. Skill emits the payload; user invokes downstream.
 
@@ -99,7 +99,7 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
 
 **HC#8 Refuse to fabricate.** V-gate refuses fabricated findings or missing rule citations.
 
-**HC#9 Partial-info handling.** If `get-dashboard-xml` returns partial results (per a known reliability gap), flag UNSCANNED for that dashboard with reason; do not proceed with incomplete evidence.
+**HC#9 Partial-info handling.** If `get-xml` (`kind: dashboard`) returns partial results (per a known reliability gap), flag UNSCANNED for that dashboard with reason; do not proceed with incomplete evidence.
 
 **HC#10 Adjacent-skill routing.** Text-copy quality → `desktop-spellcheck`. Tooltip content → `viz-critique-pro-studio`. Localization → `i18n-scanner`. Format drift on caption fonts → `format-drift-scanner`.
 
@@ -109,9 +109,9 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
 
 **HC#13 Guide the user actively.** Silence during evaluation is a defect. Announce per-dashboard progress on 5+ dashboard runs.
 
-**HC#14 Top-3 selection locked.** Sort by severity (Warning → Info), then dashboard enumeration order (as returned by `list-dashboards`), then rule ID ascending. Never pick top 3 by subjective importance.
+**HC#14 Top-3 selection locked.** Sort by severity (Warning → Info), then dashboard enumeration order (as returned by `get-sheets` (`kind: dashboard`)), then rule ID ascending. Never pick top 3 by subjective importance.
 
-**HC#15 Per-dashboard TL;DR ordering locked.** Per-dashboard TL;DR lines render in `list-dashboards` enumeration order. Never sorted by finding count, severity mix, or judgment. Fully-labeled dashboards render inline in their enumeration slot as `{Dashboard}: fully labeled`.
+**HC#15 Per-dashboard TL;DR ordering locked.** Per-dashboard TL;DR lines render in `get-sheets` (`kind: dashboard`) enumeration order. Never sorted by finding count, severity mix, or judgment. Fully-labeled dashboards render inline in their enumeration slot as `{Dashboard}: fully labeled`.
 
 ## Two-Tier Delivery
 
@@ -149,18 +149,18 @@ File-save discipline: user opts in, format confirmed, path confirmed (Windows: `
 
 **V1 Rule Coverage.** Every rule ID (DC-TITLE-01 through DC-TITLE-08) evaluated on every applicable element. Empty findings list is a legitimate outcome (workbook fully labeled).
 
-**V2 Evidence Citation.** Every finding cites specific XML evidence from `get-dashboard-xml` or `get-worksheet-xml`. No fabricated findings.
+**V2 Evidence Citation.** Every finding cites specific XML evidence from `get-xml` (`kind: dashboard` or `kind: worksheet`). No fabricated findings.
 
 **V3 Handoff Completeness.** Every field in `caption_audit_report/1` populated per `skill-expertise/handoff_schema.md`.
 
-**V4 Ordering Determinism.** Top-3 recommendations rendered in the HC#14 sort order (severity → dashboard enum order → rule ID ascending). Per-dashboard TL;DR rendered in HC#15 order (`list-dashboards` enumeration). Default-name findings never demoted below Warning per HC#11. Verify the on-wire report matches these ordering rules before delivery.
+**V4 Ordering Determinism.** Top-3 recommendations rendered in the HC#14 sort order (severity → dashboard enum order → rule ID ascending). Per-dashboard TL;DR rendered in HC#15 order (`get-sheets` (`kind: dashboard`) enumeration). Default-name findings never demoted below Warning per HC#11. Verify the on-wire report matches these ordering rules before delivery.
 
 V-gate failure blocks delivery per HC#8.
 
 ## Tool Sequence
 
-- **Phase 0.** `get-workbook-inventory` (never twice per run). `list-dashboards` for enumeration.
-- **Phase 1.** `get-dashboard-xml` per dashboard (batched). `get-worksheet-xml` per worksheet on each dashboard (batched, 10 per parallel call).
+- **Phase 0.** `get-sheets` (never twice per run). `get-sheets` (`kind: dashboard`) for enumeration.
+- **Phase 1.** `get-xml` (`kind: dashboard`) per dashboard (batched). `get-xml` (`kind: worksheet`) per worksheet on each dashboard (batched, 10 per parallel call).
 - **Phase 2-3.** In-memory rule evaluation and report assembly. No tool calls.
 - **Phase 4.** Chat delivery. No tool calls.
 - **Phase 5.** File-write to Downloads only on opt-in per HC#12.
@@ -176,7 +176,7 @@ Emits `caption_audit_report/1` per `skill-expertise/handoff_schema.md`. Consumed
 
 ## Known Limitations
 
-- **`get-worksheet-xml` dashboard-bound-sheet reliability gap**. Some worksheets on dashboards return partial XML. HC#9 flags UNSCANNED rather than fabricating.
+- **`get-xml` (`kind: worksheet`) dashboard-bound-sheet reliability gap**. Some worksheets on dashboards return partial XML. HC#9 flags UNSCANNED rather than fabricating.
 - **Locale variants.** Default-name regex covers English (`Dashboard \d+`, `Sheet \d+`), French (`Tableau de bord \d+`, `Feuille \d+`), Spanish (`Panel \d+`, `Hoja \d+`), and German (`Dashboard \d+`, `Blatt \d+`). Other locales require regex extension.
 - Cannot evaluate caption content quality (spelling, tone, clarity) — routes to desktop-spellcheck and viz-critique-pro-studio.
 - Cannot detect intentionally-hidden titles (right-click > Hide Title). XML shows `<title style=hidden>` regardless of intent; skill treats hidden title as missing per DC-TITLE-01 rule.
@@ -186,9 +186,9 @@ Emits `caption_audit_report/1` per `skill-expertise/handoff_schema.md`. Consumed
 | Failure | Response |
 |---|---|
 | Workbook not open | Ask: Please open the workbook youd like audited. |
-| `get-workbook-inventory` fails | Retry once. If still failing, exit gracefully. |
-| `get-dashboard-xml` returns partial | Flag UNSCANNED for that dashboard per HC#9. |
-| `get-worksheet-xml` returns garbled | Retry once per sheet. If still failing, mark that sheet UNSCANNED. |
+| `get-sheets` fails | Retry once. If still failing, exit gracefully. |
+| `get-xml` (`kind: dashboard`) returns partial | Flag UNSCANNED for that dashboard per HC#9. |
+| `get-xml` (`kind: worksheet`) returns garbled | Retry once per sheet. If still failing, mark that sheet UNSCANNED. |
 | Workbook has 0 dashboards | Exit with No dashboards found; nothing to audit. |
 | Workbook has 10+ dashboards | Ask user to scope; default to all. |
 | User asks to fix captions | Refuse per HC#1. Route to Desktop-manual instructions in the report. |
@@ -259,7 +259,7 @@ Skill: This skill is read-only per HC#1; I cant apply caption changes directly. 
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-workbook-inventory`, `list-dashboards`, `get-dashboard-xml`, `get-worksheet-xml`).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-xml` (`kind: dashboard` or `kind: worksheet`)).
 
 ## Graceful Degradation
 

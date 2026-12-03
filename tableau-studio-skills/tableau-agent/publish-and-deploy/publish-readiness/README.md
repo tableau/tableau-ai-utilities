@@ -49,7 +49,7 @@ Never mutates anything. Every finding ends in a "here's where to find it in Desk
 ## What you'll need
 
 - Tableau Studio with the workbook open
-- The MCP tools Publish Readiness uses: `get-workbook-inventory`, `list-worksheets`, `list-dashboards`, `list-available-fields` (verbosity: full), `list-workbook-datasources`, `get-worksheet-xml` (skipping dashboard-bound sheets per the known reliability gap)
+- The MCP tools Publish Readiness uses: `get-sheets`, `list-available-fields` (verbosity: full), `get-datasources`, `get-xml` (`kind: worksheet`; skipping dashboard-bound sheets per the known reliability gap)
 - For large workbooks (25+ worksheets, 100+ fields, or 10+ dashboards), you'll be asked to scope: full workbook, specific dashboards, or skip a category
 
 ## Example walkthrough
@@ -171,14 +171,14 @@ Want to re-run after cleanup?
 - **Cannot check Server or Cloud settings.** RLS, permissions, refresh schedules, embedded credentials — all Server/Cloud-side, all in the manual checklist.
 - **Cannot delete or rename anything.** Every finding ends in "here's where to find it in Desktop." No `delete-sheet`, no `rename-sheet`, no `author-calc`.
 - **Scratch-sheet detection is heuristic.** Naming patterns (`Sheet 1`, `scratch`, `temp`, `test`, `v2`, `DQ Check`) plus zero dashboard membership. Confidence tier (High/Medium/Low) is stated on every candidate. Never recommends outright deletion.
-- **Dashboard-bound sheets skipped for shelf-content checks** (known `get-worksheet-xml` 500 reliability gap). Publish Readiness notes "not checked" for affected sheets rather than assuming unused.
+- **Dashboard-bound sheets skipped for shelf-content checks** (known `get-xml` (`kind: worksheet`) 500 reliability gap). Publish Readiness notes "not checked" for affected sheets rather than assuming unused.
 - **Sets are invisible to the tools.** Any Set-related finding is out of scope; the manual checklist prompts you to verify Set behavior manually.
 
 ## Troubleshooting
 
 - **"It said COUNTD is a Warning but I need distinct counts."** Warning ≠ don't do it. Warning means it's a publish risk to be aware of. If COUNTD is required for your metric, the recommendation is precomputing where possible, not eliminating the calc.
 - **"An orphan candidate is actually my archive tab."** Working as designed. Orphans are candidates, not delete recommendations. Confidence tiers help you triage; you decide.
-- **"A dashboard-bound sheet was marked 'usage not confirmed'."** `get-worksheet-xml` 500s on those sheets. Publish Readiness never assumes unused when it can't verify usage; it flags the gap and continues.
+- **"A dashboard-bound sheet was marked 'usage not confirmed'."** `get-xml` (`kind: worksheet`) 500s on those sheets. Publish Readiness never assumes unused when it can't verify usage; it flags the gap and continues.
 - **"Publish Readiness declined to delete a sheet I asked it to remove."** Read-only, always. It gave you the exact location in Desktop instead. Delete manually.
 - **"I got 0 Warnings but the score line says 'Address Notes at your discretion.'"** Working as designed. 0 Warnings means no publish risks were detected. Notes are cleanup debt you can defer or address.
 - **"An early-exit shortcut skipped my checklist."** If Publish Readiness returns zero findings across all 7 categories, it skips straight to the score line ("0 Warnings, 0 Notes, 0 Info items. Looks ready.") rather than presenting empty category headers. Genuinely clean workbook.

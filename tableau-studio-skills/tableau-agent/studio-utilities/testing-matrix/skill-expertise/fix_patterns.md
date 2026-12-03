@@ -258,12 +258,12 @@ ADD to Common Mistakes:
 
 **Diagnosis:** The cached worksheet-edit file returned by the first edit cycle goes stale once Tableau's own state moves past it (even from the target skill's own subsequent edits). Reusing that cache path for a second edit cycle in the same run is unreliable.
 
-**Fix:** Do not reuse a scratch worksheet across multiple edit cycles within one run. Create a fresh scratch worksheet for each new field/verification pass, or re-read the worksheet via `get-worksheet-xml` immediately before a second edit rather than trusting a previously-returned cache file path.
+**Fix:** Do not reuse a scratch worksheet across multiple edit cycles within one run. Create a fresh scratch worksheet for each new field/verification pass, or re-read the worksheet via `get-xml` (`kind: worksheet`) immediately before a second edit rather than trusting a previously-returned cache file path.
 
 **Fix snippet:**
 ```
 ADD to any skill's scratch-sheet tool-table row:
-"Reuse a scratch sheet only for a single edit cycle. If a second edit is needed on the same sheet later in the run, re-read it first via get-worksheet-xml, or create a new scratch sheet instead of trusting the earlier cache file."
+"Reuse a scratch sheet only for a single edit cycle. If a second edit is needed on the same sheet later in the run, re-read it first via get-xml (kind=worksheet), or create a new scratch sheet instead of trusting the earlier cache file."
 ```
 
 **Target file:** the calling skill's SKILL.md, wherever it documents scratch-sheet reuse (e.g., the Tools table).

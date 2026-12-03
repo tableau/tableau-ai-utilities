@@ -13,7 +13,7 @@ Every recommendation passes all 3 checks before delivery. Any failure blocks del
 - `supporting_signals` list (non-empty for High and Medium; may include a single weak-signal note for Low).
 - `classification_notes` (required when confidence is Low; explains why the closest match is weak).
 
-**Sentinel values acceptable.** `null` for `classification_notes` when confidence is High or Medium. `"unscanned"` for `confidence` when `get-worksheet-xml` fallback failed and mark type could not be inferred.
+**Sentinel values acceptable.** `null` for `classification_notes` when confidence is High or Medium. `"unscanned"` for `confidence` when `get-xml` (`kind: worksheet`) fallback failed and mark type could not be inferred.
 
 **Fail action.** Re-derive the classification from the taxonomy. If a second run still fails, refuse delivery per HC#8. Never leave the confidence blank.
 

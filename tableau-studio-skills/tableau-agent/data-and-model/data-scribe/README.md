@@ -47,7 +47,7 @@ Calculated fields output in dependency order (leaf calcs first, compound calcs a
 
 - Tableau Studio with the workbook open and the datasource actively connected
 - A saved workbook so Data Scribe can write the dictionary next to it. If the workbook path resolves inside a temp directory (e.g. `AppData\Local\Temp`), you'll be asked where to save instead of defaulting there.
-- The MCP tools Data Scribe uses: `get-workbook-inventory`, `list-available-fields` (verbosity: full), `get-worksheet-xml`, `add-worksheet`, `delete-sheet`, `add-field`, `get-summary-data`, `resolve-field`, `Write`
+- The MCP tools Data Scribe uses: `get-sheets`, `list-available-fields` (verbosity: full), `get-xml` (`kind: worksheet`), `add-worksheet`, `delete-sheet`, `add-field`, `get-summary-data`, `resolve-field`, `Write`
 - File format preference: plain text (`.txt`) or Markdown (`.md`). Data Scribe asks; no silent default.
 
 ## Example walkthrough

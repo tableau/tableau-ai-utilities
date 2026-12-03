@@ -63,7 +63,7 @@ Every explanation includes these four dimensions in this order:
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. Ask user for the calc name if not stated. Resolve via `resolve-field`. If ambiguous across datasources, ask one clarifying question.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. Ask user for the calc name if not stated. Resolve via `resolve-field`. If ambiguous across datasources, ask one clarifying question.
 - **Phase 1 Handoff Check.** Look for `calc_documentation/1` handoff in session context. If present AND references the target calc, use it for Dimension 3 (reference-graph) and Dimension 4 (aggregation classification). Set `handoff_consumed: true`. Otherwise proceed to Phase 2.
 - **Phase 2 Local Extract (if no handoff).** Read formula from `list-available-fields`. Parse formula for field references. Resolve each via `resolve-field`. Classify aggregation via `explanation_patterns.md` precedence rules (same six types as calc-documenter). Build local reference graph by scanning other calcs in the same datasource for references to this calc (used-by list).
 - **Phase 3 Compose Explanation.** For each of the four dimensions, generate 3-5 sentences grounded in the extracted signals. Cite formula substrings, referenced calcs, and pattern names.
@@ -151,13 +151,13 @@ V-gate failure on V1-V4 blocks delivery per HC#8. V5 does not block delivery; it
 
 ## Tool Sequence
 
-- **Phase 0.** `get-workbook-inventory` (never twice per run). `list-available-fields` for calc lookup. `resolve-field` on the target calc name.
+- **Phase 0.** `get-sheets` (never twice per run). `list-available-fields` for calc lookup. `resolve-field` on the target calc name.
 - **Phase 1.** In-memory handoff check. No tool calls.
 - **Phase 2 (if no handoff).** `list-available-fields` on the target datasource for the calcs formula. `resolve-field` per formula reference (batched, 20 per parallel call). For used-by construction: iterate through other calcs in the same datasource and pattern-match for references to the target calc.
 - **Phase 3-4.** In-memory composition and validation. No tool calls.
 - **Phase 5.** Chat delivery. No tool calls unless the user asks to save the explanation.
 
-**Batching rules.** `resolve-field` batches capped at 20 per parallel call (matches calc-documenter HC#5). Never call `get-workbook-inventory` or `list-available-fields` twice per run.
+**Batching rules.** `resolve-field` batches capped at 20 per parallel call (matches calc-documenter HC#5). Never call `get-sheets` or `list-available-fields` twice per run.
 
 **Early-exit condition.** If the calc name doesnt resolve after user disambiguation, exit gracefully with Calc {name} not found in the open workbook. Closest matches: {top 3}. Which one?
 
@@ -185,7 +185,7 @@ Emits `calc_explanation/1` per `skill-expertise/handoff_schema.md`. Consumed by:
 | Calc name not stated | Ask: Which calc would you like explained? Provide the name from your workbook. |
 | Calc name doesnt resolve | List top 3 closest name matches, offer to proceed with one, or exit if user declines. |
 | Calc name ambiguous across datasources | Ask one clarifying question with datasource names. |
-| `get-workbook-inventory` fails | Retry once. If still failing, exit gracefully. |
+| `get-sheets` fails | Retry once. If still failing, exit gracefully. |
 | `list-available-fields` returns partial | Exit with explicit failure per Known Limitations; do not fabricate. |
 | `resolve-field` returns no match for a formula reference | Render as `unresolved: <raw>` in Dimension 3 per HC#9. |
 | Handoff exists but doesnt reference the target calc | Fall back to local extract per HC#12. Note in `signal_source: local_extract`. |
@@ -257,7 +257,7 @@ Skill: No calc named Return Rate in the open workbook. Closest matches: Return R
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-workbook-inventory`, `list-available-fields`, `resolve-field`).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `list-available-fields`, `resolve-field`).
 
 ## Graceful Degradation
 

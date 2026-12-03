@@ -56,11 +56,11 @@ Translates a single calc expression from SQL, Excel, or Power BI DAX into a work
 
 | Tool | Purpose | When to skip |
 |------|---------|--------------|
-| `list-workbook-datasources` | Confirm target data source. Batch with list-available-fields in Phase 0. | Never skip. |
+| `get-datasources` | Confirm target data source. Batch with list-available-fields in Phase 0. | Never skip. |
 | `list-available-fields` | Enumerate fields and types on the target data source. | Never skip. |
 | `resolve-field` | Confirm every source-side field reference has a Tableau counterpart. Batch all resolve calls in one turn — for expressions referencing 10+ fields (wide SUMIFS-style ports), still issue as one batched turn rather than splitting into multiple rounds. | Skip only if the source expression references zero fields. |
 | `author-calc` | Write the translated calc. Name it with the `T:` prefix and 20-character cap. | Never skip. |
-| `add-worksheet`, `rename-sheet` | Create a scratch worksheet for verification, then rename it to a distinct name. Reuse a scratch sheet only for a single edit cycle — if a second edit is needed on the same sheet later in the run, re-read it via `get-worksheet-xml` first, or create a new scratch sheet instead of trusting an earlier cache file (reusing across multiple edit cycles has caused silent field-drops and stale-cache apply rejections). | Skip if a suitable scratch sheet already exists AND no edit has been applied to it yet this run. |
+| `add-worksheet`, `rename-sheet` | Create a scratch worksheet for verification, then rename it to a distinct name. Reuse a scratch sheet only for a single edit cycle — if a second edit is needed on the same sheet later in the run, re-read it via `get-xml` (`kind: worksheet`) first, or create a new scratch sheet instead of trusting an earlier cache file (reusing across multiple edit cycles has caused silent field-drops and stale-cache apply rejections). | Skip if a suitable scratch sheet already exists AND no edit has been applied to it yet this run. |
 | `add-field` | Place the calc for the verification probe (row-level calc on Detail; LOD calc as SUM/ATTR on Text with its dimension on Rows). | Never skip during verification. |
 | `get-summary-data` | Verify the calc produces expected output. | Skip only when the data source is disconnected; in that case output UNVERIFIED and stop. |
 | `Skill` (invoke Calc Optimizer) | Optional Phase 5 handoff to `calc-optimizer` for performance optimization. | Skip if the tester declines the handoff offer. |
@@ -211,15 +211,15 @@ Tester: no thanks, ship as-is.
 
 ### Phase 0 — Intake and Setup
 
-**Batching:** issue list-workbook-datasources and list-available-fields in one turn.
+**Batching:** issue get-datasources and list-available-fields in one turn.
 
 1. Ask the tester:
    - Source dialect: SQL (which vendor), Excel, or DAX?
    - Paste the expression (single expression only).
    - Target data source in the workbook (if multiple exist).
-2. Confirm the target: `list-workbook-datasources`. If multiple, ask which. If one, auto-select.
+2. Confirm the target: `get-datasources`. If multiple, ask which. If one, auto-select.
 3. Check for parameter-referencing calcs on the target data source (scan formulas from `list-available-fields` for `[Parameters].` references). If present, enter parameter-safe mode (see Hard Constraint 2).
-4. Call `get-workbook-inventory` alongside `list-available-fields` to check for a prior `T:`-prefixed calc from an earlier session before assuming the field list alone is sufficient for collision-checking in Phase 3.
+4. Call `get-sheets` alongside `list-available-fields` to check for a prior `T:`-prefixed calc from an earlier session before assuming the field list alone is sufficient for collision-checking in Phase 3.
 5. If the testers stated dialect/vendor isnt one of the covered SQL vendors, Excel, or DAX, ask which vendor it is; if a function has no Translation Rules entry, follow the Source-side function has no Translation Rules entry row in Error Handling rather than guessing.
 
 ### Phase 1 — Parse and Route

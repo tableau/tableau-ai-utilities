@@ -64,7 +64,7 @@ notes: {optional_free_text}
 
 ## What NOT to Render
 
-- Tool names (e.g., `bind-template`, `list-workbook-datasources`). This skill uses no tools; the output stays user-facing.
+- Tool names (e.g., `bind-template`, `get-datasources`). This skill uses no tools; the output stays user-facing.
 - Internal reference-file names or paths.
 - Grader IDs, validation-gate IDs, or hard-constraint IDs.
 - Any language that hedges the recommendation ("this might work," "you could try"). The catalog and rubric are locked; recommendations are definitive within their scope.

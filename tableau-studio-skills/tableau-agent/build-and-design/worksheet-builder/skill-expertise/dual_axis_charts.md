@@ -8,7 +8,7 @@ Putting two different measures on the same shelf (e.g. Rows) via `+` and emittin
 
 ## The actual dual-axis merge marker (discovered by reading back a user-created dual axis)
 
-After the user manually created the dual axis, `get-worksheet-xml` revealed the real signal — NOT in `<panes>`, but in the table-level `<style>`:
+After the user manually created the dual axis, `get-xml` (`kind: worksheet`) revealed the real signal — NOT in `<panes>`, but in the table-level `<style>`:
 
 ```xml
 <style-rule element="axis">
@@ -44,6 +44,6 @@ When a user asks to add a second measure to an existing chart, proactively note 
 
 1. Put both measures on the same shelf: `<rows>([DS].[sum:MeasureA:qk] + [DS].[sum:MeasureB:qk])</rows>`
 2. Emit the confirmed pane structure — see `tactics/viz/pane-structure.md` Test 2 exactly (anchor pane with NO `id`, then `<pane id="1" y-axis-name="MeasureA">`, `<pane id="2" y-axis-name="MeasureB">`). Do not add a redundant third pane or `y-index` — that pattern is for the SAME field placed twice (line+circle overlay), not two different measures.
-3. Apply and verify with `get-worksheet-xml` that the pane structure survived (id numbering, y-axis-name values).
+3. Apply and verify with `get-xml` (`kind: worksheet`) that the pane structure survived (id numbering, y-axis-name values).
 4. Tell the user the pane setup is done and ask them to do the one remaining manual step (Dual Axis merge) in Desktop, OR if they've already done it, read back and confirm the `<encoding type="space">` marker is present.
 5. Before offering Synchronize Axis, check whether the two measures share a comparable unit/scale — advise against it if they don't, per the judgment section above.

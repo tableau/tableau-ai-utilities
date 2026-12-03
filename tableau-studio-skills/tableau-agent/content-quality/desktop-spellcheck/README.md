@@ -44,10 +44,10 @@ Terminology consistency ("Target" vs "Budget", "customer" vs "client") is delibe
 ## What you'll need
 
 - Tableau Studio with the workbook open
-- The MCP tools Desktop Spellcheck uses: `get-worksheet-xml`, `list-available-fields`, `list-workbook-datasources`, `get-workbook-inventory`
+- The MCP tools Desktop Spellcheck uses: `get-xml` (`kind: worksheet`), `list-available-fields`, `get-datasources`, `get-sheets`
 - `skill-expertise/allow-list.txt`, which ships with the skill and is pre-filled with Tableau, Salesforce, and common business terms. Add your own terms to it. If it's missing, a minimal fallback list is used and a warning is printed.
 - **Keep a copy of your added terms before updating the skill.** Installing a new version replaces `skill-expertise/allow-list.txt`; merge your terms back in afterward.
-- For dashboard-bound sheets where `get-worksheet-xml` fails, you'll be asked for the `.twb` or `.twbx` file path so the XML can be parsed directly from disk.
+- For dashboard-bound sheets where `get-xml` (`kind: worksheet`) fails, you'll be asked for the `.twb` or `.twbx` file path so the XML can be parsed directly from disk.
 
 ## Example walkthrough
 
@@ -91,7 +91,7 @@ If you confirm, the full 8-section report (Header, Critical, High, Medium, Low, 
 
 - **Severity scoring by check family, not by feel.** Dictionary miss = Critical. Capitalization drift = High. Typography/whitespace = Medium. Repeated unknown tokens = Low. Locked mapping for reproducibility.
 - **Every finding cites the exact string and exact location.** No invented findings. If Desktop Spellcheck couldn't verify a finding by re-reading the source XML on a spot check, the report gets rebuilt before delivery.
-- **Two-tier extraction.** Tier 1 uses MCP tools. Tier 2 falls back to disk XML parsing when `get-worksheet-xml` fails on a dashboard-bound sheet (documented platform flakiness). Sheets that fail both tiers appear in a "Not Scanned" section, never omitted silently.
+- **Two-tier extraction.** Tier 1 uses MCP tools. Tier 2 falls back to disk XML parsing when `get-xml` (`kind: worksheet`) fails on a dashboard-bound sheet (documented platform flakiness). Sheets that fail both tiers appear in a "Not Scanned" section, never omitted silently.
 - **Early-exit sampling on large workbooks.** For workbooks with more than 40 stakeholder-visible text sources, a fast first pass on the first 5 sheets alphabetically. If it comes back clean, you're asked whether to run the full scan. Prevents 20-minute scans on already-clean workbooks.
 - **Allow-list suggestions.** Terms flagged 3+ times get surfaced at the end so you can add them to `skill-expertise/allow-list.txt` for future runs.
 - **Post-fix re-scan offer.** After you fix issues in Desktop, Desktop Spellcheck can re-run and produce a delta report (what was fixed, what remains, what new issues appeared). Not automatic; wait for your "I fixed these, check again."
@@ -109,7 +109,7 @@ If you confirm, the full 8-section report (Header, Critical, High, Medium, Low, 
 
 ## Troubleshooting
 
-- **"`get-worksheet-xml` returned a 500 on my dashboard sheet."** Documented platform flakiness. Desktop Spellcheck asks for the `.twb` or `.twbx` file path and parses the XML from disk. If neither works, the sheet goes into "Not Scanned" and the scan continues with what's readable.
+- **"`get-xml` (`kind: worksheet`) returned a 500 on my dashboard sheet."** Documented platform flakiness. Desktop Spellcheck asks for the `.twb` or `.twbx` file path and parses the XML from disk. If neither works, the sheet goes into "Not Scanned" and the scan continues with what's readable.
 - **"It's flagging our product name as a misspelling."** Add it to `skill-expertise/allow-list.txt`, one term per line, case-sensitive. Terms in the allow-list are never flagged under any severity. If it's flagged 3+ times, Desktop Spellcheck will suggest adding it in the report's "Allow-list suggestions" section.
 - **"The report is empty but I know there's a typo."** Confirm the category containing the typo is in scope. Field descriptions are never scanned. Text baked into image objects can't be read. If the typo is in a live URL action or navigation button, that also falls outside the scannable surface.
 - **"It said the file is missing an allow-list."** Optional. The scan continues with a minimal fallback list and prints a warning. Reinstall the skill to restore `skill-expertise/allow-list.txt`, or recreate it there and add your terms.

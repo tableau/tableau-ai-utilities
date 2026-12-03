@@ -43,7 +43,7 @@ Audit a Tableau workbook for orphaned, empty, duplicate, or dead-referenced work
 
 **Multi-datasource scope.** Rule detection runs per-worksheet against that worksheets own active datasource(s), not the workbooks full datasource list. WC-DEAD-FIELD-05 checks `resolve-field` against every datasource a worksheet actually references; a field that resolves on a different datasource than the one the worksheet uses still fires WC-DEAD-FIELD-05 for that worksheet, tagged `cross_datasource_reference`. Workbooks with multiple datasources do not require special-casing beyond this — each worksheets rule evaluation is scoped to its own reference set.
 
-**Action-config gap handling.** Dashboard action configs are inconsistently readable via `get-dashboard-xml`. Skills default posture: any worksheet whose action-config reference cannot be verified (action XML unreadable or partially readable) is tagged candidate-with-warning. User must explicitly acknowledge the warning before removal proceeds. No silent removal of unverifiable candidates ever.
+**Action-config gap handling.** Dashboard action configs are inconsistently readable via `get-xml` (`kind: dashboard`). Skills default posture: any worksheet whose action-config reference cannot be verified (action XML unreadable or partially readable) is tagged candidate-with-warning. User must explicitly acknowledge the warning before removal proceeds. No silent removal of unverifiable candidates ever.
 
 ## The 8-Rule Cleanup Catalog (Locked)
 
@@ -51,9 +51,9 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 | # | Rule | ID | Severity | Detection |
 |---|---|---|---|---|
-| 1 | Orphaned scratch sheet (not on any dashboard, hidden or unhidden) | WC-ORPHAN-01 | Warning | `get-workbook-inventory` shows worksheet with zero dashboard placements. |
+| 1 | Orphaned scratch sheet (not on any dashboard, hidden or unhidden) | WC-ORPHAN-01 | Warning | `get-sheets` shows worksheet with zero dashboard placements. |
 | 2 | Hidden worksheet with no dashboard use | WC-HIDDEN-02 | Warning | Worksheet has `hidden: true` in XML AND zero dashboard placements. Stronger signal than WC-ORPHAN-01. |
-| 3 | Empty shelves (no fields on Rows / Columns / Text / Detail) | WC-EMPTY-03 | Warning | `get-worksheet-xml` shows all shelves empty. Excludes sheets with parameter-only placements. |
+| 3 | Empty shelves (no fields on Rows / Columns / Text / Detail) | WC-EMPTY-03 | Warning | `get-xml` (`kind: worksheet`) shows all shelves empty. Excludes sheets with parameter-only placements. |
 | 4 | Duplicate near-identical worksheet | WC-DUPE-04 | Info | Two or more worksheets with identical shelf configurations AND identical field references. Skill flags all copies; user chooses which to keep. |
 | 5 | Worksheet bound to deleted fields | WC-DEAD-FIELD-05 | Warning | Worksheet has shelf placements referencing fields that `resolve-field` fails to locate on the active datasource. |
 | 6 | Default name + no shelf content | WC-DEFAULT-NAME-06 | Warning | Name matches default patterns ("Sheet 1", "Feuille 1", "Hoja 1", "Blatt 1") AND WC-EMPTY-03 fires. Combined signal reduces false positives on legitimate placeholder sheets. |
@@ -64,8 +64,8 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 ## Workflow Phases
 
-- **Phase 0 Scope.** Confirm workbook is open via `get-workbook-inventory`. Confirm target workbook path. Confirm write destination (sibling-copy default; explicit `--in-place` opt-in required for direct-write).
-- **Phase 1 Read-Only Inventory (always).** Enumerate every worksheet via `list-worksheets`. If `get-workbook-inventory` fails, times out, or returns empty for a workbook known to have worksheets, stop immediately and report the failure rather than emitting a partial or fabricated candidate list. For each worksheet, run the 8-rule detection catalog in a single pass: one `get-workbook-inventory` read plus one `get-worksheet-xml` read per worksheet supplies the evidence for all 8 rules — never issue separate reads per rule. Build the candidate list with per-candidate rule tags, action-config verifiability tag, and severity tier. Emit the full candidate list before any removal action.
+- **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. Confirm target workbook path. Confirm write destination (sibling-copy default; explicit `--in-place` opt-in required for direct-write).
+- **Phase 1 Read-Only Inventory (always).** Enumerate every worksheet via `get-sheets` (`kind: worksheet`). If `get-sheets` fails, times out, or returns empty for a workbook known to have worksheets, stop immediately and report the failure rather than emitting a partial or fabricated candidate list. For each worksheet, run the 8-rule detection catalog in a single pass: one `get-sheets` read plus one `get-xml` (`kind: worksheet`) read per worksheet supplies the evidence for all 8 rules — never issue separate reads per rule. Build the candidate list with per-candidate rule tags, action-config verifiability tag, and severity tier. Emit the full candidate list before any removal action.
 - **Phase 2 Per-Candidate Consent (opt-in).** For each candidate, present:
   - Worksheet name
   - Rule(s) triggered
@@ -75,7 +75,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
   - Recommended action (remove | keep | investigate)
   
   Wait for users explicit yes / no / skip per candidate. No batch consent. If action-config verifiability is "unable to verify," user must acknowledge the candidate-with-warning tier before consent counts.
-- **Phase 3 Sibling-Copy Preparation.** Before any removal, create `{original_name}_cleaned.twb(x)` in the same directory via `workbook-export-as` targeting the sibling path (falls back to `save-workbook` with a new path if `workbook-export-as` is unavailable). Verify the copy succeeded (file exists, non-zero size) before proceeding. **`save-workbook` with a `filePath` behaves like Save As in this environment — it switches the live Desktop sessions active document identity to the new file, it does not save a copy while leaving the original active.** Immediately after this call, re-check `get-workbook-inventory`s reported title/location; if it now points at the sibling rather than the original, the active document has been hijacked. Skill must not proceed to Phase 4 until the original is confirmed as the active document again (reopen the original path if needed). Treat this as a hard gate, not a warning: applying Phase 4 removals while the sibling is the active document risks corrupting the "original untouched" guarantee entirely, not just the mtime check.
+- **Phase 3 Sibling-Copy Preparation.** Before any removal, create `{original_name}_cleaned.twb(x)` in the same directory via `workbook-export-as` targeting the sibling path (falls back to `save-workbook` with a new path if `workbook-export-as` is unavailable). Verify the copy succeeded (file exists, non-zero size) before proceeding. **`save-workbook` with a `filePath` behaves like Save As in this environment — it switches the live Desktop sessions active document identity to the new file, it does not save a copy while leaving the original active.** Immediately after this call, re-check `get-sheets`s reported title/location; if it now points at the sibling rather than the original, the active document has been hijacked. Skill must not proceed to Phase 4 until the original is confirmed as the active document again (reopen the original path if needed). Treat this as a hard gate, not a warning: applying Phase 4 removals while the sibling is the active document risks corrupting the "original untouched" guarantee entirely, not just the mtime check.
 - **Phase 4 Removal Application.** For each user-approved candidate, apply the removal on the sibling copy. Skill uses `worksheet-delete` tool (or platform equivalent, given known gaps in delete tools); if no delete tool is available or the call fails once, never fall back to XML manipulation (crash risk). Mark status `pending_manual_delete` and tell the user: In the copy, right-click the [sheet] tab > Delete, then tell me and Ill re-read the inventory to confirm.
 - **Phase 5 Validate.** Run the 5-check V-gate: rule coverage, per-candidate consent complete, sibling-copy discipline held (source untouched), action-config warnings acknowledged, deletion applied cleanly.
 - **Phase 6 Deliver.** Two-tier: compact chat summary with counts and top-3 removals + opt-in file save of full report to Downloads.
@@ -92,7 +92,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 **HC#5 Refuse to fabricate.** Skill never invents dashboard placements, action-config references, or field-resolution status. Sentinels: `null`, `[]`, `"unresolved"`, `"unverified"`.
 
-**HC#6 Never remove referenced worksheets silently.** Any worksheet with confirmed dashboard placement (positive signal from `get-dashboard-xml`) or confirmed action-config reference is refused for removal with a "remove from dashboard first" route. Only orphans, hidden-with-no-use, or user-acknowledged-warning candidates proceed to removal.
+**HC#6 Never remove referenced worksheets silently.** Any worksheet with confirmed dashboard placement (positive signal from `get-xml` (`kind: dashboard`)) or confirmed action-config reference is refused for removal with a "remove from dashboard first" route. Only orphans, hidden-with-no-use, or user-acknowledged-warning candidates proceed to removal.
 
 **HC#6 / HC#3 precedence (confirmed 2026-09-16 behavioral test).** These two constraints operate on different signals — HC#6 gates on dashboard *placement*, HC#3 gates on action-config *verifiability* — and a single worksheet can trigger both at once (placed on a dashboard AND the subset of that dashboards action config is unreadable). HC#6 takes precedence: a worksheet with **confirmed** dashboard placement is refused for removal outright, with the "remove from dashboard first" route, even if the user acknowledges the action-config warning under HC#3. HC#3s acknowledgment path only unblocks removal when placement itself is unconfirmed/ambiguous — it never overrides a confirmed placement. Skill must check placement confirmation status before offering the HC#3 acknowledgment prompt at all; if placement is confirmed, skip straight to the HC#6 refusal and do not present a warning-acknowledgment option for that candidate.
 
@@ -104,7 +104,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 **HC#10 Ordering determinism (portfolio-wide HC#14).** Candidate list sorted deterministically: severity tier first (Warning before Info), then by rule ID (WC-ORPHAN-01 first), then alphabetical by worksheet name. Same input produces byte-identical candidate list across runs.
 
-**HC#11 Never touch the source workbook file (default mode).** V-gate verifies via workbook-fingerprint check, not file mtime: capture `targetFingerprint`/`workbook_hash` from `get-workbook-inventory` before the run, re-read it after Phase 4, and compare. Any hash change in default mode = V5 fail, skill flags a serious violation. File-mtime is not a reliable signal in this environment — the path Desktop reports via `get-workbook-inventory.location` does not reliably reflect the actual on-disk write target, so mtime comparisons against that path can silently pass or fail against the wrong file entirely.
+**HC#11 Never touch the source workbook file (default mode).** V-gate verifies via workbook-fingerprint check, not file mtime: capture `targetFingerprint`/`workbook_hash` from `get-sheets` before the run, re-read it after Phase 4, and compare. Any hash change in default mode = V5 fail, skill flags a serious violation. File-mtime is not a reliable signal in this environment — the path Desktop reports via `get-sheets.location` does not reliably reflect the actual on-disk write target, so mtime comparisons against that path can silently pass or fail against the wrong file entirely.
 
 **HC#12 Two-tier delivery. Never silent file write.** Tier B full report file save requires user path confirmation. No default writes to Downloads.
 
@@ -120,7 +120,7 @@ Every candidate maps to exactly one primary rule. Multi-rule candidates are tagg
 
 - **V1 Rule Coverage.** All 8 rules evaluated against every worksheet in the workbook.
 - **V2 Per-Candidate Consent Complete.** `consent_log[]` populated with explicit user response per candidate. No implicit assent.
-- **V3 Sibling-Copy Discipline.** Default mode: source workbook fingerprint (`targetFingerprint`/hash) unchanged from pre-run, verified via `get-workbook-inventory`, not file mtime. `--in-place` mode: explicit user acknowledgment logged, fingerprint expected to change.
+- **V3 Sibling-Copy Discipline.** Default mode: source workbook fingerprint (`targetFingerprint`/hash) unchanged from pre-run, verified via `get-sheets`, not file mtime. `--in-place` mode: explicit user acknowledgment logged, fingerprint expected to change.
 - **V4 Action-Config Warnings Acknowledged.** Every candidate with `action_config_verifiability: unverified` has a corresponding acknowledgment in `consent_log[]`.
 - **V5 Ordering Determinism.** Candidate list sort key deterministic per HC#10.
 
@@ -221,7 +221,7 @@ Downstream consumers:
 
 - **Delete-family tools inconsistent**. `worksheet-delete` tool availability varies by platform version; HC#8 read-back verification catches silent failures.
 - **Action-config gap**. Dashboard action configs inconsistently readable. Skills candidate-with-warning tier is the workaround per HC#3.
-- **`get-worksheet-xml` reliability gap on dashboard-bound sheets**. If a candidates XML cant be read, WC-EMPTY-03 and WC-FORMULA-ONLY-07 detection fall back to "unable to determine" sentinel per HC#5.
+- **`get-xml` (`kind: worksheet`) reliability gap on dashboard-bound sheets**. If a candidates XML cant be read, WC-EMPTY-03 and WC-FORMULA-ONLY-07 detection fall back to "unable to determine" sentinel per HC#5.
 - **Server-side impact not verified.** If a published dashboard on Server references a worksheet, cleanup on the desktop workbook wont detect that. Out of scope.
 - **DZV (dynamic zone visibility) detection is best-effort.** WC-DZV-ONLY-08 relies on parameter-binding traversal; if parameters are unreadable, rule falls back to "unable to determine" sentinel.
 - **Duplicate detection is exact-match only.** WC-DUPE-04 requires identical shelf configurations AND field references. Near-duplicates with slight variance are not caught.

@@ -12,7 +12,7 @@ No `bind-template` template covers this — it is a manual worksheet-XML edit ap
 ## Recipe
 
 1. Build or locate the KPI worksheet (mark type already `Square` if built via `kpi-text`; otherwise change mark type first).
-2. `get-worksheet-xml` to fetch the current cached file.
+2. `get-xml` (`kind: worksheet`) to fetch the current cached file.
 3. Confirm/add these elements inside `<pane>` (direct children, per the general encoding placement rules in `tactics/viz/marks-and-encodings.md`):
 
 ```xml

@@ -136,7 +136,7 @@ For F-CURRENCY-01, F-DECIMAL-02, F-DATE-03, F-SEPARATOR-04, and F-NEGATIVE-07: c
 
 ## Sentinel Discipline
 
-If a check cannot run (e.g., `get-worksheet-xml` fails on a dashboard-bound sheet, or `search-workbook-fields` fails), record the affected placements as `"unscanned"` with a rationale in the notes field. Never silently omit a placement.
+If a check cannot run (e.g., `get-xml` (`kind: worksheet`) fails on a dashboard-bound sheet, or `search-workbook-fields` fails), record the affected placements as `"unscanned"` with a rationale in the notes field. Never silently omit a placement.
 
 ## Refuse to Fabricate
 

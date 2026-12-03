@@ -50,9 +50,9 @@ Do NOT trigger on: connection setup (`data-source-connector`); publishing to Ser
 
 ## Tools Used
 
-- `list-workbook-datasources` — Phase 1 (batched inventory).
-- `list-worksheets` — Phase 1 (sheet enumeration for field-placement + filter cross-reference).
-- `list-dashboards` — Phase 1 (batched with worksheets).
+- `get-datasources` — Phase 1 (batched inventory).
+- `get-sheets` (`kind: worksheet`) — Phase 1 (sheet enumeration for field-placement + filter cross-reference).
+- `get-sheets` (`kind: dashboard`) — Phase 1 (batched with worksheets).
 - `list-available-fields` (verbosity: full) — Phase 1 (field inventory, calc detection).
 - `get-summary-data` — Phase 3, 4, 5 (row-count + aggregation + filter-impact sampling).
 
@@ -62,8 +62,8 @@ Zero mutating tool calls. Zero file writes.
 
 Batch call sequence in this exact order (never mid-workflow re-call):
 
-1. `list-workbook-datasources` (identifies extracts vs. live).
-2. `list-worksheets` + `list-dashboards` (sheet inventory).
+1. `get-datasources` (identifies extracts vs. live).
+2. `get-sheets` (`kind: worksheet` or `kind: dashboard`; sheet inventory).
 3. `list-available-fields` (verbosity: full) per data source.
 
 Sampling calls (`get-summary-data`) happen in Phase 3-5, one per dimension needing sample data, batched per field where possible.
@@ -78,7 +78,7 @@ Impact estimates are reliable when the sample includes at least **1,000 rows**. 
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `list-workbook-datasources`. If live connection, execute HC#4 refusal.
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If live connection, execute HC#4 refusal.
 2. **Phase 1 Inventory.** Batch-call per Phase 1 Batching Order above. Never re-call mid-workflow.
 3. **Phase 2 D1 Incremental Refresh Key.** Identify candidate keys (monotonically increasing datetime or bigint) via field scan and MIN/MAX sampling. Current refresh-mode configuration isnt tool-confirmable; report the candidate and direct the user to verify current mode in Desktop before applying. Flag Warning if a strong candidate exists.
 4. **Phase 3 D2 Aggregation.** If row-level extract with every sheet aggregating on the same few dimensions, recommend aggregation-on-extract with correct grain.
