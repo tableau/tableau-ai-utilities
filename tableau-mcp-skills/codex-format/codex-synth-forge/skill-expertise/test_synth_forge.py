@@ -1,4 +1,7 @@
 import hashlib
+import copy
+import io
+from contextlib import redirect_stderr
 from contextlib import closing
 import importlib.util
 import json
@@ -57,6 +60,141 @@ def profile() -> dict:
 
 
 class ForgeTests(unittest.TestCase):
+    def test_declared_value_constraints(self):
+        cases = [
+            ("date", {"kind": "date_range", "start": "2025-01-01", "end": "2025-01-31"}, "2035-01-01", "date_bounds"),
+            ("datetime", {"kind": "datetime_range", "start": "2025-01-01T00:00:00+00:00", "end": "2025-01-02T00:00:00+00:00"}, "2025-01-03T00:00:00+00:00", "date_bounds"),
+            ("string", {"kind": "categorical", "values": ["A", "B"]}, "C", "category_membership"),
+            ("string", {"kind": "constant", "value": "expected"}, "different", "constant"),
+        ]
+        for kind, generator, bad_value, gate in cases:
+            with self.subTest(kind=kind):
+                value = {"version": "1.0", "tables": [{"name": "items", "rows": 2, "fields": [{"name": "x", "type": kind, "generator": generator}]}]}
+                normalized = forge.normalize_profile(value)
+                data = forge.generate_data(normalized, 42)
+                self.assertTrue(forge.validate_data(normalized, data)["ok"])
+                data["items"][0]["x"] = bad_value
+                report = forge.validate_data(normalized, data)
+                self.assertFalse(report["ok"])
+                self.assertTrue(any(g["gate"] == gate and g["status"] == "fail" for g in report["gates"]))
+
+    def test_foreign_key_overrides_child_generator_constraints(self):
+        value = profile()
+        value["tables"][1]["fields"][1]["generator"] = {"kind": "constant", "value": "ignored"}
+        normalized = forge.normalize_profile(value)
+        self.assertTrue(forge.validate_data(normalized, forge.generate_data(normalized, 42))["ok"])
+
+    def test_invalid_data_shapes_fail_without_crashing(self):
+        normalized = forge.normalize_profile(profile())
+        base = forge.generate_data(normalized, 42)
+        for malformed in (None, {}, [None], [{"unexpected": 1}]):
+            with self.subTest(malformed=malformed):
+                data = copy.deepcopy(base)
+                data["orders"] = malformed
+                self.assertFalse(forge.validate_data(normalized, data)["ok"])
+        data = copy.deepcopy(base)
+        data["orders"][0]["customer_id"] = []
+        data["orders"][0]["amount"] = {"bad": 1}
+        self.assertFalse(forge.validate_data(normalized, data)["ok"])
+
+    def test_profile_errors_are_structured(self):
+        for key, bad in (("type", []), ("unique", "false"), ("generator", []), ("generator", {})):
+            with self.subTest(key=key, bad=bad), tempfile.TemporaryDirectory() as directory:
+                value = profile()
+                value["tables"][0]["fields"][0][key] = bad
+                source = self.write_profile(Path(directory), value)
+                error = io.StringIO()
+                with redirect_stderr(error):
+                    code = forge.main(["profile-check", "--profile", str(source)])
+                self.assertEqual(code, 10)
+                self.assertFalse(json.loads(error.getvalue())["ok"])
+
+    def test_nullable_parent_and_mixed_timezone_rejected(self):
+        value = profile()
+        value["tables"][0]["fields"][0]["nullable_rate"] = 0.25
+        with self.assertRaisesRegex(forge.ForgeError, "non-null"):
+            forge.normalize_profile(value)
+        value = profile()
+        value["tables"][1]["fields"][3].update(type="datetime", generator={"kind": "datetime_range", "start": "2025-01-01T00:00:00", "end": "2025-01-02T00:00:00+00:00"})
+        with self.assertRaisesRegex(forge.ForgeError, "timezone"):
+            forge.normalize_profile(value)
+
+    def test_missing_or_damaged_control_artifacts_block_reuse(self):
+        for artifact in ("validation.json", "profile.normalized.json", "GENLOG.md"):
+            for damage in ("missing", "changed"):
+                with self.subTest(artifact=artifact, damage=damage), tempfile.TemporaryDirectory() as directory:
+                    root = Path(directory)
+                    source = self.write_profile(root)
+                    output = root / "run"
+                    forge.generate_run(str(source), str(output), "json", 42)
+                    if damage == "missing":
+                        (output / artifact).unlink()
+                    else:
+                        (output / artifact).write_text('{}', encoding="utf-8")
+                    with self.assertRaises(forge.ForgeError) as caught:
+                        forge.generate_run(str(source), str(output), "json", 42)
+                    self.assertEqual(caught.exception.code, 20)
+
+    def test_manifest_requires_exact_file_inventory(self):
+        for damage in ("omitted", "duplicate", "unexpected"):
+            with self.subTest(damage=damage), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory)
+                source = self.write_profile(root)
+                output = root / "run"
+                forge.generate_run(str(source), str(output), "json", 42)
+                manifest = json.loads((output / "manifest.json").read_text())
+                if damage == "omitted":
+                    manifest["files"] = [item for item in manifest["files"] if item["path"] != "customers.json"]
+                    data_path = output / "customers.json"
+                    rows = json.loads(data_path.read_text())
+                    rows[0]["email"] = "changed@example.invalid"
+                    data_path.write_text(json.dumps(rows))
+                elif damage == "duplicate":
+                    manifest["files"].append(manifest["files"][0])
+                else:
+                    manifest["files"].append({"path": "../outside.json", "sha256": "0" * 64})
+                (output / "manifest.json").write_text(json.dumps(manifest))
+                report = forge.validate_run(str(source), str(output))
+                self.assertFalse(report["ok"])
+                self.assertTrue(any(g["gate"] == "file_inventory" and g["status"] == "fail" for g in report["gates"]))
+
+    def test_malformed_json_rows_return_cli_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = self.write_profile(root)
+            output = root / "run"
+            forge.generate_run(str(source), str(output), "json", 42)
+            (output / "orders.json").write_text('[null]')
+            error = io.StringIO()
+            with redirect_stderr(error):
+                code = forge.main(["validate", "--profile", str(source), "--data", str(output)])
+            self.assertEqual(code, 40)
+            self.assertFalse(json.loads(error.getvalue())["ok"])
+
+    def test_sqlite_validation_does_not_truncate_fractional_integer(self):
+        value = {"version": "1.0", "tables": [{"name": "items", "rows": 1, "fields": [{"name": "count", "type": "integer"}]}]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = self.write_profile(root, value)
+            output = root / "run"
+            forge.generate_run(str(source), str(output), "sqlite", 42)
+            with closing(sqlite3.connect(output / "data.sqlite")) as connection:
+                connection.execute('UPDATE items SET count=1.5')
+                connection.commit()
+            with self.assertRaisesRegex(forge.ForgeError, "invalid integer"):
+                forge.validate_run(str(source), str(output))
+
+    def test_reproducibility_and_reuse_all_formats(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            source = self.write_profile(root)
+            for fmt in ("csv", "json", "sqlite"):
+                first, second = root / (fmt + "-one"), root / (fmt + "-two")
+                forge.generate_run(str(source), str(first), fmt, 42)
+                forge.generate_run(str(source), str(second), fmt, 42)
+                self.assertEqual({p.name: p.read_bytes() for p in first.iterdir()}, {p.name: p.read_bytes() for p in second.iterdir()})
+                self.assertEqual(forge.generate_run(str(source), str(first), fmt, 42)["status"], "reused")
+
     def test_reserved_control_and_windows_names_rejected(self):
         for name in ('manifest', 'VALIDATION', 'GENLOG', 'CON', 'LPT1'):
             value = profile()

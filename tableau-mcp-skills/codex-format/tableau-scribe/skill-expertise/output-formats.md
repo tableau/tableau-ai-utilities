@@ -12,6 +12,8 @@ Use the current document-authoring workflow. Apply semantic heading levels, acce
 
 Use the current spreadsheet workflow. One row per field/metric with filters and frozen headers. Suggested columns: display name, category, business definition, technical meaning, aggregation/grain, directionality, inputs, caveats, evidence status, and source reference. Validate formulas, column widths, wrapping, and sheet names.
 
+Preserve field IDs in a dedicated column when needed to disambiguate captions. Store descriptions, labels, formulas-as-documentation, and retrieved text literally; text beginning with =, +, -, or @ must not become an executable spreadsheet formula. Include provenance/coverage in a companion sheet when it would overcrowd the dictionary. Do not treat a successful save as a rendering check.
+
 ## Existing-document update
 
 Resolve the exact artifact and preserve its identity/version when supported. Retain established terminology and structure unless incorrect or the user requests redesign. Compare current evidence with existing claims, update only supported content, and include a short change summary.
@@ -24,4 +26,6 @@ Resolve the exact artifact and preserve its identity/version when supported. Ret
 - Interactions and refresh cadence are not inferred as facts.
 - No sensitive sample values or unnecessary IDs/owner details appear.
 - Artifact rendering and file integrity were validated.
+- Coverage totals reconcile with the agreed scope; conflicts and incomplete evidence are shown beside the affected claims.
+- Links target the intended artifact/source; internal-only or sensitive evidence is not exposed merely to create a citation.
 

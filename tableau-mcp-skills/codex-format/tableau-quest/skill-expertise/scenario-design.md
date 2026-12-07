@@ -14,6 +14,8 @@ Use defaults rather than a long questionnaire when the player has not expressed 
 
 Tone changes prose, not Tableau mechanics, risk, evidence, or evaluation.
 
+Quick Start should open the actual incident immediately with two to four options. Use one main decision axis per beat, with costs understandable to the chosen experience level. Retain user accessibility/style preferences; use plain-language explanations and optional text labels for emoji-only concepts. Do not treat a slower pace, accessible input, or clarification request as weak judgment.
+
 ## Scenario DNA
 
 Combine only as many incident families as the selected depth can sustain:
@@ -69,6 +71,20 @@ Escalation levels:
 4. formal incident or strategic consequence.
 
 Hard failure is earned by a pattern or a clearly high-impact decision, never random chance. Recovery remains possible, although not every scar disappears.
+
+Before offering a choice set, privately sketch each option's immediate benefit, cost, plausible delayed effect, and relevant assumption. The actual story may adapt to new evidence, but not to a retrospective preferred answer. Keep two choices with different tradeoffs even when both pursue the same objective. Test plausibility against established access, budget, staffing, and available time. Avoid surprise penalties based on information the player had no fair way to obtain.
+
+For a short scenario, do not add a delayed thread that cannot meaningfully surface or be acknowledged before the ending. At resolution, mark remaining threads resolved, cancelled with an in-world reason, or carried into a campaign. Stopping or pausing freezes pending threads instead of pretending they disappeared. Campaign bridges carry named scars/commitments and actual choice evidence; they do not reset trust for convenience.
+
+## Tableau teaching anchors
+
+- Metric conflict: verify aggregation and grain before treating different totals as errors. A repeated per-customer target cannot automatically be summed over transaction rows.
+- Performance: establish an observed timing and context, or label timing as fictional. Workbook complexity and connection type alone do not prove latency or an optimization benefit.
+- Freshness: modification time, extract-refresh completion, latest displayed date, and business data-through time are different facts.
+- Filters: ordinary dimension filters can affect a view differently from context filters or late table-calculation filters. Verify the mechanism when it matters; do not universalize one formula.
+- Permissions: site role, license, permissions, and ownership are distinct; owning a workbook is not proof of administrative rights or another person's responsibilities.
+
+These are decision prompts, not a substitute for checking a version-specific claim. Use [Tableau order of operations](https://help.tableau.com/current/pro/desktop/en-us/order_of_operations.htm) and the grounding reference's current documentation where needed. Do not turn a beat into a tutorial unless the player requests reflection or direct help.
 
 ## Experience calibration
 

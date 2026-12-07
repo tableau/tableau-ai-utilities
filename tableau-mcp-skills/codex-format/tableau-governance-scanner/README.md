@@ -47,7 +47,6 @@ Compare these two Tableau projects for governance health. Do not rank them if co
 ## Package contents
 
 - `SKILL.md` — Codex operating instructions.
-- `agents/openai.yaml` — UI metadata and Tableau MCP dependency.
 - `skill-expertise/methodology.md` — policies, domains, severity, and normalized scoring.
 - `skill-expertise/mcp-and-evidence.md` — capability discovery and evidence semantics.
 - `skill-expertise/reporting.md` — report, JSON, comparison, and baseline contract.
@@ -57,10 +56,10 @@ Compare these two Tableau projects for governance health. Do not rank them if co
 ## Scoring helper
 
 ```bash
-python skill-expertise/score_governance.py scan.json --pretty
+python skill-expertise/score_governance.py scan.json --require-current --pretty
 ```
 
-The helper validates scoring inputs, excludes partial/failed entities, rejects duplicate findings, and calculates item-, domain-, and overall scores. It is arithmetic-only: the caller must independently validate evidence and assessed coverage.
+The helper validates scoring inputs, excludes partial/failed entities, rejects duplicate findings, and calculates item-, domain-, and overall scores. Schema 2 also checks evidence structure, typed identity, and consistency between failed checks and findings. The caller must still independently validate source truth, selected rules, and coverage. Legacy scans are accepted only for arithmetic with a warning; --require-current rejects them.
 
 ## Safety
 
@@ -73,3 +72,11 @@ Local structure, unit, and static checks can validate the package. A true forwar
 ## License
 
 No license is asserted by this conversion. Add one only if you have the right to do so.
+
+## Version 2.0.0
+
+Adds an evidence ledger, type/site-aware identities, exact score arithmetic, safe malformed-input handling, explicit policy boundaries, cohort-aware comparisons, and regression cases. New scans use schema 2; old baselines must be reassessed before comparison, not relabeled as current.
+
+Additional resources: [example scan](skill-expertise/example-scan.txt), [behavioral cases](skill-expertise/behavioral-cases.md), and skill-expertise/test_scan_contract.py.
+
+The .tskill archive contains root SKILL.md and README.md plus only .md, .py, and .txt expertise files. No cache files, directory entries, JSON files, or YAML UI metadata are shipped. This preserves the observed uploader restriction; local ZIP checks do not prove listing acceptance.

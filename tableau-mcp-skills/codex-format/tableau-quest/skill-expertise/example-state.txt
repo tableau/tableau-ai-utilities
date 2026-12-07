@@ -1,0 +1,40 @@
+{
+  "schema_version": "3.0",
+  "status": "active",
+  "mode": "single",
+  "depth": "blitz",
+  "lite": false,
+  "experience": "intermediate",
+  "tone": "straightforward",
+  "focus": "performance/adoption",
+  "audience": "mixed",
+  "current_beat": "A slow workbook before the review",
+  "scenario_id": "fictional-scenario-1",
+  "decision_count": 0,
+  "decision_history": [],
+  "capabilities": ["Read existing performance logs", "Discuss reduced demo scope with the team"],
+  "constraints": ["No administrator access", "The review begins in 45 minutes"],
+  "stakeholders": [
+    {"id": "morgan", "name": "Morgan", "incentive": "A credible operational review", "trust": "Concerned but open to evidence"}
+  ],
+  "facts": [
+    {"id": "f1", "text": "In this fictional scenario, the Harbor Operations workbook took 18 seconds to open in the team's last demo.", "origin": "fictional", "source_ref": null},
+    {"id": "f2", "text": "At the opening beat, Morgan's review is 45 minutes away, following an earlier missed rehearsal.", "origin": "fictional", "source_ref": null}
+  ],
+  "grounding": {"kind": "fictional", "names": "fictional", "sources": []},
+  "scars": [],
+  "deferred_consequences": [],
+  "judgment_signals": {"risk": "unassessed", "governance": "unassessed", "empathy": "unassessed", "evidence": "unassessed", "repair": "unassessed"},
+  "pending_choice": {
+    "beat_id": "opening-1",
+    "prompt": "Greetings adventurer. In this fictional scenario, Morgan watches the Harbor Operations workbook open in 18 seconds. The operational review begins in 45 minutes, and the last rehearsal was missed. You can inspect existing logs, negotiate a narrower demonstration, or brief the sponsor on uncertainty. You have no administrator access. Morgan wants a credible review; the analysts worry that a reduced demo will hide unresolved workflow needs. Each route consumes preparation time and protects a different part of the team's credibility.",
+    "options": [
+      {"id": "1", "label": "Spend 15 minutes inspecting the existing logs.", "tradeoff": "Improve evidence while shrinking rehearsal time."},
+      {"id": "2", "label": "Negotiate a smaller demonstration now.", "tradeoff": "Protect delivery while leaving some user needs unseen."},
+      {"id": "3", "label": "Brief the sponsor before choosing a technical path.", "tradeoff": "Align expectations while delaying diagnosis."}
+    ]
+  },
+  "campaign_phase": "",
+  "campaign_history": [],
+  "ending": null
+}

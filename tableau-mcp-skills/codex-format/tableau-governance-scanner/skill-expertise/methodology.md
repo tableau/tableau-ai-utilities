@@ -34,10 +34,10 @@ Prefer usage telemetry with an explicit window. Report metric name, start/end, t
 
 ### 3. Trust and lineage
 
-- explicitly uncertified published data source: LOW by itself;
-- missing description on a datasource: LOW;
+- explicitly uncertified published data source required to be certified by the selected policy: LOW; otherwise an unscored observation;
+- assess missing datasource descriptions only under metadata, avoiding a duplicate penalty in trust;
 - explicit warning or deprecated status: MEDIUM;
-- uncertified source with verified broad downstream lineage: HIGH;
+- policy-required uncertified source with verified broad downstream lineage: HIGH only when the local breadth threshold is defined;
 - active warning affecting verified relied-upon content: CRITICAL only with direct evidence.
 
 Do not treat every uncertified source as a defect; many organizations certify only shared authoritative sources.
@@ -79,7 +79,7 @@ Do not call a workbook slow from its size, connection type, or sheet count alone
 
 - observed empty workbook or datasource description: LOW;
 - observed empty tags: LOW only if a tagging policy is in scope;
-- site-wide adoption below a user-defined target: MEDIUM systemic candidate.
+- description/tag coverage below a user-defined target: MEDIUM systemic candidate; usage adoption belongs in adoption.
 
 Absence of a property from the response is a coverage gap, not empty metadata.
 
@@ -112,3 +112,25 @@ Grade mapping: A+ 97–100, A 93–96.99, A- 90–92.99, B+ 87–89.99, B 83–8
 ## Scoring preflight
 
 The helper is an arithmetic validator, not an evidence verifier. Before setting an entity to `assessed`, reconcile every applicable domain with the checks actually performed and the returned evidence. Retain the property, value, observation time, content ID, and source for each finding. If any applicable domain lacks required evidence, mark the entity `partial` and exclude it from the composite; list the gap. A domain with no finding earns 100 only after its applicable checks were performed. Reject unsupported findings before invoking the helper. Numeric output never establishes complete coverage by itself.
+
+## Deterministic rule contract
+
+Select applicable domains and required rules BEFORE inspecting results; record them in the effective policy and each entity's assessment ledger. Lack of a tool/field never makes an otherwise selected rule inapplicable. It makes that check not assessed and the entity partial. Do not drop unavailable domains to raise scores.
+
+- Age: calculate elapsed seconds / 86400 at the scan's fixed UTC observation time; match strictly greater than the policy threshold, not greater-or-equal. Grace applies while age since documented creation is strictly below the grace threshold. If creation time is unavailable, report age as an observation until grace eligibility is resolved. Invalid, timezone-free, or future dates are not assessed; never clamp them to zero.
+- Naming: apply the published patterns with case-insensitive Unicode matching to trimmed display names. Preserve the original name in evidence. Python-style word boundaries treat underscores as word characters; do not silently replace underscores. Match scope: default-sheet on views, default-workbook on workbooks, other patterns on workbooks/views/published datasources. Explicit user naming rules override defaults and must be recorded. A known legitimate business title (e.g. "Clinical Test Results") is an explained exception, not proof of a HIGH governance defect.
+- Context: use explicit project purpose or user context, not a project-name substring alone. QA/test/personal context reduces test/temporary naming candidates to LOW. Explicit archive/training/periodic context reduces modification-age priority one level (HIGH to MEDIUM, MEDIUM to LOW); retain the evidence and reason. Overrides never erase coverage gaps.
+- Ownership: count unique in-scope workbooks and published datasources once each, excluding views to avoid parent-child duplication. Compute each owner's share over all those entities, disclose missing-owner count, and do not score concentration if owner coverage is incomplete. Match strictly greater than policy percentage; HIGH only above max(policy percentage, 60%). Portfolio concentration is systemic and unscored by default.
+- Sandbox: count unique workbooks only in explicitly identified sandbox projects; match strictly greater than policy limit. Keep systemic, unscored, with the exact denominator.
+- Performance: sheet-count rule requires a documented full sheet count; a count of published views is not interchangeable. Strictly greater than threshold is MEDIUM. File size requires a user-supplied byte threshold; connection type alone is an observation.
+- Missing description: a returned empty or whitespace-only string is LOW; null counts as empty only if the response schema defines it that way. Missing tags require an explicit tagging policy. An absent property stays unknown.
+- Undefined terms: "representative window", "high reliance", "broad downstream", "large file", latency/failure targets and security impact require explicit local definitions, units, denominators and evidence. If unavailable, retain an observation and skip escalation; do not invent a threshold or silently call the check passed.
+- Compound risk: retain component rule IDs, values and the explicit interaction rationale. Adjust one designated primary finding by at most one level, capped at HIGH for hygiene; do not create additional scored findings for the same condition. CRITICAL requires direct active-impact evidence and an explicit reason, never a count of naming issues.
+
+Stable non-naming rule IDs: modification-age, zero-window-use, reliance-gap, certification-required, active-warning, certification-lineage, warning-impact, default-project, sandbox-size, owner-concentration, sheet-count, performance-proxy, measured-performance, missing-description, missing-tags. When a local rule replaces a rule's semantics, record a policy/version change.
+
+## Score interpretation
+
+The score is a hygiene index, not a security/compliance certification, measured performance result, or deletion recommendation. A type with more children can dominate an inventory average: by default score workbooks and published datasources; include projects/views only on explicit policy selection. Keep other records and findings visible but excluded with reasons. Report per-type counts and scores for mixed portfolios and compare like cohorts.
+
+Use exact arithmetic through aggregation; round displayed scores to two decimals, ties to even, then assign every displayed grade from that same rounded score. An empty scan or no eligible entities returns null score and null grade, never 100. Partial and intentionally excluded entities remain in coverage with reasons. Domain averages use only entities eligible for the composite; separately shown partial-domain observations are not composite scores.

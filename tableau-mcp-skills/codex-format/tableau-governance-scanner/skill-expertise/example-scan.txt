@@ -1,0 +1,72 @@
+{
+  "schema_version": 2,
+  "scan_metadata": {
+    "server_id": "example-server",
+    "site_id": "example-site",
+    "observed_at": "2026-12-07T12:00:00Z",
+    "scope": {
+      "type": "project",
+      "id": "finance",
+      "include_descendants": true
+    },
+    "policy": "Standard",
+    "methodology_version": "2.0.0",
+    "effective_policy": {
+      "selected_domains": [
+        "metadata"
+      ],
+      "required_rules": {
+        "workbook": [
+          "missing-description"
+        ]
+      },
+      "description_required": true
+    },
+    "visibility_note": "Synthetic visible scope"
+  },
+  "entities": [
+    {
+      "type": "workbook",
+      "id": "a",
+      "name": "Finance",
+      "status": "assessed",
+      "include_in_score": true,
+      "applicable_domains": [
+        "metadata"
+      ],
+      "assessments": {
+        "metadata": {
+          "status": "assessed",
+          "checks": [
+            {
+              "rule_id": "missing-description",
+              "status": "fail",
+              "evidence": {
+                "property": "description",
+                "observed_value": "",
+                "observed_at": "2026-12-07T12:00:00Z",
+                "source": "synthetic fixture; not Tableau"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "findings": [
+    {
+      "entity_type": "workbook",
+      "entity_id": "a",
+      "domain": "metadata",
+      "rule_id": "missing-description",
+      "severity": "LOW",
+      "summary": "Description is empty",
+      "recommendation": "Add purpose and owner context"
+    }
+  ],
+  "observations": [],
+  "coverage": {
+    "inventory_complete_for_visible_scope": true,
+    "limitations": []
+  }
+}

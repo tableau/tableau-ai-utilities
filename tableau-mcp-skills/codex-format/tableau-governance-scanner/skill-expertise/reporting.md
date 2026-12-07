@@ -1,75 +1,53 @@
-# Reporting and baseline contract
+# Reporting and baseline contract — schema 2
 
-## Compact report order
+## Compact report
 
-1. Title, timestamp, scope, policy.
-2. Coverage warning when any content or domain is partial.
-3. Score/grade only when defensible, plus a calibrated verdict.
-4. Domain table with score or `not assessed`, coverage, and one-line status.
-5. Up to five quick wins.
-6. Up to three longer-term recommendations.
-7. Findings grouped by CRITICAL, HIGH, MEDIUM, LOW.
-8. Unscored observations and methodology notes.
+Lead with scope, fixed observation timestamp, effective policy and visibility. Put partial-coverage warnings before any score. Give the score's included/total denominator, one-sentence verdict, domain coverage, up to five quick wins, and up to three longer-term actions. Findings follow in CRITICAL/HIGH/MEDIUM/LOW order, with unscored observations separate. Sort ties by content type, ID, domain, and rule ID.
 
-Use “candidate,” “signal,” or “review” when the evidence is a proxy. Avoid fabricated effort estimates. A projected score may be calculated only from a named set of hypothetical resolved findings and must be labeled a projection.
+Finding columns: content type/name/ID or validated URL; domain and rule; severity; observed property/value/time/source; calibrated inference; observed owner; next step. Keep full item evidence in a requested artifact if chat aggregates repetitions. A candidate is not a verified defect. Describe excluded entities and failed enumeration ranges separately. No total means unknown, not zero.
 
 ## Normalized JSON
 
-```json
-{
-  "scan_metadata": {
-    "observed_at": "2026-09-03T00:00:00Z",
-    "scope": {"type": "project", "id": "stable-id", "name": "Finance"},
-    "policy": "Standard",
-    "policy_overrides": {},
-    "visibility_note": "Visible to the connected identity",
-    "tool_notes": []
-  },
-  "entities": [
-    {
-      "id": "stable-id",
-      "type": "workbook",
-      "name": "Executive Finance",
-      "status": "assessed",
-      "include_in_score": true,
-      "applicable_domains": ["modification_age", "adoption", "naming", "structure", "performance", "metadata"]
-    }
-  ],
-  "findings": [
-    {
-      "entity_id": "stable-id",
-      "domain": "metadata",
-      "rule_id": "missing-description",
-      "severity": "LOW",
-      "summary": "Description returned as empty",
-      "evidence": {"property": "description", "observed_value": "", "observed_at": "2026-09-03T00:00:00Z"},
-      "recommendation": "Add purpose, audience, owner, and refresh expectations"
-    }
-  ],
-  "observations": [],
-  "coverage": {
-    "inventory_complete_for_visible_scope": true,
-    "limitations": []
-  }
-}
-```
+[example-scan.txt](example-scan.txt) is a complete, synthetic, executable example: one workbook, one metadata check, a LOW finding and expected score 90/A-. Its .txt extension satisfies the skill uploader; its content is JSON. It is not live evidence and must never be merged into a user scan.
 
-Allowed entity statuses are `assessed`, `partial`, and `failed`. `include_in_score` is explicit so site/project summary records do not accidentally double-weight content. Findings against partial or failed entities remain visible but are excluded from scores.
+Schema 2 is a single-server, single-site scan. Make separate scans for different sites; site-relative IDs cannot be joined across them. Fields:
 
-## Comparisons
+| Record | Required fields and semantics |
+|---|---|
+| Root | schema_version = 2; scan_metadata; entities array; findings array; coverage; observations array recommended |
+| scan_metadata | server_id, site_id, observed_at (ISO timestamp with timezone), scope object, policy name, nonempty effective_policy object, methodology_version, visibility_note |
+| scope | type and stable ID(s), included descendants, filters, selected content types; use site as scope when appropriate |
+| effective_policy | selected domains; required rule IDs by type/domain; exact thresholds, units and exceptions; included content types; usage semantics/windows; local definitions or their absence |
+| entity | id, type, name, status (assessed/partial/failed), include_in_score boolean, applicable_domains array, assessments object keyed by those domains |
+| excluded entity | Also exclusion_reason, including partial/failed, summary-only, or deliberately excluded types |
+| domain assessment | status (assessed/partial/not_assessed); checks array; reason when incomplete |
+| check | rule_id, status (pass/fail/not_assessed/not_applicable); evidence for pass/fail, reason otherwise |
+| evidence | property, observed_value (key required even when null), observed_at with timezone no later than scan observation, source locator/reference; add units, window, denominator or linked evidence as needed |
+| finding | entity_type, entity_id, domain, rule_id, severity, summary, recommendation; optional inference/owner/URL and compound rationale |
+| coverage | inventory_complete_for_visible_scope boolean, limitations array; retain per-type enumerated/assessed/partial/failed/excluded counts and failed pages as additional fields |
 
-Compare normalized records using `type + id + domain + rule_id`. Before a delta, verify the same intended scope and stable IDs, compatible policies and metric semantics, comparable connected-identity visibility, and similar coverage. If compatibility fails, provide a side-by-side inventory and methodology comparison only.
+Every failed check has exactly one matching finding. Every finding references one failed check, which carries its evidence; do not duplicate or contradict that evidence elsewhere. No findings is a passing result only when all selected required checks have been performed. Match the ledger against effective_policy before scoring: the helper validates the ledger's structure, not whether you chose every required rule or interpreted evidence correctly.
 
-## File formats
+An assessed entity must have every applicable domain assessed. An assessed domain needs checks and cannot contain not_assessed checks. not_applicable requires a real scope/policy reason, never a missing capability. A domain with only inapplicable rules should be removed from applicability with a documented reason before scoring; it must not earn a synthetic 100. Entities with no applicable domains must be excluded. Missing properties remain not assessed even if all visible findings are LOW.
 
-- **Markdown:** compact report order above.
-- **JSON:** normalized contract plus computed score summary.
-- **XLSX:** Summary, Findings, Coverage, Inventory; freeze headers and use accessible conditional formatting.
-- **DOCX:** executive summary, findings, coverage, methodology, appendix.
-- **HTML:** self-contained, keyboard accessible, responsive, and safe against inserted markup. Include filters only if they work without external dependencies.
+Use `python <skill-directory>/skill-expertise/score_governance.py <scan-file> --require-current --pretty`. The helper emits structural errors to stderr and exits 2; success exits 0. It accepts UTF-8 (with or without BOM), rejects duplicate JSON keys and non-finite values, and never writes the input. Resolve paths for the current host. If Python is unavailable, deliver unscored findings and coverage.
 
-Do not embed credentials, tokens, raw personal data not required by the report, or mutable action controls.
+Legacy schema 1 (or an unversioned scan) remains readable for arithmetic checks with a warning. It is not eligible for a new governance grade or baseline comparison. Recollect missing evidence and identity; do not mechanically stamp schema_version = 2 on old data.
 
-## Scoring preflight
+## Baselines and comparisons
 
-The helper is an arithmetic validator, not an evidence verifier. Before setting an entity to `assessed`, reconcile every applicable domain with the checks actually performed and the returned evidence. Retain the property, value, observation time, content ID, and source for each finding. If any applicable domain lacks required evidence, mark the entity `partial` and exclude it from the composite; list the gap. A domain with no finding earns 100 only after its applicable checks were performed. Reject unsupported findings before invoking the helper. Numeric output never establishes complete coverage by itself.
+Save only when requested, to the user's chosen workspace, preserving an existing baseline unless replacement is authorized. Save normalized input and calculated summary plus scan start/end, capability/schema notes, permission/visibility description, coverage and package version. Use relative evidence references when possible; never embed access tokens or unnecessary personal data.
+
+For repeat scans, check server/site, scope filters/descendants/types, policy definitions, methodology version, metric windows and identity visibility. Only compare compatible assessments. Key each finding by server + site + type + ID + domain + rule. Classify: new, still present, severity changed, resolved by a fresh passing check, or unverified/no longer visible. Lack of an entity or check never proves resolution. A not_applicable result is a scope/policy change, not remediation.
+
+For different projects/sites, compare distributions and matching content-type/domain cohorts rather than pairing equal IDs. Report cohort size and missingness beside scores; no overall ranking when policies or coverage differ materially. A changed portfolio mix is not evidence that the original entities improved.
+
+## Output safety and usability
+
+- Markdown: escape inserted labels and validate link schemes (http/https).
+- XLSX: Summary, Findings, Coverage, Inventory; freeze headers, label severities in text as well as color. Write all metadata as literal text, not formulas, including strings starting =, +, -, @.
+- DOCX: executive summary, findings, coverage, methodology, appendix; use available document tooling and verification.
+- HTML: self-contained, escaped, keyboard accessible, no external dependencies or mutable action controls. Filters must work locally.
+- JSON: schema above plus computed summary; preserve null/unknown versus empty strings and zero.
+
+Use the available artifact workflow for the requested format. If unavailable, deliver a clearly labeled supported format without pretending to have generated the requested file. No invented effort estimates or projected benefits. A hypothetical score requires a named set of assumed resolved findings and a projection label.

@@ -27,23 +27,30 @@ def require(condition: bool, message: str) -> None:
         raise ValueError(message)
 
 
+def enum(value: Any, choices, label: str) -> str:
+    require(isinstance(value, str) and value in choices, f"invalid {label}")
+    return value
+
+
 def validate(state: dict[str, Any]) -> dict[str, Any]:
     require(isinstance(state, dict), "state must be an object")
     version = state.get('schema_version', '1.0')
-    require(version in {'1.0', '2.0'}, 'unsupported schema_version')
-    require(state.get("mode") in MODES, "mode must be single, campaign, or field")
-    depth = state.get("depth")
-    require(depth in DEPTHS, "invalid depth")
+    enum(version, {'1.0', '2.0', '3.0'}, 'schema_version')
+    if version == '3.0':
+        from quest_state_v3 import validate_current
+        return validate_current(state)
+    enum(state.get("mode"), MODES, "mode")
+    depth = enum(state.get("depth"), DEPTHS, 'depth')
     require(isinstance(state.get("lite"), bool), "lite must be boolean")
     require(not (state["mode"] == "campaign" and state["lite"]), "campaign and lite are incompatible")
-    require(state.get("experience") in EXPERIENCE, "invalid experience")
+    enum(state.get("experience"), EXPERIENCE, "experience")
     for key in ("tone", "focus", "audience", "current_beat"):
         require(isinstance(state.get(key), str) and state[key].strip(), f"{key} is required")
     decisions = state.get("decision_count")
     require(isinstance(decisions, int) and not isinstance(decisions, bool) and decisions >= 0,
             "decision_count must be a non-negative integer")
     if version == '2.0':
-        require(state.get('status') in {'active', 'completed', 'stopped'}, 'invalid status')
+        enum(state.get('status'), {'active', 'completed', 'stopped'}, 'status')
         require('ended' not in state, 'use status instead of ended in version 2.0')
         require(isinstance(state.get('campaign_phase'), str), 'campaign_phase must be a string')
         for key in ('capabilities', 'constraints', 'decision_history'):
@@ -70,26 +77,51 @@ def validate(state: dict[str, Any]) -> dict[str, Any]:
     traits = state.get("judgment_signals")
     require(isinstance(traits, dict), "judgment_signals must be an object")
     for key, allowed in TRAITS.items():
-        require(traits.get(key) in allowed, f"invalid judgment signal: {key}")
+        enum(traits.get(key), allowed, f"judgment signal: {key}")
     minimum, maximum = DEPTHS[depth]
     if completed:
         require(decisions >= minimum, "completed scenario ended before its depth minimum")
         if maximum is not None:
             require(decisions <= maximum, "completed scenario exceeded its depth range")
-    return {"valid": True, "schema_version": version, "minimum_decisions": minimum, "maximum_decisions": maximum,
-            "warnings": ["Legacy state lacks required continuity fields; confirm missing context before resuming."] if version == '1.0' else []}
+    return {"valid": True, "schema_version": version, "continuity_complete": False,
+            "minimum_decisions": minimum, "maximum_decisions": maximum,
+            "warnings": ["Legacy state cannot establish full scene/choice/evidence continuity. Confirm missing context; migrate without inventing prior choices."]}
+
+
+def strict_pairs(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
+def reject_constant(value):
+    raise ValueError(f"non-standard JSON number: {value}")
+
+
+def load_state(path: Path):
+    return json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=strict_pairs, parse_constant=reject_constant)
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("state", type=Path)
+    parser.add_argument("--previous", type=Path, help="also check a same-scenario version-3 transition")
+    parser.add_argument("--require-continuity", action="store_true", help="exit 1 for valid legacy state lacking current continuity fields")
     args = parser.parse_args()
     try:
-        result = validate(json.loads(args.state.read_text(encoding="utf-8")))
-    except (OSError, json.JSONDecodeError, ValueError) as exc:
-        print(f"error: {exc}", file=sys.stderr)
+        state = load_state(args.state)
+        result = validate(state)
+        if args.previous:
+            from quest_state_v3 import validate_transition
+            result["transition"] = validate_transition(load_state(args.previous), state)
+    except (OSError, ValueError, RecursionError) as exc:
+        print(json.dumps({"valid": False, "error": str(exc)}), file=sys.stderr)
         return 2
     print(json.dumps(result, sort_keys=True))
+    if args.require_continuity and not result["continuity_complete"]:
+        return 1
     return 0
 
 

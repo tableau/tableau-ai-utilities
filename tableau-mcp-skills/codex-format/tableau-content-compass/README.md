@@ -14,7 +14,7 @@ Tableau Content Compass is a Codex skill for finding existing Tableau views, wor
 
 ## Installation
 
-Install the complete `tableau-content-compass` directory through your normal Codex skill or plugin workflow. Keep `SKILL.md`, `agents/`, and `skill-expertise/` together.
+Install the complete `tableau-content-compass` directory through your normal Codex skill or plugin workflow. Keep SKILL.md and skill-expertise/ together.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Normalize Tableau metadata using `skill-expertise/ranking-schema.md`. From the c
 
 ```bash
 cd tableau-content-compass
-python3 skill-expertise/rank_content.py "/absolute/path/to/candidates.json"
+python3 skill-expertise/rank_content.py "/absolute/path/to/candidates.json" --require-current
 ```
 
 The helper scores explicit metadata evidence, filters results below 15, groups matches into confidence tiers, and returns the two strongest signals for each explanation.
@@ -51,7 +51,7 @@ The helper scores explicit metadata evidence, filters results below 15, groups m
 
 | Score | Tier | Interpretation |
 | ---: | --- | --- |
-| 60–100 | High | Strong evidence that the content addresses the question |
+| 60–100 | High | Strong metadata match; validate business requirements separately |
 | 35–59 | Medium | Partial or adjacent coverage |
 | 15–34 | Low | Tangential but potentially useful |
 | Below 15 | Hidden | Insufficient evidence to recommend |
@@ -67,3 +67,11 @@ python -m unittest discover -s skill-expertise -v
 ## License
 
 No license has been assigned by this package. Add one before public redistribution.
+
+## Version 2.0.0
+
+Adds Unicode-aware lexical matching, a substantive-evidence gate, primary-concept coverage caps, separate Pulse metric/definition identities, explicit evidence provenance, comparable usage cohorts, deterministic ties, safer URLs and CLI output handling. Unknown or upstream-only metadata cannot establish view capability. Ranking is not semantic verification.
+
+New inputs use schema 2; unversioned/schema-1 input is accepted for compatibility with an explicit warning, but --require-current rejects it for delivery. Rankings can differ from earlier versions and should not be compared as if the methodology were unchanged.
+
+Use [example-input.txt](skill-expertise/example-input.txt) for a complete synthetic input and [behavioral-cases.md](skill-expertise/behavioral-cases.md) for scenario acceptance checks. The package contains only uploader-permitted .md, .py and .txt files. No live connection or listing-upload acceptance is implied by local validation.

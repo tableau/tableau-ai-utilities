@@ -29,3 +29,15 @@ Use values declared by the active tool schema or returned configuration. Product
 - Transient/rate-limit response: follow server retry guidance or retry once with bounded backoff.
 - A definition referencing an unseen datasource may reflect permissions rather than staleness; report both possibilities.
 
+
+## Confirmed product boundaries and runtime checks
+
+References above were checked on 2026-12-07. The documented Pulse create/read/update/delete methods are Tableau Cloud capabilities and are marked unavailable for Tableau Server. A supplied Server export can support conceptual planning; it does not establish a live Pulse destination.
+
+A get-or-create metric operation can create content. Never use it for read-only discovery, duplicate checks, previews or audit enrichment. Similarly, generating insight bundles is a separate data-access operation, not a necessary configuration read.
+
+Definition and metric IDs are different target identities; qualify both with server/site and retain returned links only. Map REST versus metadata identifiers explicitly. Inspect scopes, writable versus returned-only fields, omission-versus-null semantics, nested-object replacement and revision requirements in the actual tool schema. Unknown response fields must not be copied blindly into mutation payloads.
+
+Follow real pagination until requested scope completes. Detect repeated cursors/pages, permission-filtered results and changing totals; report partial/non-atomic coverage rather than looping or guessing missing counts. Reuse fresh definition and datasource reads within the same scan. Batch independent details where supported, preserving exact target IDs. Retry transient reads once under server guidance; never retry an ambiguous write before reconciling its postconditions.
+
+Before a shared-definition write, identify visible derived metrics and disclose affected scope. When changes or deletes would have material effects that cannot be established, prepare the exact change and resolve only that uncertainty. Do not claim an unavailable rollback; compensating changes use known prior values and existing or new authorization. Readback confirms configuration, not business-result correctness.

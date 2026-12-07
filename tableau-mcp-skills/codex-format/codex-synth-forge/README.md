@@ -20,7 +20,7 @@ CSV, JSON, and SQLite generation use only the Python standard library.
 
 ## Installation
 
-Install the entire `codex-synth-forge` directory through your normal Codex skill or plugin workflow. Keep `SKILL.md`, `agents/`, and `skill-expertise/` together.
+Install the entire `codex-synth-forge` directory through your normal Codex skill or plugin workflow. Keep `SKILL.md` and `skill-expertise/` together. The `.tskill` distribution is a ZIP archive with `SKILL.md` at its root; preserve its internal layout when unpacking.
 
 ## Quick start
 
@@ -59,11 +59,15 @@ Use $codex-synth-forge to generate 5,000 customers and 25,000 related orders as 
 Each successful run includes generated data plus:
 
 - `profile.normalized.json` — canonical input profile;
-- `validation.json` — row, type, null, range, uniqueness, relationship, and privacy checks;
-- `manifest.json` — run fingerprint and file hashes;
+- `validation.json` — schema, row, type, null, numeric/date bounds, category/constant, uniqueness, relationship, artifact, and applicable privacy checks;
+- `manifest.json` — run fingerprint and exact hash inventory of data files, normalized profile, and generation log;
 - `GENLOG.md` — compact reproducibility summary.
 
 A run is successful only when `validation.json` reports `ok: true`.
+
+Engine 2.1.0 refuses reuse when a required artifact is missing, changed, or inconsistent with a fresh validation result. Older-engine runs have different fingerprints; generate into a new directory. Existing outputs are preserved.
+
+Generation and validation run in memory. `profile-check` reports row and cell counts and a rough memory estimate. See `skill-expertise/profile-schema.md` for tested scope and scaling guidance. The manifest is an integrity check, not cryptographic authentication.
 
 ## Privacy model
 

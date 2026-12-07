@@ -1,0 +1,45 @@
+{
+  "schema_version": 2,
+  "as_of": "2026-12-07",
+  "query": {
+    "terms": [
+      "sales",
+      "region"
+    ],
+    "temporal": true,
+    "concept_synonyms": {
+      "region": [
+        "territory"
+      ]
+    }
+  },
+  "search": {
+    "scope": "Synthetic Commercial project only",
+    "complete": false,
+    "limitations": [
+      "Synthetic bounded search; not live Tableau evidence"
+    ]
+  },
+  "candidates": [
+    {
+      "server_id": "example-server",
+      "site_id": "example-site",
+      "project_id": "commercial",
+      "project": "Commercial",
+      "id": "sales-view",
+      "type": "view",
+      "name": "Sales by Region",
+      "description": "Monthly sales by territory",
+      "fields": [
+        "Sales",
+        "Region",
+        "Order Date"
+      ],
+      "fields_scope": "candidate",
+      "has_date_field": true,
+      "source": "synthetic fixture only",
+      "observed_at": "2026-12-07T12:00:00Z",
+      "url": "https://example.invalid/synthetic-view"
+    }
+  ]
+}

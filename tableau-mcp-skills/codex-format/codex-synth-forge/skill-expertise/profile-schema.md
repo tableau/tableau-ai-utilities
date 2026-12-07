@@ -49,7 +49,7 @@ Read this reference when creating, reviewing, or repairing a generation profile.
 }
 ```
 
-Table names and field names must be non-empty and unique within their scope. Table filename stems `manifest`, `validation`, and `genlog`, plus Windows device names, are reserved and rejected during profile validation to prevent data/control-file collisions. `rows` must be a positive integer. Supported types are:
+Table names and field names must begin with an ASCII letter or underscore, followed by letters, digits, spaces, underscores, or hyphens; the maximum length is 64 characters. Names must be unique ignoring case within their scope, and normalized table filenames must not collide. Relationship references use exact spelling. Table filename stems `manifest`, `validation`, and `genlog`, plus Windows device names, are reserved and rejected during profile validation to prevent data/control-file collisions. `rows` must be a positive integer. Supported types are:
 
 - `string`
 - `integer`
@@ -62,9 +62,9 @@ Table names and field names must be non-empty and unique within their scope. Tab
 Common field options:
 
 - `nullable_rate`: number from `0` through `1`; the generator creates exactly `round(rows × nullable_rate)` nulls.
-- `unique`: require non-null values to be unique. Use `sequence`, `uuid`, `synthetic_name`, or `synthetic_email`; random generators are rejected when more than one non-null value is requested.
+- `unique`: a JSON boolean requiring non-null values to be unique. Use `sequence`, `uuid`, `synthetic_name`, or `synthetic_email`; other generators are rejected when more than one non-null value is requested.
 - `decimals`: decimal places for numeric output; defaults to `0` for integers and `2` for floats.
-- `validation.mean_tolerance`: optional fractional tolerance for a generator with a declared `mean`.
+- `validation.mean_tolerance`: optional finite non-negative fractional tolerance for a generator with a declared nonzero `mean`.
 
 ## Generators
 
@@ -86,6 +86,8 @@ Common field options:
 
 When `generator` is omitted, Synthetic Forge chooses a privacy-safe type default. Defaults are intentionally generic, not statistically calibrated.
 
+Date and datetime bounds are inclusive. Datetime endpoints must both include timezone offsets or both omit them. Generated timestamps use whole-second offsets from `start`. Normal and lognormal bounds clip values before rounding; clipping can shift the observed mean. Categorical weights are sampling weights, not guaranteed output proportions. Validation checks bounds, categorical membership, and constant equality, plus `mean_tolerance` when supplied; it does not test distribution fit or cross-field correlation.
+
 CSV uses `\N` for null and escapes string values beginning with a backslash, so an empty string remains distinct from null. SQLite uses `INTEGER`, `REAL`, or `TEXT` affinity based on the declared field type.
 
 ## Relationships
@@ -100,6 +102,18 @@ CSV uses `\N` for null and escapes string values beginning with a backslash, so 
 ```
 
 The parent field must guarantee unique, non-null keys. Parent and child types must match, except that `id` and `string` are interoperable. A child field governed by a relationship is sampled from generated parent keys; its ordinary generator is ignored. `nullable_rate` may still introduce optional foreign keys. Relationship-generated child fields cannot guarantee uniqueness when more than one non-null child row is requested.
+
+Parent fields must set `nullable_rate` to zero (the default). The child's ordinary generator must still be a valid declaration, but its generator-specific bounds, categories, constant, and mean checks do not apply; foreign-key membership takes precedence. Self-references, cyclic relationships, and composite keys are unsupported. SQLite exports validate relationships in the CLI; they do not declare database foreign-key constraints.
+
+## Scale and reproducibility
+
+Verified fixture: 5,000 customers with three fields and 25,000 related orders with four fields (30,000 rows, 115,000 cells), seed 42, on Windows with Python 3.12.16. CSV, JSON, and SQLite generation and complete read-back validation passed. This is a tested example, not a maximum supported size or a performance guarantee; peak memory was not measured.
+
+The engine materializes tables and reads them back into memory. `profile-check` reports total rows and cells, plus a rough 256-bytes-per-cell memory planning estimate. This estimate is not a measured peak or an upper bound; long strings, row dictionaries, and export buffers can use more. It does not estimate disk usage. Use a smaller representative pilot for substantially larger or wider requests and retain the requested final sizes unless the user changes them.
+
+Determinism applies to the normalized profile, seed, engine version, output format, and compatible Python/runtime behavior. The fingerprint includes the engine version but not the Python or SQLite version; do not promise byte-identical exports across different runtime versions. The test suite verifies byte-identical fresh runs and safe reuse in all three formats on the current runtime.
+
+The manifest requires exactly the expected data files plus `profile.normalized.json` and `GENLOG.md`, with no missing, duplicate, or unexpected entries. `validation.json` is compared with a fresh validation result instead of self-hashing. The manifest does not hash itself. These checks detect inconsistent artifacts, not coordinated malicious rewriting of all artifacts. Version 2.1.0 does not reuse older-engine runs.
 
 ## Example multi-table profile
 

@@ -13,8 +13,9 @@ The practical ordering that most often changes calculation behavior is:
 5. INCLUDE and EXCLUDE LOD expressions;
 6. measure filters;
 7. table calculations.
+8. table-calculation filters, which hide results after table calculations and do not remove their underlying inputs.
 
-Use this ordering to explain why a FIXED result may ignore an ordinary dimension filter or why a table calculation sees only marks remaining in the view. Verify version-specific behavior in the target workbook when a feature depends on Tableau release details.
+Use this ordering to explain why FIXED may ignore an ordinary dimension filter and why table calculations depend on marks surviving earlier filters, even when a later table-calculation filter hides some results. This is a simplified sequence, not an exhaustive treatment of Top N, conditional filters, totals, and densification. Verify the actual filter kind and relevant exceptions. See [Tableau order of operations](https://help.tableau.com/current/pro/desktop/en-us/order_of_operations.htm) and [filter behavior](https://help.tableau.com/current/pro/desktop/en-us/filtering.htm).
 
 ## Grain and aggregation
 
@@ -22,9 +23,11 @@ Use this ordering to explain why a FIXED result may ignore an ordinary dimension
 - Aggregate calculations consume aggregates or expressions valid at the aggregate level.
 - A FIXED, INCLUDE, or EXCLUDE expression returns a value at its declared grain but may still require aggregation when used beside another aggregate.
 - Do not wrap an already aggregate calculation in another aggregate merely to silence an error; inspect its dependency chain first.
-- Use `MIN` or `MAX` only when the value is invariant at the visible partition. Use `ATTR` only when `*` is an acceptable signal of multiple values.
+- When using `MIN` or `MAX` to adapt a detail-level value beside an aggregate, verify it is invariant at that grain or that the business definition intentionally requests the minimum/maximum. Do not use an extremum just to silence an aggregation error. Use `ATTR` only when `*` is an acceptable signal of multiple values.
 
 Record why an aggregation boundary preserves business meaning. A syntactically valid formula can still be wrong at the requested grain.
+
+Do not sum a repeated per-customer target or LOD value without checking replication at the source/view grain. Distinguish COUNT, COUNTD, and row counts; joins/relationships can change multiplicity and unmatched-row behavior. Never replace COUNTD with SUM(1). Test grand totals independently for ratios, averages, and LODs. Field names and default aggregations are not business definitions.
 
 ## Choosing an LOD expression
 
@@ -33,6 +36,8 @@ Record why an aggregation boundary preserves business meaning. A syntactically v
 - **EXCLUDE:** use when a view dimension should be removed from the calculation grain.
 
 Avoid nested FIXED expressions until the inner and outer grains have been written down explicitly. Context filters can change the records available to FIXED; sets and ordinary dimension filters may not interact the same way.
+
+INCLUDE and EXCLUDE are relative to the view, not independent fixed grains. LOD values may be aggregated or replicated depending on their grain relative to the view; EXCLUDE commonly appears as ATTR on shelves. Distinguish the aggregate inside an LOD expression from how its result is used outside it. Match actual dimension expressions, not just aliases; Tableau may not match a named calculated dimension to an equivalent inline expression. See [Tableau LOD overview](https://help.tableau.com/current/pro/desktop/en-us/calculations_calculatedfields_lod_overview.htm).
 
 ## Table calculations
 
@@ -45,9 +50,13 @@ Table calculations depend on the marks in the view. Define:
 
 For ranking, choose deliberately among competition, modified competition, dense, unique, and percentile behavior. For `LOOKUP`, decide whether missing offsets should remain null or use a fallback. A correct formula with incorrect addressing is not a correct result.
 
+Capture compute-using settings rather than inferring them from a formula. Missing marks, domain completion/densification, sorting, and partition restarts can change results. A parameter-controlled calculation needs actual parameter-value tests; creation/readback alone does not prove switching behavior.
+
 ## Null and boolean behavior
 
 Tableau's three-valued logic can propagate nulls through boolean expressions. Decide whether null means unknown, false, or a separate category. Use explicit null handling only when it matches the business definition.
+
+For division, define zero and NULL denominator behavior explicitly; avoid using ZN as an automatic repair. Date differences require an explicit unit and calendar convention: boundary counts are not necessarily elapsed-duration calculations. Validate connector-specific functions and supported types in the active Tableau/runtime rather than inventing support.
 
 When testing a boolean or categorical LOD in a worksheet, ensure it is treated as a discrete field if the intended display is categorical. Inspect the actual pill and resulting values rather than assuming the runtime chose the correct role.
 
