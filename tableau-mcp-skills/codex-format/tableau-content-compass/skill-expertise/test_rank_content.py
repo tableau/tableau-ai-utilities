@@ -19,12 +19,13 @@ def candidate(candidate_id, name, **overrides):
 
 
 class RankContentTests(unittest.TestCase):
-    def test_nullable_usage_is_unknown_and_sorts_after_known_values(self):
+    def test_unqualified_usage_does_not_reorder_matches(self):
         values = [candidate('null','Sales A', usage_count=None), candidate('zero','Sales Z', usage_count=0),
                   candidate('missing','Sales B')]
         result = rank({'query':{'terms':['sales']},'candidates':values})
-        self.assertEqual([x['candidate']['id'] for x in result['tiers']['Low']], ['zero','null','missing'])
-        self.assertIsNone(result['tiers']['Low'][1]['candidate']['usage_count'])
+        self.assertEqual([x['candidate']['id'] for x in result['tiers']['Low']], ['null','missing','zero'])
+        self.assertTrue(any('Unqualified usage' in w for w in result['warnings']))
+        self.assertIsNone(values[0]['usage_count'])
 
     def test_strong_match_has_named_signals(self):
         payload = {
@@ -58,9 +59,11 @@ class RankContentTests(unittest.TestCase):
 
     def test_usage_bonus_requires_four_views_in_same_project(self):
         candidates = [candidate(f"v{index}", f"Sales {index}", usage_count=count) for index, count in enumerate([1, 2, 3, 100])]
+        for item in candidates:
+            item.update(server_id="server", site_id="site", project_id="sales", usage_semantics={"metric":"view_events", "period":"cumulative", "cohort":"same-snapshot"})
         result = rank({"query": {"terms": ["sales"]}, "candidates": candidates})
         top = result["tiers"]["Medium"][0]
-        self.assertEqual(top["candidate"]["usage_count"], 100)
+        self.assertEqual(top["candidate"]["id"], "v3")
         self.assertIn("usage-top-quartile", {item["id"] for item in top["signals"]})
         awarded = [
             item for item in result["tiers"]["Medium"]

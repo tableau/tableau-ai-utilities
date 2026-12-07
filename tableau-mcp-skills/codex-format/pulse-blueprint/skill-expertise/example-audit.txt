@@ -1,0 +1,55 @@
+{
+  "methodology_version": "2.0",
+  "audit_metadata": {
+    "server_id": "example-cloud",
+    "site_id": "example-site",
+    "scope": "One synthetic definition",
+    "observed_at": "2026-12-07T12:00:00Z",
+    "policy_id": "focused-measure-check",
+    "visibility": "synthetic visible scope",
+    "rule_selection": "Focused measure-presence review only; not a full configuration audit"
+  },
+  "coverage": {
+    "inventory_complete": true,
+    "limitations": []
+  },
+  "definitions": [
+    {
+      "id": "def-a",
+      "name": "Revenue",
+      "status": "assessed",
+      "required_checks": [
+        {
+          "rule_id": "data.missing_measure",
+          "evidence_key": "measure"
+        }
+      ],
+      "checks": [
+        {
+          "rule_id": "data.missing_measure",
+          "evidence_key": "measure",
+          "status": "fail",
+          "evidence": {
+            "source": "synthetic fixture only",
+            "property": "measure",
+            "observed_value": null,
+            "observed_at": "2026-12-07T12:00:00Z",
+            "presence": "complete_object_absence",
+            "complete_object": true
+          }
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "definition_id": "def-a",
+      "rule_id": "data.missing_measure",
+      "evidence_key": "measure",
+      "severity": "critical",
+      "summary": "Complete definition has no measure",
+      "rationale": "A configured measure is required for the intended revenue metric",
+      "observation": false
+    }
+  ]
+}

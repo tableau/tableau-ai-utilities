@@ -22,7 +22,7 @@ Without Tableau access, the skill can still draft formulas, but it will label st
 
 ## Installation
 
-Install the entire `codex-calc-engine` directory through your normal Codex skill or plugin workflow. Keep `SKILL.md`, `agents/`, and `skill-expertise/` together.
+Install the entire `codex-calc-engine` directory through your normal Codex skill or plugin workflow. Keep `SKILL.md` and `skill-expertise/` together. The `.tskill` package is a ZIP archive with `SKILL.md` at its root.
 
 ## Example prompts
 
@@ -49,10 +49,12 @@ python skill-expertise/calc_checks.py normalize --file formula.txt
 Check a stored formula for common transport problems:
 
 ```bash
-python skill-expertise/calc_checks.py check --file stored-formula.txt --expect-operator '<'
+python skill-expertise/calc_checks.py check --file stored-formula.txt --expected-file intended-formula.txt --expect-operator '<'
 ```
 
-The checker is intentionally side-effect free. Tableau remains the authority for formula validity and workbook behavior.
+Version 2.0.0 checks code tokens separately from comments, strings, bracketed identifiers, and date literals. It detects lexical/transport defects and compares the original intended formula with read-back text. Normalization produces a comparison key; do not submit it as a replacement formula. This version changes normalized spacing, so regenerate old comparison keys from their original formulas.
+
+The checker is side-effect free and uses only Python's standard library. Tableau remains the authority for grammar, types, function availability, aggregation, and behavior. Exit codes: 0 = checks passed, 1 = formula checks failed, 2 = input/usage failure. Formula/file errors return JSON; argparse usage errors use standard CLI diagnostics. Check output is not evidence of live Tableau execution.
 
 ## Verification model
 
@@ -64,6 +66,8 @@ The skill distinguishes three outcomes:
 
 Blocked checks remain blocked; the skill does not infer success from missing runtime access.
 
+`skill-expertise/verification-cases.md` supplies hand-calculated cases and acceptance criteria; `runtime-safety.md` covers runtime checks, ambiguous writes, and scratch cleanup. These support live testing without claiming it has already occurred.
+
 ## Development
 
 Run the helper tests and active Codex skill validator before release:
@@ -71,6 +75,8 @@ Run the helper tests and active Codex skill validator before release:
 ```bash
 python -m unittest discover -s skill-expertise -v
 ```
+
+The 2.0.0 helper suite covers 28 tests, including code-versus-literal discrimination, exact operators, comparison/normalization, incomplete text, parameter qualification, and CLI errors. Verified on Windows/Python 3.12.16. Live Tableau persistence, numerical evaluation, cleanup, and other host/Python versions remain untested by this package. The synthetic reference cases are test specifications, not recorded Tableau results.
 
 ## License
 

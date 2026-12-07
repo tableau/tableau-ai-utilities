@@ -13,6 +13,7 @@ Include applicable properties:
 | Property | Guidance |
 | --- | --- |
 | Display name | returned Tableau caption/name |
+| Identity | datasource-qualified field ID; retain internally when user-facing IDs add no value |
 | Business definition | confirmed description or `confirm with data owner` |
 | Technical meaning | type, role, aggregation, table, and formula classification |
 | Grain/unit | only when known |
@@ -21,6 +22,7 @@ Include applicable properties:
 | Usage | visible/metadata-supported role, not guessed popularity |
 | Caveats | null, filter, LOD, table-calc, currency, denominator, or privacy issue |
 | Evidence status | observed, inferred, or unknown |
+| Provenance | source locator and checkpoint; conflicted definitions remain explicitly conflicted |
 
 Never define a field by restating its name. Explain formulas in plain language without losing meaningful conditions, aggregation, fixed grain, addressing/partitioning, or null/zero behavior. Do not claim a table calculation's result without knowing the view context.
 
@@ -31,4 +33,6 @@ Only after explicit authorization, use a bounded query to obtain the specific ra
 ## Large schemas
 
 Group related variants as metric families. Give fuller definitions to decision-critical measures and calculations, and concise records to secondary fields. Do not invent priorities; use visible usage, user intent, descriptions, or calculation dependencies as evidence.
+
+Grouping changes presentation, not requested coverage. Reconcile field IDs with the inventory, document missing pages or permissions, and account for excluded/hidden/unresolved items. A short name-only row is not a business definition. Repeated captions in different tables require separate identity and context. Reuse shared technical explanations by reference without merging distinct business meanings.
 

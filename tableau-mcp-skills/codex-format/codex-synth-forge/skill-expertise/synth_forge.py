@@ -19,7 +19,7 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-VERSION = "2.0.1"
+VERSION = "2.1.0"
 SUPPORTED_FORMATS = ("csv", "json", "sqlite")
 SUPPORTED_TYPES = {"string", "integer", "float", "boolean", "date", "datetime", "id"}
 FORBIDDEN_PROFILE_KEYS = {"source_values", "raw_values", "sample_values"}
@@ -70,7 +70,7 @@ def _find_forbidden_key(value: Any, path: str = "$") -> str | None:
 def load_profile(path: str | Path) -> dict[str, Any]:
     try:
         value = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError) as exc:
         raise ForgeError(f"cannot read profile: {exc}") from exc
     return normalize_profile(value)
 
@@ -140,8 +140,8 @@ def normalize_profile(value: Any) -> dict[str, Any]:
         child_field = _field_by_name(child, rel["child_field"])
         if not parent_field.get("unique") and not (parent_field["type"] == "id" and _guarantees_unique(parent_field["generator"])):
             raise ForgeError(f"relationship parent must guarantee unique values: {rel['parent_table']}.{rel['parent_field']}")
-        if parent_field["nullable_rate"] == 1:
-            raise ForgeError(f"relationship parent cannot be entirely null: {rel['parent_table']}.{rel['parent_field']}")
+        if parent_field["nullable_rate"] != 0:
+            raise ForgeError(f"relationship parent must be non-null: {rel['parent_table']}.{rel['parent_field']}")
         if parent_field["type"] != child_field["type"] and {parent_field["type"], child_field["type"]} - {"id", "string"}:
             raise ForgeError(f"relationship field types are incompatible: {rel}")
         child_non_null = child["rows"] - round(child["rows"] * child_field["nullable_rate"])
@@ -177,7 +177,7 @@ def _normalize_field(table_name: str, rows: int, field: Any, seen: set[str]) -> 
         raise ForgeError(f"duplicate field name in {table_name}: {name}")
     seen.add(key)
     field_type = field.get("type")
-    if field_type not in SUPPORTED_TYPES:
+    if not isinstance(field_type, str) or field_type not in SUPPORTED_TYPES:
         raise ForgeError(f"unsupported type for {table_name}.{name}: {field_type!r}")
     nullable_rate = field.get("nullable_rate", 0.0)
     if isinstance(nullable_rate, bool) or not isinstance(nullable_rate, (int, float)) or not 0 <= nullable_rate <= 1:
@@ -185,11 +185,13 @@ def _normalize_field(table_name: str, rows: int, field: Any, seen: set[str]) -> 
     decimals = field.get("decimals", 0 if field_type == "integer" else 2)
     if not isinstance(decimals, int) or isinstance(decimals, bool) or not 0 <= decimals <= 12:
         raise ForgeError(f"decimals must be an integer from 0 to 12 for {table_name}.{name}")
-    generator = field.get("generator") or _default_generator(field_type)
+    generator = field.get("generator", _default_generator(field_type))
     if not isinstance(generator, dict) or not isinstance(generator.get("kind"), str):
         raise ForgeError(f"generator must be an object with kind for {table_name}.{name}")
     _validate_generator(table_name, name, field_type, generator)
-    unique = bool(field.get("unique", False))
+    unique = field.get("unique", False)
+    if not isinstance(unique, bool):
+        raise ForgeError(f"unique must be a boolean for {table_name}.{name}")
     non_null_count = rows - round(rows * float(nullable_rate))
     if unique and non_null_count > 1 and not _guarantees_unique(generator):
         raise ForgeError(f"generator {generator['kind']} cannot guarantee uniqueness for {table_name}.{name}")
@@ -199,10 +201,12 @@ def _normalize_field(table_name: str, rows: int, field: Any, seen: set[str]) -> 
     if not isinstance(validation, dict):
         raise ForgeError(f"validation must be an object for {table_name}.{name}")
     tolerance = validation.get("mean_tolerance")
-    if tolerance is not None and (isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)) or tolerance < 0):
+    if tolerance is not None and (not _number(tolerance) or tolerance < 0):
         raise ForgeError(f"mean_tolerance must be non-negative for {table_name}.{name}")
     if tolerance is not None and generator.get("mean") == 0:
         raise ForgeError(f"fractional mean_tolerance is undefined for a zero mean in {table_name}.{name}")
+    if tolerance is not None and "mean" not in generator:
+        raise ForgeError(f"mean_tolerance requires a generator mean for {table_name}.{name}")
     return {
         "name": name,
         "type": field_type,
@@ -282,6 +286,10 @@ def _validate_generator(table: str, field: str, field_type: str, generator: dict
             raise ForgeError(f"sequence width must be a non-negative integer for {table}.{field}")
         if field_type == "integer" and generator.get("prefix"):
             raise ForgeError(f"integer sequence cannot use a prefix for {table}.{field}")
+    if kind in {"sequence", "synthetic_name"} and not isinstance(generator.get("prefix", ""), str):
+        raise ForgeError(f"prefix must be a string for {table}.{field}")
+    if kind == "constant" and "value" not in generator:
+        raise ForgeError(f"constant requires value for {table}.{field}")
     if kind == "constant" and generator.get("value") is not None and not _value_matches(generator.get("value"), field_type):
         raise ForgeError(f"constant value does not match {table}.{field} type {field_type}")
     if kind == "categorical":
@@ -305,6 +313,8 @@ def _parse_date_range(generator: dict[str, Any], table: str, field: str, with_ti
     except (KeyError, TypeError, ValueError) as exc:
         label = "datetime" if with_time else "date"
         raise ForgeError(f"invalid ISO {label} range for {table}.{field}") from exc
+    if with_time and (start.utcoffset() is None) != (end.utcoffset() is None):
+        raise ForgeError(f"datetime endpoints must use consistent timezone awareness for {table}.{field}")
     if start > end:
         raise ForgeError(f"range start exceeds end for {table}.{field}")
     return start, end
@@ -451,13 +461,28 @@ def validate_data(profile: dict[str, Any], data: dict[str, list[dict[str, Any]]]
     gates: list[dict[str, Any]] = []
     failures = 0
     forbidden_hashes = set(profile["privacy"]["forbidden_values_sha256"])
-    tables = {table["name"]: table for table in profile["tables"]}
+    if not isinstance(data, dict):
+        return {"ok": False, "failed_gates": 1, "gates": [_gate("schema", "dataset", False, {"error": "expected table mapping"})]}
+    invalid_tables: set[str] = set()
+    invalid_fields: set[tuple[str, str]] = set()
+    expected_tables = {table["name"] for table in profile["tables"]}
+    if set(data) != expected_tables:
+        gates.append(_gate("schema", "dataset", False, {"error": "table inventory mismatch"}))
+        failures += 1
     for table in profile["tables"]:
         rows = data.get(table["name"])
         ok = isinstance(rows, list) and len(rows) == table["rows"]
         gates.append(_gate("row_count", table["name"], ok, {"expected": table["rows"], "actual": len(rows) if isinstance(rows, list) else None}))
         failures += not ok
         if not isinstance(rows, list):
+            invalid_tables.add(table["name"])
+            continue
+        expected_fields = {field["name"] for field in table["fields"]}
+        malformed = sum(not isinstance(row, dict) or set(row) != expected_fields for row in rows)
+        gates.append(_gate("schema", table["name"], malformed == 0, {"malformed_rows": malformed}))
+        failures += bool(malformed)
+        if malformed:
+            invalid_tables.add(table["name"])
             continue
         for field in table["fields"]:
             values = [row.get(field["name"]) for row in rows]
@@ -466,6 +491,8 @@ def validate_data(profile: dict[str, Any], data: dict[str, list[dict[str, Any]]]
             ok = missing == 0 and type_errors == 0
             gates.append(_gate("type", f"{table['name']}.{field['name']}", ok, {"missing": missing, "type_errors": type_errors}))
             failures += not ok
+            if not ok:
+                invalid_fields.add((table["name"], field["name"]))
             expected_nulls = round(table["rows"] * field["nullable_rate"])
             actual_nulls = sum(value is None for value in values)
             ok = expected_nulls == actual_nulls
@@ -476,7 +503,9 @@ def validate_data(profile: dict[str, Any], data: dict[str, list[dict[str, Any]]]
                 ok = len(non_null) == len({canonical_json(value) for value in non_null})
                 gates.append(_gate("unique", f"{table['name']}.{field['name']}", ok, {"values": len(non_null)}))
                 failures += not ok
-            range_gate = _validate_range(field, non_null)
+            is_foreign_key = any(rel["child_table"] == table["name"] and rel["child_field"] == field["name"] for rel in profile["relationships"])
+            # A relationship overrides the child's ordinary generator.
+            range_gate = _validate_range(field, non_null) if not type_errors and not is_foreign_key else None
             if range_gate:
                 range_gate["target"] = f"{table['name']}.{field['name']}"
                 gates.append(range_gate)
@@ -487,6 +516,13 @@ def validate_data(profile: dict[str, Any], data: dict[str, list[dict[str, Any]]]
                 gates.append(_gate("privacy", f"{table['name']}.{field['name']}", ok, {"forbidden_matches": leaked}))
                 failures += not ok
     for rel in profile["relationships"]:
+        target = f"{rel['child_table']}.{rel['child_field']}->{rel['parent_table']}.{rel['parent_field']}"
+        if (rel["parent_table"] in invalid_tables or rel["child_table"] in invalid_tables
+                or (rel["parent_table"], rel["parent_field"]) in invalid_fields
+                or (rel["child_table"], rel["child_field"]) in invalid_fields):
+            gates.append(_gate("foreign_key", target, False, {"error": "invalid relationship input"}))
+            failures += 1
+            continue
         parent = {row[rel["parent_field"]] for row in data[rel["parent_table"]] if row[rel["parent_field"]] is not None}
         child = [row[rel["child_field"]] for row in data[rel["child_table"]] if row[rel["child_field"]] is not None]
         invalid = sum(value not in parent for value in child)
@@ -519,7 +555,28 @@ def _value_matches(value: Any, field_type: str) -> bool:
 
 def _validate_range(field: dict[str, Any], values: list[Any]) -> dict[str, Any] | None:
     gen = field["generator"]
-    if not values or field["type"] not in {"integer", "float"}:
+    if not values:
+        return None
+    kind = gen["kind"]
+    if kind == "constant":
+        invalid = sum(value != gen["value"] for value in values)
+        return _gate("constant", field["name"], invalid == 0, {"invalid": invalid})
+    if kind == "categorical":
+        allowed, _ = _categorical_parts(gen, "profile", field["name"])
+        invalid = sum(value not in allowed for value in values)
+        return _gate("category_membership", field["name"], invalid == 0, {"invalid": invalid})
+    if kind in {"date_range", "datetime_range"}:
+        with_time = kind == "datetime_range"
+        start, end = _parse_date_range(gen, "profile", field["name"], with_time)
+        parser = dt.datetime.fromisoformat if with_time else dt.date.fromisoformat
+        invalid = 0
+        for value in values:
+            try:
+                invalid += not start <= parser(value) <= end
+            except (TypeError, ValueError):
+                invalid += 1
+        return _gate("date_bounds", field["name"], invalid == 0, {"invalid": invalid})
+    if field["type"] not in {"integer", "float"}:
         return None
     detail: dict[str, Any] = {"actual_min": min(values), "actual_max": max(values)}
     ok = True
@@ -615,13 +672,19 @@ def _csv_decode(value: str) -> str | None:
 def load_export(profile: dict[str, Any], data_dir: Path, output_format: str) -> dict[str, list[dict[str, Any]]]:
     result: dict[str, list[dict[str, Any]]] = {}
     if output_format == "sqlite":
-        connection = sqlite3.connect(data_dir / "data.sqlite")
+        connection = sqlite3.connect((data_dir / "data.sqlite").resolve().as_uri() + "?mode=ro", uri=True)
         try:
+            actual_tables = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if actual_tables != {table["name"] for table in profile["tables"]}:
+                raise ForgeError("SQLite table inventory does not match profile", 40)
             for table in profile["tables"]:
                 fields = table["fields"]
                 cursor = connection.execute(f"SELECT * FROM {_quote(table['name'])}")
+                columns = [column[0] for column in cursor.description]
+                if set(columns) != {field["name"] for field in fields} or len(columns) != len(fields):
+                    raise ForgeError(f"SQLite columns do not match profile: {table['name']}", 40)
                 result[table["name"]] = [
-                    {field["name"]: _parse_scalar(value, field["type"]) for field, value in zip(fields, row)}
+                    {field["name"]: _parse_scalar(row[columns.index(field["name"])], field["type"]) for field in fields}
                     for row in cursor.fetchall()
                 ]
         finally:
@@ -635,10 +698,16 @@ def load_export(profile: dict[str, Any], data_dir: Path, output_format: str) -> 
             result[table["name"]] = rows
         else:
             with path.open(encoding="utf-8", newline="") as handle:
-                result[table["name"]] = [
-                    {field["name"]: _parse_scalar(_csv_decode(row[field["name"]]), field["type"]) for field in fields}
-                    for row in csv.DictReader(handle)
-                ]
+                reader = csv.DictReader(handle)
+                expected = {field["name"] for field in fields}
+                if reader.fieldnames is None or set(reader.fieldnames) != expected or len(reader.fieldnames) != len(fields):
+                    raise ForgeError(f"CSV columns do not match profile: {table['name']}", 40)
+                loaded = []
+                for row in reader:
+                    if None in row or any(value is None for value in row.values()):
+                        raise ForgeError(f"malformed CSV row in {table['name']}", 40)
+                    loaded.append({field["name"]: _parse_scalar(_csv_decode(row[field["name"]]), field["type"]) for field in fields})
+                result[table["name"]] = loaded
     return result
 
 
@@ -646,7 +715,11 @@ def _parse_scalar(value: Any, field_type: str) -> Any:
     if value is None:
         return None
     if field_type == "integer":
-        return int(value)
+        if isinstance(value, int) and not isinstance(value, bool):
+            return value
+        if isinstance(value, str) and re.fullmatch(r"[+-]?[0-9]+", value):
+            return int(value)
+        raise ForgeError("invalid integer in exported data", 40)
     if field_type == "float":
         return float(value)
     if field_type == "boolean":
@@ -660,6 +733,10 @@ def _parse_scalar(value: Any, field_type: str) -> Any:
 
 def generate_run(profile_path: str, output_path: str, output_format: str, seed: int) -> dict[str, Any]:
     profile = load_profile(profile_path)
+    if output_format not in SUPPORTED_FORMATS:
+        raise ForgeError(f"unsupported format: {output_format}", 50)
+    if not isinstance(seed, int) or isinstance(seed, bool):
+        raise ForgeError("seed must be an integer")
     output = Path(output_path).resolve()
     fingerprint = run_fingerprint(profile, seed, output_format)
     if output.exists():
@@ -667,33 +744,39 @@ def generate_run(profile_path: str, output_path: str, output_format: str, seed: 
         try:
             if manifest_path.is_file():
                 manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-                if manifest.get("fingerprint") == fingerprint and manifest.get("format") == output_format:
+                if isinstance(manifest, dict) and manifest.get("fingerprint") == fingerprint and manifest.get("format") == output_format:
                     validation = validate_run(profile_path, str(output))
                     if validation["ok"]:
                         return {"status": "reused", "output": str(output), "fingerprint": fingerprint, "validation": validation}
-        except (ForgeError, OSError, KeyError, json.JSONDecodeError, sqlite3.Error, ValueError):
+        except (ForgeError, OSError, KeyError, TypeError, sqlite3.Error, ValueError):
             pass
         raise ForgeError(f"output directory already exists and is not a valid matching run: {output}", 20)
     output.parent.mkdir(parents=True, exist_ok=True)
     stage = Path(tempfile.mkdtemp(prefix=f".{output.name}.staging-", dir=output.parent))
     try:
         data = generate_data(profile, seed)
+        table_counts = {name: len(rows) for name, rows in data.items()}
         files = export_data(profile, data, stage, output_format)
+        del data  # Avoid retaining the generated dataset during read-back validation.
         validation = validate_data(profile, load_export(profile, stage, output_format))
         (stage / "validation.json").write_text(json.dumps(validation, indent=2) + "\n", encoding="utf-8")
         (stage / "profile.normalized.json").write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
         if not validation["ok"]:
             raise ForgeError(f"validation failed; staged data retained at {stage}", 40)
-        file_records = [{"path": path.name, "sha256": file_hash(path)} for path in sorted(files)]
-        manifest = {"engine_version": VERSION, "fingerprint": fingerprint, "seed": seed, "format": output_format, "tables": {name: len(rows) for name, rows in data.items()}, "files": file_records}
-        (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
         genlog = ["# Synthetic Forge Run", "", f"- Fingerprint: `{fingerprint}`", f"- Seed: `{seed}`", f"- Format: `{output_format}`", "- Validation: `pass`", "", "## Tables", ""]
-        genlog.extend(f"- `{name}`: {len(rows)} rows" for name, rows in data.items())
+        genlog.extend(f"- `{name}`: {count} rows" for name, count in table_counts.items())
         (stage / "GENLOG.md").write_text("\n".join(genlog) + "\n", encoding="utf-8")
-        validation = validate_run(profile_path, str(stage))
+        files.extend([stage / "profile.normalized.json", stage / "GENLOG.md"])
+        file_records = [{"path": path.name, "sha256": file_hash(path)} for path in sorted(files)]
+        manifest = {"engine_version": VERSION, "fingerprint": fingerprint, "seed": seed, "format": output_format, "tables": table_counts, "files": file_records}
+        (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        validation = validate_run(profile_path, str(stage), _check_saved_report=False)
         (stage / "validation.json").write_text(json.dumps(validation, indent=2) + "\n", encoding="utf-8")
         if not validation["ok"]:
             raise ForgeError(f"final validation failed; staged data retained at {stage}", 40)
+        validation = validate_run(profile_path, str(stage))
+        if not validation["ok"]:
+            raise ForgeError(f"saved report validation failed; staged data retained at {stage}", 40)
         os.replace(stage, output)
         return {"status": "created", "output": str(output), "fingerprint": fingerprint, "validation": validation}
     except ForgeError:
@@ -702,43 +785,62 @@ def generate_run(profile_path: str, output_path: str, output_format: str, seed: 
         raise ForgeError(f"generation failed; staged data retained at {stage}: {exc}", 30) from exc
 
 
-def validate_run(profile_path: str, data_path: str) -> dict[str, Any]:
+def validate_run(profile_path: str, data_path: str, *, _check_saved_report: bool = True) -> dict[str, Any]:
     profile = load_profile(profile_path)
     root = Path(data_path)
     try:
         manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            raise ForgeError("manifest must be an object", 40)
         output_format = manifest["format"]
         if output_format not in SUPPORTED_FORMATS:
             raise ForgeError(f"manifest contains unsupported format: {output_format}", 40)
         seed = manifest["seed"]
+        if not isinstance(seed, int) or isinstance(seed, bool):
+            raise ForgeError("manifest seed must be an integer", 40)
         expected_fingerprint = run_fingerprint(profile, seed, output_format)
         fingerprint_ok = manifest.get("fingerprint") == expected_fingerprint
         manifest_gates = [_gate("fingerprint", "manifest.json", fingerprint_ok, {"expected": expected_fingerprint, "actual": manifest.get("fingerprint")})]
-        manifest_gates.extend(_verify_manifest_files(root, manifest.get("files")))
+        expected_files = {"data.sqlite"} if output_format == "sqlite" else {f"{_file_stem(table['name'])}.{output_format}" for table in profile["tables"]}
+        expected_files.update({"profile.normalized.json", "GENLOG.md"})
+        manifest_gates.extend(_verify_manifest_files(root, manifest.get("files"), expected_files))
+        expected_counts = {table["name"]: table["rows"] for table in profile["tables"]}
+        manifest_gates.append(_gate("manifest_metadata", "manifest.json", manifest.get("engine_version") == VERSION and manifest.get("tables") == expected_counts, {}))
+        saved_profile = json.loads((root / "profile.normalized.json").read_text(encoding="utf-8"))
+        manifest_gates.append(_gate("normalized_profile", "profile.normalized.json", saved_profile == profile, {}))
         validation = validate_data(profile, load_export(profile, root, output_format))
         validation["gates"] = manifest_gates + validation["gates"]
         manifest_failures = sum(gate["status"] == "fail" for gate in manifest_gates)
         validation["failed_gates"] += manifest_failures
         validation["ok"] = validation["failed_gates"] == 0
-    except (OSError, KeyError, json.JSONDecodeError, sqlite3.Error, ValueError) as exc:
+        if _check_saved_report:
+            saved_report = json.loads((root / "validation.json").read_text(encoding="utf-8"))
+            if saved_report != validation:
+                validation["gates"].append(_gate("saved_report", "validation.json", False, {"error": "saved report differs from current validation"}))
+                validation["failed_gates"] += 1
+                validation["ok"] = False
+    except (OSError, KeyError, TypeError, sqlite3.Error, ValueError) as exc:
         raise ForgeError(f"cannot validate output: {exc}", 40) from exc
     return validation
 
 
-def _verify_manifest_files(root: Path, records: Any) -> list[dict[str, Any]]:
+def _verify_manifest_files(root: Path, records: Any, expected_files: set[str]) -> list[dict[str, Any]]:
     if not isinstance(records, list) or not records:
         return [_gate("file_hash", "manifest.json", False, {"error": "missing file records"})]
     gates = []
+    paths = [record.get("path") for record in records if isinstance(record, dict)]
+    inventory_ok = all(isinstance(path, str) for path in paths) and len(paths) == len(expected_files) and set(paths) == expected_files
+    gates.append(_gate("file_inventory", "manifest.json", inventory_ok, {"expected": sorted(expected_files)}))
     for record in records:
         if not isinstance(record, dict) or not isinstance(record.get("path"), str) or not isinstance(record.get("sha256"), str):
             gates.append(_gate("file_hash", "manifest.json", False, {"error": "invalid file record"}))
             continue
         relative = Path(record["path"])
-        if relative.is_absolute() or ".." in relative.parts or len(relative.parts) != 1:
+        if relative.is_absolute() or relative.drive or ".." in relative.parts or len(relative.parts) != 1 or record["path"] not in expected_files:
             gates.append(_gate("file_hash", record["path"], False, {"error": "unsafe file path"}))
             continue
         path = root / relative
-        actual = file_hash(path) if path.is_file() else None
+        actual = file_hash(path) if path.is_file() and not path.is_symlink() and path.resolve().parent == root.resolve() else None
         gates.append(_gate("file_hash", record["path"], actual == record["sha256"], {"expected": record["sha256"], "actual": actual}))
     return gates
 
@@ -759,11 +861,19 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def estimate_size(profile: dict[str, Any]) -> dict[str, Any]:
+    rows = sum(table["rows"] for table in profile["tables"])
+    cells = sum(table["rows"] * len(table["fields"]) for table in profile["tables"])
+    return {"rows": rows, "cells": cells, "rough_memory_mib": round(cells * 256 / 1024**2, 1),
+            "note": "Planning heuristic at 256 bytes/cell, not a measured peak or upper bound; long strings and export buffers can cost more. Generation and validation are in memory."}
+
+
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         if args.command == "profile-check":
-            payload = {"ok": True, "profile": load_profile(args.profile)}
+            profile = load_profile(args.profile)
+            payload = {"ok": True, "profile": profile, "size_estimate": estimate_size(profile)}
         elif args.command == "generate":
             payload = generate_run(args.profile, args.output, args.format, args.seed)
         else:

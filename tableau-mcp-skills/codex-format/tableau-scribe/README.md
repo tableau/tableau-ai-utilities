@@ -32,6 +32,8 @@ A Codex skill for producing evidence-grounded Tableau dashboard documentation an
 | `skill-expertise/evidence-contract.md` | Evidence-ledger schema |
 | `skill-expertise/output-formats.md` | Markdown, DOCX, XLSX, and update validation |
 | `skill-expertise/validate_evidence.py` | Deterministic evidence-ledger validator |
+| `skill-expertise/ledger_v2.py` | Structured provenance, query-scope, and coverage validation |
+| `skill-expertise/review-and-update.md` | Conflict handling, updates, partial write-back, and acceptance scenarios |
 | `skill-expertise/test_validate_evidence.py` | Success, authorization, integrity, and portability tests |
 
 ## Local validation
@@ -44,7 +46,15 @@ python -m py_compile skill-expertise/validate_evidence.py
 Validate a ledger from any working directory using absolute paths:
 
 ```bash
-python /absolute/path/to/tableau-scribe/skill-expertise/validate_evidence.py /absolute/path/to/ledger.json --pretty
+python /absolute/path/to/tableau-scribe/skill-expertise/validate_evidence.py /absolute/path/to/ledger.json --pretty --require-complete
 ```
 
 The skill does not query sample values automatically. Value enrichment requires explicit authorization and remains bounded to the documented purpose.
+
+Version 2.0.0 adds strict input handling, finite-number checks, source locators and timestamps, site-qualified identity, conflict records, scoped query evidence, and inventory reconciliation. Existing 1.0 ledgers remain readable but are not labeled complete without evidence-backed migration. See the evidence contract for the current schema and exit codes.
+
+The `.tskill` file is a ZIP package with `SKILL.md` at its root. Install/extract the complete package through the supported skill workflow; keep the helper and supporting module together. Python 3.10+ and the standard library are sufficient for ledger checks. No plugin installation or live Tableau modification is performed by these helpers.
+
+Local tests check the ledger contract; they do not establish source authenticity, business correctness, live Tableau write-back, or artifact rendering. Use the active document/spreadsheet workflows for requested DOCX/XLSX output and verify those actual deliverables.
+
+Release validation for 2.0.0: 41 local tests passed on Windows with Python 3.12.16, including malformed inputs, scoped query evidence, conflicts, identity/coverage reconciliation, normalized-output round trips, and a synthetic 5,000-field ledger. This is helper coverage, not a live Tableau scale/performance benchmark or cross-platform certification.

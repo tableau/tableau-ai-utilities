@@ -51,3 +51,17 @@ Official references:
 | Unresolved join | Keep both records and report the join gap |
 
 Do not repeatedly retry authorization failures. Do not translate API visibility into a claim about total site inventory.
+
+## Pagination, identity, and consistent observations
+
+Record scan start/end, active filters, included project descendants, content-type counts, page/cursor progress and failed ranges. Default project scope includes descendants when the connector can enumerate them; record that choice. A search result is not a complete site inventory unless its documented contract guarantees enumeration.
+
+Detect repeated cursors, repeated pages with no new IDs, and changing totals. On those conditions stop that enumeration as partial instead of looping or claiming completeness. For a transient read failure, retry once using server guidance; never retry authorization failures blindly. If rate-limit delay exceeds the task budget, preserve progress as partial. Do not issue writes as connection probes.
+
+Qualify identities by server/site/type/ID. REST LUIDs and Metadata API node IDs may use different namespaces: retain both plus a verified mapping. Never join on display names alone. Refresh only conflicting records when page drift is observed; report the scan as non-atomic if consistency cannot be established.
+
+Lineage traversal must retain visited qualified IDs to stop cycles; deduplicate edges, state relation direction and depth, and label truncated or permission-filtered graphs. A missing edge in a partial graph cannot establish no downstream usage. Metadata timestamps and REST results can reflect different observation times; do not merge contradictory states into one asserted fact.
+
+For a large scope, separate exhaustive inventory from bounded enrichment, report progress and preserve missing checks. Count enumeration failures separately from fully inventoried entities whose details failed. Do not infer the number of inaccessible objects or label an unknown total as zero.
+
+Official API references above were checked on 2026-12-07. They establish product semantics, not support in a particular connected MCP deployment.

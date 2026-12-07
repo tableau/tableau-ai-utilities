@@ -1,60 +1,42 @@
-# Codex Skill Creator
+# Codex Skill Creator — 3.0.0
 
-Codex Skill Creator helps Codex design and maintain installable skills with precise triggers, appropriately scoped instructions, and only the resources that materially improve execution.
+Create or revise a focused Codex skill while preserving user intent, supported runtime behavior and existing artifact identity. Output is selected from the task: native Codex folder or uploader-compatible .tskill package.
 
-## When to use it
+## Examples
 
-- Create a new `SKILL.md` and supporting package.
-- Refactor an oversized skill using progressive disclosure.
-- Add a deterministic helper, reference, asset, or invocation metadata.
-- Repair trigger precision, conflicting instructions, broken resource links, or unsafe mutation behavior.
+- Create a small native skill for this writing workflow; do not install it.
+- Improve this .tskill, keep its filename, and validate the packaged result.
+- Refactor this native skill while preserving its assets and explicit-only invocation policy.
+- Add a tested helper for a genuinely reusable transformation.
 
-It is not a skill grader and is not intended merely to execute or troubleshoot another skill.
+This is an authoring workflow, not a substitute for executing or grading a skill. Requested grading stays in a separate review report. Source edits do not implicitly authorize installation, publication, Git push, or external account changes.
 
-## Principles
+## Included resources
 
-- Preserve the user's actual scope and authorization boundaries.
-- Assume Codex already has broad general capability.
-- Add prescriptive detail only where reliability, safety, or a fragile workflow requires it.
-- Keep discovery metadata concise and discriminating.
-- Put conditional detail, reusable scripts, tests, and output templates in one flat `skill-expertise/` folder (no subfolders).
-- Validate observable behavior rather than checking for ceremonial headings or keywords.
+| File | Purpose |
+|---|---|
+| SKILL.md | Target selection, scoped authoring, validation and delivery |
+| skill-expertise/packaging.md | Native versus text-only release profiles and conversion limits |
+| skill-expertise/validation.md | Proportionate behavioral checks and maintenance scenarios |
+| skill-expertise/package_tskill.py | Optional deterministic .tskill builder/checker; standard library only |
+| skill-expertise/test_package_tskill.py | Package integrity, forbidden resources, malformed archives and replacement regressions |
 
-## Installation
+A small skill created by this workflow need not include these resources. They support this creator's reusable packaging capability; they are not a template to copy into every skill.
 
-Install the entire `codex-skill-creator` directory through your normal Codex skill or plugin workflow. Keep `SKILL.md`, `agents/`, and `skill-expertise/` together.
+## Packaging and validation
 
-## Example prompts
+For native outputs, retain supported scripts/references/assets and optional agents/openai.yaml. For the conservative uploader profile, keep root SKILL.md, optional README.md and only flat .md/.py/.txt expertise files. Required policies or binary assets must not be silently dropped during conversion.
 
-```text
-Use $codex-skill-creator to turn this workflow into an installable skill with a concise entrypoint and a routed schema reference.
-```
-
-```text
-Refactor this skill so it triggers less broadly and move its provider-specific instructions into references.
-```
+Use the active host's skill validator plus focused behavior checks. For this creator's helper, run the following from its unpacked package directory, using a discovered Python 3.10+ executable:
 
 ```text
-Add a tested helper for the deterministic file transformation this skill currently reimplements in prose.
+python -m unittest discover -s skill-expertise -p "test_*.py" -v
 ```
 
-## Expected package
+For build/check command templates, see [packaging.md](skill-expertise/packaging.md). Package validation does not establish native runtime compatibility or marketplace acceptance. Installation is a separate user-authorized operation through the host's supported workflow; saving a .tskill does not install it.
 
-Every installable skill has a `SKILL.md`. Other resources are optional:
+## Changes from 2.0
 
-```text
-skill-name/
-├── SKILL.md
-├── agents/openai.yaml
-└── skill-expertise/
-```
+Removed the universal flat-folder requirement and clarified task-based selection. Added loss-aware conversion, source/destination conflict checks, a tested text-only packager, stronger invocation-policy preservation, explicit unknown write outcomes and proportional validation. Original names and supported settings are preserved by default.
 
-The smallest package that reliably supports the capability is preferred. Empty directories, duplicated guides, fictional dependencies, and self-grades do not improve a skill.
-
-## Validation
-
-Use the validator supplied by the active Codex skill-creation environment. Also verify resource links, helper success and failure behavior, runtime dependencies, mutation controls, and realistic trigger/boundary behavior.
-
-## License
-
-No license has been assigned by this package. Add one before public redistribution.
+No license is asserted by this update; preserve any upstream license and establish redistribution rights separately when publishing is requested.

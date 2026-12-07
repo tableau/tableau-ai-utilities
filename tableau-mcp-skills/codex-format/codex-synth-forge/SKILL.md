@@ -34,7 +34,9 @@ python skill-expertise/synth_forge.py generate --profile profile.json --output o
 
 Supported formats are `csv`, `json`, and `sqlite`. CSV and JSON use only the Python standard library. SQLite uses the standard-library `sqlite3` module.
 
-If the requested output already contains a matching run fingerprint and still validates, generation returns it as a reusable result. A conflicting or damaged directory is a blocker; choose a new output directory rather than deleting it automatically.
+Review `profile-check`'s row/cell counts and rough memory estimate before large runs. Generation and validation keep datasets in memory; the estimate is a planning heuristic, not an upper bound. For requests much larger or wider than the tested fixture in [profile-schema.md](skill-expertise/profile-schema.md#scale-and-reproducibility), use a representative smaller pilot before committing to full size. Do not silently reduce the requested final row counts or claim streaming support.
+
+If the requested output already contains a matching run fingerprint, every required artifact is present and consistent, and fresh read-back validation passes, generation returns it as a reusable result. A conflicting or damaged directory is a blocker; choose a new output directory rather than deleting it automatically. Engine upgrades change fingerprints; use a new destination for runs created by an older engine.
 
 ## Verify and report
 
@@ -42,17 +44,19 @@ Every successful run contains:
 
 - generated data files;
 - `profile.normalized.json`;
-- `validation.json` with row, type, null, range, uniqueness, relationship, and privacy gates;
-- `manifest.json` with the run fingerprint and file hashes;
+- `validation.json` with schema, row, type, null, numeric/date bounds, category/constant, uniqueness, relationship, artifact, and applicable privacy gates;
+- `manifest.json` with the run fingerprint and an exact hash inventory of data files, the normalized profile, and generation log;
 - `GENLOG.md` with a compact reproducibility summary.
 
-Run an independent read-back check when needed:
+The generator reads exports back before finalizing. Recheck an existing run after outside changes or before reuse:
 
 ```bash
 python skill-expertise/synth_forge.py validate --profile profile.json --data outputs/run-001
 ```
 
 Do not call a run successful unless `validation.json` has `ok: true`. Report the seed, fingerprint, format, row counts, and any deliberately unsupported request. Never call untested statistical resemblance “calibrated”; only claim the constraints represented and validated by the profile.
+
+Validation checks individual categorical membership, not observed category frequencies. Relationships override the child's ordinary generator constraints. The manifest detects inconsistent files; it is not a signature or proof against an actor who can rewrite both data and metadata. Hash checks for prohibited values run only when hashes are supplied.
 
 ## Failure handling
 
