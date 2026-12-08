@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import {execFileSync} from 'node:child_process';
 import {themes as prismThemes} from 'prism-react-renderer';
 import type {Config} from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
@@ -78,7 +81,23 @@ const config: Config = {
         docs: {
           sidebarPath: './sidebars.ts',
           routeBasePath: '/',
-          editUrl: `${githubRepoUrl}/tree/main/`,
+          // Skill pages are generated into site/docs from sources at the repo
+          // root, so point "Edit this page" at the real source file. Pages
+          // with no source in git (generated indexes) get no edit link.
+          editUrl: ({docPath}) => {
+            const repoRoot = path.resolve(__dirname, '..');
+            const candidates = [docPath, `site/docs/${docPath}`];
+            for (const rel of candidates) {
+              const abs = path.join(repoRoot, rel);
+              if (fs.existsSync(abs) && !rel.endsWith('_category_.json')) {
+                const isTracked = rel.startsWith('site/docs/')
+                  ? execFileSync('git', ['ls-files', '--', rel], {cwd: repoRoot}).length > 0
+                  : true;
+                if (isTracked) return `${githubRepoUrl}/blob/main/${rel}`;
+              }
+            }
+            return undefined;
+          },
           beforeDefaultRemarkPlugins: [remarkExtLinks, remarkVariables],
           async sidebarItemsGenerator({defaultSidebarItemsGenerator, ...args}) {
             const items = await defaultSidebarItemsGenerator(args);
