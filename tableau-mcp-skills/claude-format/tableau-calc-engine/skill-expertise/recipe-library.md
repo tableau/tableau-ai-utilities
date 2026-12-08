@@ -43,17 +43,14 @@ SUM(IF [In Prior Period] THEN [Sales] END)
 // Filter to last N COMPLETE months (excludes partial current month)
 // Parameter: [N Months] — Integer, default 12
 
-// Step 1: End of last complete month
-// Name: "_Last Full Mo"
-DATEADD('day', -1, DATETRUNC('month', TODAY()))
-
-// Step 2: Start of window
+// Step 1: Start of window
 // Name: "_Window Start"
 DATEADD('month', -[N Months], DATETRUNC('month', TODAY()))
 
-// Step 3: Filter calc (place on Filters → TRUE)
+// Step 2: Filter calc (place on Filters → TRUE)
 // Name: "In Window"
-[Order Date] >= [_Window Start] AND [Order Date] <= [_Last Full Mo]
+[Order Date] >= [_Window Start] AND [Order Date] < DATETRUNC('month', TODAY())
+// "< start of this month" keeps every time on the last day, so it works for date and datetime fields
 ```
 
 ### Relative Date Window Comparison (Last 30 vs. Prior 30)
@@ -141,7 +138,7 @@ IF ATTR([Top N Group]) = "Other" THEN 0 ELSE SUM([Sales]) END
 // Sort [Top N Group] descending by field [Top N Sort].
 ```
 
-Why a set and not RANK: a table calc such as RANK runs after aggregation, so it can't define a dimension that groups the marks. A set is evaluated before the view is built. Note that the set ranks across the whole datasource unless you add it to Context or use a conditional set with a filter.
+Why a set and not RANK: a table calc such as RANK runs after aggregation, so it can't define a dimension that groups the marks. A set is evaluated before the view is built. Note that the set ranks across the whole datasource (Top N sets run before dimension filters) unless you add the filters it should respect to Context.
 
 ### Year-over-Year (Two Approaches)
 
@@ -212,6 +209,7 @@ END
 
 ```tableau
 // Name: "KPI Status"
+// [Target] is a parameter here; if it's a field, use an aggregate such as SUM([Target]) or MIN([Target])
 IF SUM([Sales]) >= [Target] THEN "Above Target"
 ELSEIF SUM([Sales]) >= [Target] * 0.9 THEN "Near Target"
 ELSE "Below Target"
@@ -248,6 +246,8 @@ INDEX()
 ### 52-Week High/Low
 
 ```tableau
+// Assumes one mark per week (Compute Using: WEEK(Order Date), continuous or discrete).
+// With daily marks, -51 covers 52 daily marks, not 52 weeks; use -363 for 52 weeks when every day has a mark, or aggregate to weeks first.
 // Name: "₮52wk High"
 WINDOW_MAX(SUM([Sales]), -51, 0)
 

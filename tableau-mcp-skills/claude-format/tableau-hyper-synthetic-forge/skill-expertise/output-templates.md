@@ -20,11 +20,14 @@ Parameters: [name=value] (if any detected)
 | 3 | Sales | REAL | Log-normal, calibrated: μ=X, σ=Y → avg≈$228 | avg=$228, min=$0.44, max=$22,638 | 0% |
 | ... | ... | ... | ... | ... | ... |
 
-Calculated fields (per-row derivation):
-- Profit Ratio = row.profit / row.sales (from formula: SUM([Profit])/SUM([Sales]))
+Calculated fields (row-level, written as columns):
+- Net Sales = row.sales * (1 - row.discount) (from formula: [Sales] * (1 - [Discount]))
 
-Skipped fields (aggregate/LOD — Tableau will recompute):
-- [none, or list any LOD expressions]
+Recreate in Tableau (aggregate, table or LOD calcs; base columns are exported):
+- Profit Ratio: SUM([Profit])/SUM([Sales])
+- [none, or list each formula]
+
+Other skipped fields: [bins, system fields on wide sources, or none]
 
 Correlation Matrix (profiled):
 - Sales ↔ Profit: positive (moderate) — B rises in 3 of 4 bands
@@ -37,6 +40,15 @@ Temporal Patterns:
 
 Null rates:
 - [field]: [X]% null (or "all fields non-null" if none detected)
+
+Choices (defaults shown; reply 'go' to accept all):
+- Parameters: [name = default value] · RLS: profile reflects rows visible to your account
+- High-cardinality fields: [field → strategy]
+- Temporal option: (a) all detected patterns
+- Anomaly injection: none · Imperfection mode: off
+- Rows: [n] · Date range: [range] · Export: .hyper + CSV copy (SQL dialect: PostgreSQL, if SQL is chosen)
+
+Preview (5 rows): [table]
 ```
 
 ## Phase 5: Validation Results Summary Template
@@ -51,6 +63,10 @@ Null rates:
 - All cross-field rules enforced
 - Null rates verified
 - 10,000 rows across 3 tables, referential integrity confirmed
+- Privacy: categories and geographic combinations under 5 rows suppressed; profiled from aggregates; not differentially private
+- Recreate in Tableau: Profit Ratio = SUM([Profit])/SUM([Sales]) (or "none")
+
+Source: <datasource or "description, unprofiled defaults"> · Parameters: <name = value, or none> · Profiled: <YYYY-MM-DD> · Seed: <n> · Rows: <n> · pantab <version>
 ```
 
 ## Phase 7: Saved Schema JSON Template
@@ -60,6 +76,9 @@ Null rates:
   "schema_name": "<user-chosen name or datasource name>",
   "schema_version": 1,
   "seed": 42,
+  "note": "Aggregate profile derived from <datasource>; values limited to cells of 5 or more rows. Treat as internal data.",
+  "min_cell_count": 5,
+  "library_versions": {"numpy": "<version>", "pantab": "<version>", "faker": "<version or none>"},
   "created_from": "<datasource LUID or 'description-based'>",
   "created_at": "<ISO timestamp>",
   "tables": [
@@ -122,7 +141,10 @@ Null rates:
     {"type": "id_date_sync", "id_field": "Order ID", "date_field": "Order Date"}
   ],
   "calculated_fields": [
-    {"name": "Profit Ratio", "formula": "row.profit / row.sales", "depends_on": ["Profit", "Sales"]}
+    {"name": "Net Sales", "formula": "row.sales * (1 - row.discount)", "depends_on": ["Sales", "Discount"]}
+  ],
+  "recreate_in_tableau": [
+    {"name": "Profit Ratio", "formula": "SUM([Profit])/SUM([Sales])"}
   ]
 }
 ```

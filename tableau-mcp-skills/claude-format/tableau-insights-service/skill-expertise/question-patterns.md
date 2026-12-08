@@ -16,7 +16,6 @@ The insights service reasons over pre-computed statistical insights for governed
 | "What's the forecast for [metric]?" | Forecast |
 | "How does [metric] compare to a threshold or goal?" | Goal and Threshold Breakdown |
 | "Which records or transactions are outliers?" | Record-Level Outliers |
-| "Is [metric A] correlated with [metric B]?" | Correlated Metrics |
 | "Tell me about [metric]" / "Give me an overview" / "What should I focus on?" | All of the above combined |
 
 ## Cannot answer

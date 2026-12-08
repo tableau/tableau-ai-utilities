@@ -4,7 +4,7 @@ How to produce documentation as .docx, on-screen text, .md, or .xlsx.
 
 ### .docx (Word document)
 
-Generate a formatted Word document using the docx skill's approach:
+Generate a formatted Word document using the `docx` skill's approach:
 - Professional formatting with proper heading hierarchy
 - Table of contents (Detailed mode only)
 - Tables for structured information (filters, metrics in Metric Builder)
@@ -22,9 +22,9 @@ Generate a standalone Markdown file with:
 - Tables in Markdown format
 - Saved to outputs folder and linked for download
 
-### .xlsx (Excel) — Metric Builder only, offer when appropriate
+### .xlsx (Excel) — Metric Builder only, offered on a fixed rule
 
-If the user is in Metric Builder mode and .xlsx seems more useful (large field count, they mention "spreadsheet"), offer it:
+In Metric Builder, offer .xlsx in one line after delivery when more than 40 fields are documented, or up front when the user mentions a spreadsheet or Excel:
 - One row per field
 - Columns: Field Name, Category, Definition, Business Context, Directionality, Aggregation, Data Type, Typical Range, Caveats
 - Formatted as a proper table with filters

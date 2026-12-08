@@ -1,23 +1,23 @@
-# Hyper Synthetic Forge
+# Tableau Hyper Synthetic Forge (Claude)
 
 **Tableau-Aware Synthetic Data Generator**
 
----
+***
 
 ## What It Does
 
-Hyper Synthetic Forge generates production-quality synthetic datasets by cloning the schema and statistical distributions of your Tableau datasources — or building from scratch via natural language. The output is statistically faithful, correlation-aware, temporally realistic, privacy-safe, and ready to connect in Tableau via native .hyper extract format.
+Hyper Synthetic Forge generates production-quality synthetic datasets by cloning the schema and statistical distributions of your Tableau datasources — or building from scratch via natural language. The output is statistically faithful, correlation-aware, temporally realistic, privacy-protective (aggregate-only profiling with small-cell suppression; not differentially private), and ready to connect in Tableau via native .hyper extract format.
 
----
+***
 
 ## Two Modes
 
 | Mode | Input | Output |
 |------|-------|--------|
-| **Tableau Clone** | A published datasource name or LUID | Synthetic data matching real schema + profiled distributions + correlations + temporal patterns |
+| **Tableau Clone** | A published datasource name or LUID, or a workbook with an embedded datasource | Synthetic data matching real schema + profiled distributions + correlations + temporal patterns |
 | **From Description** | "I need e-commerce data with 10K rows" | Synthetic data using domain-aware templates with built-in seasonality and growth curves |
 
----
+***
 
 ## How to Trigger
 
@@ -30,15 +30,15 @@ Say any of:
 
 If you ask generically, the skill will offer to scan your Tableau datasources for schema inspiration.
 
----
+***
 
 ## Workflow (7 Phases)
 
 | Phase | What Happens |
 |-------|--------------|
-| 1. Source Identification | Resolves datasource by name or LUID (for a URL, asks for the datasource name). Handles permission errors gracefully. |
+| 1. Source Identification | Resolves a published datasource by name or LUID, or an embedded one through its workbook (for a URL, asks for the name). On a permission error, stops and asks for a datasource you can access. |
 | 2. Schema Analysis & Profiling | Classifies fields, profiles distributions, detects nulls, identifies calculated fields, profiles numeric correlations, detects temporal patterns (trend, seasonality, day-of-week). |
-| 3. Schema Proposal & Preview | Presents full schema table with strategies, correlation matrix, temporal patterns, and a 5-row preview for approval. |
+| 3. Schema Proposal & Preview | Presents the schema, strategies, correlation matrix, temporal patterns, every open choice with its default, and a 5-row preview, for one confirmation. |
 | 4. Full Generation | Generates data with calibrated distributions, correlation-aware field ordering, temporal pattern application, and multi-attempt calibration with escape hatches. |
 | 4B. Anomaly Injection (optional) | Injects controlled spikes, dips, outliers, regime changes, or flatlines for testing alerts and insight detection. |
 | 4C. Data Imperfection Mode (optional) | Injects realistic messiness (inconsistent casing, typos, near-duplicates, format inconsistency) for testing data quality workflows. |
@@ -46,11 +46,11 @@ If you ask generically, the skill will offer to scan your Tableau datasources fo
 | 6. Export | Delivers in user's chosen format: .hyper (recommended), CSV, JSON, Excel, or SQL. |
 | 7. Schema Save & Reuse | Serializes the full profile to JSON so future runs skip profiling entirely. |
 
----
+***
 
 ## Highlights
 
-**Numeric Correlation Profiling** — Profiles the statistical relationships between numeric measures (Sales↔Profit, Discount↔Profit) using quartile-binned proxy queries. Generates correlated fields together instead of independently, so cross-tabbing the output produces realistic patterns rather than random noise.
+**Numeric Correlation Profiling** — Profiles the statistical relationships between numeric measures (Sales↔Profit, Discount↔Profit) using quartile-binned proxy queries (bands with fewer than 5 rows are dropped). Generates correlated fields together instead of independently, so cross-tabbing the output produces realistic patterns rather than random noise.
 
 **Time-Series Pattern Detection** — Detects year-over-year growth trends, monthly seasonality curves (holiday spikes, seasonal dips), and day-of-week volume patterns. Applies them multiplicatively during generation so synthetic time-series data actually behaves like real business data.
 
@@ -62,17 +62,17 @@ If you ask generically, the skill will offer to scan your Tableau datasources fo
 
 **Schema Save & Reuse** — After a successful run, save the complete profile (distributions, correlations, temporal patterns, cross-field rules) as a JSON file. Future runs reference the saved schema by name, skipping Phases 1–3 entirely and jumping straight to generation.
 
----
+***
 
 ## Key Capabilities
 
-- Resolves Tableau datasource references by name or LUID (asks for the name when given a URL) — handles permission errors with fallback suggestions
+- Resolves published datasources by name or LUID and embedded ones through their workbook (asks for the name when given a URL); on a permission error it stops and asks for a datasource you can access
 - Profiles field distributions, cardinality, null rates, and cross-field relationships from live datasources
 - Detects and applies numeric correlations between measures (positive, negative, or independent)
 - Models temporal behavior: YoY growth, monthly seasonality, weekday/weekend weighting
 - Calibrates numeric fields to within 10% of profiled averages using a 3-attempt algorithm with user-facing escape hatch
 - Enforces cross-field consistency: geographic hierarchies, date ordering, ID-date synchronization, state-region mappings
-- Computes calculated fields per-row from base fields using Tableau formula logic
+- Writes row-level calculated fields as columns; aggregate, table and LOD calcs (such as `SUM([Profit])/SUM([Sales])`) are listed for you to recreate in Tableau, with their base columns exported
 - Generates multi-table datasets with referential integrity (parent → child FK validation)
 - Supports controlled anomaly injection with configurable type, magnitude, and date targeting
 - Injects realistic data imperfections at three severity levels with optional answer key
@@ -80,7 +80,7 @@ If you ask generically, the skill will offer to scan your Tableau datasources fo
 - Saves and loads schema profiles for instant repeat generation
 - Validates privacy: no real name + address + contact combinations; fully synthetic PII
 
----
+***
 
 ## Export Formats
 
@@ -92,7 +92,7 @@ If you ask generically, the skill will offer to scan your Tableau datasources fo
 | **Excel (.xlsx)** | Sharing with non-technical stakeholders | Multi-sheet, formatted headers, frozen panes |
 | **SQL** | Database seeding | CREATE TABLE + INSERT. PostgreSQL, MySQL, or SQL Server dialect. |
 
----
+***
 
 ## Domain Templates (Description-Based Mode)
 
@@ -105,7 +105,7 @@ When generating without a Tableau source, built-in templates provide realistic d
 - **Supply Chain** — Suppliers, shipments, inventory. Regional lead times, seasonal demand, capacity utilization.
 - **HR/People** — Employees, departments, reviews. Tenure distributions, salary bands by level, performance curves.
 
----
+***
 
 ## Use Cases
 
@@ -121,3 +121,25 @@ When generating without a Tableau source, built-in templates provide realistic d
 
 **Load and performance testing** — Generate 100K+ rows calibrated to production distributions to stress-test dashboard rendering, extract refresh, and query performance.
 
+
+***
+
+## Privacy
+
+Clone mode reads only aggregates from your datasource. On top of that, categories and City/State/ZIP combinations with fewer than 5 rows are never copied, sensitive measures don't reproduce their exact real minimum or maximum, and free-text fields are always generated. The output is labeled "profiled from aggregates; not differentially private".
+
+## Companion Skills
+
+| Skill | Use it to |
+|---|---|
+| `tableau-calc-engine` | Test calculated fields on the generated data |
+| `tableau-pulse-blueprint` | Design Pulse metrics to test with injected anomalies |
+| `tableau-insights-service` | Check Pulse insights once the data is published |
+| `tableau-data-quality-sentinel` | Test data-quality checks with imperfection mode |
+| `tableau-dashboard-blueprint` (or `tableau-dashboard-advisor`) | Design a dashboard on the data |
+
+Handoffs are offered only for skills you have installed.
+
+## Changelog
+
+- 2026-12-07: Rescore fixes. A 403 now stops and asks for an accessible datasource; aggregate calcs are listed to recreate in Tableau instead of written as columns; embedded-source discovery and a tool table added; null and time-series profiling batched; fixed correlation pair rule; one schema-proposal confirmation; provenance footer; environment notes; SKILL.md tightened.

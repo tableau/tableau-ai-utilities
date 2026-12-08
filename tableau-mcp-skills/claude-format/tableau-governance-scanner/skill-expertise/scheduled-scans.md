@@ -36,7 +36,7 @@ Compare results to prior scan in memory. Only surface:
 - Findings that were resolved since last scan
 
 STEP 5 — SAVE TO MEMORY:
-Write updated scan results to memory (governance-scan-[scope-slug]-[preset], including the findings list) so the next scheduled run has a baseline.
+Write updated scan results to memory (governance-scan-[scope-slug]-[preset]) in the Phase 7 format, including the `Method: v2` line and the findings list, so the next scheduled run has a baseline. Diff findings on domain|contentId and report severity changes as "Changed severity".
 
 STEP 6 — REPORT:
 If nothing changed, all scores are stable, AND no domain was N/A: "Governance Scanner: All clear. Score [X]/100, no changes since [last scan date]."

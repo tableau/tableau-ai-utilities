@@ -16,7 +16,7 @@ Tableau URLs vary by environment. Common patterns:
 
 - Ask which view to document, or offer to document the primary (first) view and wait for the user to confirm
 - Offer: "This workbook has [N] views: [list names]. Want me to document all of them, or a specific one?"
-- If all: produce a single document with each view as a chapter/section
+- If all: produce a single document with each view as a chapter/section, up to 10 views per run. Beyond 10, list the views and ask which to include, or offer a second run for the rest
 
 ### When Datasource Has No Descriptions
 

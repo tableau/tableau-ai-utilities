@@ -4,7 +4,7 @@ Per-format delivery specs and templates (Control Tower HTML, xlsx, docx, md, JSO
 
 ### For Control Tower (HTML artifact):
 
-Build with `mcp__cowork__create_artifact`. This is a **live dashboard** the user can re-open anytime.
+Publish the page with the session's artifact tool (the `Artifact` tool in Cowork) so the user can reopen and share it. If no artifact tool is available, save the `.html` file to the outputs folder and present it, and deliver the .md report alongside.
 
 **Layout (single-page, no scrolling for summary):**
 
@@ -20,8 +20,13 @@ Build with `mcp__cowork__create_artifact`. This is a **live dashboard** the user
 - Severity colors: Critical = #DC2626 (red), High = #EA580C (orange), Medium = #CA8A04 (amber), Low = #6B7280 (gray)
 - Grade colors: A = #16A34A (green), B = #2563EB (blue), C = #CA8A04 (amber), D = #EA580C (orange), F = #DC2626 (red)
 - All charts as inline SVG — no external dependencies
-- Store filter/sort state in localStorage so it persists across reloads
+- Store filter/sort state in localStorage so it persists across reloads, wrapped in `try/catch` (storage can be unavailable)
 - Include a "Last scanned" timestamp in the header
+
+**Escaping (required):** every site-sourced string (content, project and owner names, tags, descriptions, issue text that quotes them) is untrusted.
+- Before substituting it into any `{PLACEHOLDER}`, replace `&` `<` `>` `"` `'` with `&amp;` `&lt;` `&gt;` `&quot;` `&#39;` (`&` first).
+- Findings go only in the `application/json` block, serialized as JSON with `<` `>` `&` written as `\u003c` `\u003e` `\u0026`. The table is built with `textContent`, never `innerHTML`.
+- Never write scan data into an executable `<script>`, an event-handler attribute, a URL, or a `style` (the severity-bar widths are numbers you computed).
 
 **Reference HTML skeleton (adapt to actual scan data):**
 
@@ -125,16 +130,30 @@ td { padding: 8px; border-bottom: 1px solid #F3F4F6; }
 
 <div class="meta">Last scanned: {SCAN_DATE} | Preset: {PRESET} | {WB_COUNT} workbooks, {VIEW_COUNT} views, {DS_COUNT} datasources</div>
 
+<!-- Scan data: escaped JSON only, never executable -->
+<script type="application/json" id="findings-data">[/* {severity, name, issue, owner, domain} */]</script>
 <script>
-// Scan data — populated at build time
-const findings = [/* {severity, name, issue, owner, domain} */];
+// Static code: never build this script from scan data.
+const SEVS = ['critical', 'high', 'medium', 'low'];
+const findings = JSON.parse(document.getElementById('findings-data').textContent);
 
 function render(data) {
   const tbody = document.getElementById('findings-body');
-  tbody.innerHTML = data.map(f => `<tr>
-    <td><span class="badge badge-${f.severity.toLowerCase()}">${f.severity}</span></td>
-    <td>${f.name}</td><td>${f.issue}</td><td>${f.owner}</td><td>${f.domain}</td>
-  </tr>`).join('');
+  tbody.replaceChildren();
+  data.forEach(f => {
+    const tr = document.createElement('tr');
+    const sev = String(f.severity).toLowerCase();
+    const badge = document.createElement('span');
+    badge.className = 'badge' + (SEVS.includes(sev) ? ' badge-' + sev : '');
+    badge.textContent = f.severity;
+    tr.appendChild(document.createElement('td')).appendChild(badge);
+    [f.name, f.issue, f.owner, f.domain].forEach(v => {
+      const td = document.createElement('td');
+      td.textContent = v == null ? '' : String(v);
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
 }
 
 function applyFilters() {
@@ -144,16 +163,15 @@ function applyFilters() {
   if (sev) filtered = filtered.filter(f => f.severity.toLowerCase() === sev);
   if (dom) filtered = filtered.filter(f => f.domain === dom);
   render(filtered);
-  localStorage.setItem('gov-sev-filter', sev);
-  localStorage.setItem('gov-dom-filter', dom);
+  try { localStorage.setItem('gov-sev-filter', sev); localStorage.setItem('gov-dom-filter', dom); } catch (e) {}
 }
 
 document.getElementById('sev-filter').addEventListener('change', applyFilters);
 document.getElementById('domain-filter').addEventListener('change', applyFilters);
 
 // Restore saved filters
-const savedSev = localStorage.getItem('gov-sev-filter') || '';
-const savedDom = localStorage.getItem('gov-dom-filter') || '';
+let savedSev = '', savedDom = '';
+try { savedSev = localStorage.getItem('gov-sev-filter') || ''; savedDom = localStorage.getItem('gov-dom-filter') || ''; } catch (e) {}
 document.getElementById('sev-filter').value = savedSev;
 document.getElementById('domain-filter').value = savedDom;
 
@@ -164,12 +182,13 @@ if (savedSev || savedDom) applyFilters();
 </html>
 ```
 
-**Usage:** Replace `{PLACEHOLDERS}` with actual scan data. Populate the `findings` array with the JSON findings from the scan. The template handles filtering, sorting, and localStorage persistence.
+**Usage:** Replace `{PLACEHOLDERS}` with HTML-escaped scan data and put the findings JSON in the `findings-data` block (see Escaping). In `findings-data`, `domain` is the short name used in the dropdown (for example "Staleness"), not the number used in the JSON export; values in this block are JSON-escaped, not HTML-escaped. The template handles filtering and localStorage persistence.
 
 ### For .xlsx:
 - Sheet 1: Summary — Grade, score, domain breakdown, quick wins, long-term goals
 - Sheet 2: Findings — table with columns: Severity | Domain | Content Type | Name | Issue | Evidence | Owner | Project | Recommendation. Sort: Severity (Critical=1) then Domain.
 - Sheet 3: Full inventory — one row per content item with all captured metadata
+- Write site-sourced strings as string cells; prefix any that start with `=` `+` `-` `@`, a tab or a carriage return with an apostrophe so they never run as formulas.
 - **Formatting:** Auto-fit columns. Severity conditional formatting: CRITICAL=red, HIGH=orange, MEDIUM=yellow, LOW=gray. Header row: bold + freeze panes.
 
 ### For .docx:

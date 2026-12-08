@@ -8,10 +8,10 @@ Query templates, classification and derivation tables, and correlation and time-
 |----------|---------------|--------|
 | **Categorical Dimension** | dataType=STRING, columnClass=COLUMN, not geographic | Profile: distinct values + frequencies |
 | **Geographic** | Field name contains City, State, Country, Region, Postal/ZIP, or dataCategory is geo | Profile: distinct values + frequencies |
-| **Numeric Measure** | dataType=REAL or INTEGER, defaultAggregation in (SUM, AVG) | Profile: min, median, max, avg, stdev, count |
+| **Numeric Measure** | dataType=REAL or INTEGER, and role = MEASURE where metadata gives a role (otherwise any defaultAggregation), not ID/Key | Profile: min, median, max, avg, stdev, count |
 | **Date/Time** | dataType=DATE or DATETIME | Profile: min, max date range |
 | **ID/Key** | Name contains *_id, *_key, "Order ID", or appears in join conditions | Generate: sequential or formatted |
-| **Calculated Field** | columnClass=CALCULATION or formula present | Derive: compute per-row from base fields post-generation |
+| **Calculated Field** | columnClass=CALCULATION or formula present | Row-level: compute per row after generation. Aggregate, table or LOD: don't write; list under "Recreate in Tableau" (SKILL.md Step 2D) |
 | **Bin** | columnClass=BIN | Skip: recreate from base field in Tableau |
 
 ## Step 2C: Profiling Query Templates
@@ -25,9 +25,9 @@ Query templates, classification and derivation tables, and correlation and time-
   ]
 }
 ```
-Count a non-null ID field (not the dimension itself) so the dimension and its count do not collide. For medium cardinality pass `limit: 50` on the query. Put all numeric aggregates for several measures in one query, and all COUNTD checks in one query, instead of one query per field.
+Count a non-null ID field (not the dimension itself) so the dimension and its count do not collide. For medium cardinality pass `limit: 50` as a top-level argument beside `query` (not inside it).
 
-**Numeric measures (get full statistical profile):**
+**Numeric measures (full statistical profile; repeat the six entries for every measure in the same query, with aliases such as `sales_min`):**
 ```json
 {
   "fields": [
@@ -51,23 +51,49 @@ Count a non-null ID field (not the dimension itself) so the dimension and its co
 }
 ```
 
-**Row count (run once, reuse for all null rate calculations):**
+**Integer measures with 50 or fewer distinct values** (from the COUNTD pre-check): profile exact value frequencies with the categorical template (the integer field as the dimension, COUNT of an ID field) and sample from them.
+
+**Sensitive measures (Privacy Rules in SKILL.md):** add percentile calculations to the numeric profile where the connector supports them:
+```json
+{"fieldCaption": "p01", "calculation": "PERCENTILE([<field>], 0.01)"},
+{"fieldCaption": "p99", "calculation": "PERCENTILE([<field>], 0.99)"}
+```
+If the query fails, drop them and round MIN and MAX outward to 2 significant figures.
+
+**Geographic combinations (clone mode):**
 ```json
 {
   "fields": [
-    {"fieldCaption": "<any_non_nullable_id_field>", "function": "COUNT", "fieldAlias": "total_rows"}
+    {"fieldCaption": "<City>"}, {"fieldCaption": "<State>"}, {"fieldCaption": "<Postal Code>"},
+    {"fieldCaption": "<id_field>", "function": "COUNT", "fieldAlias": "freq", "sortDirection": "DESC", "sortPriority": 1}
   ]
 }
 ```
+Pass `limit: 500`. Keep only combinations with freq of 5 or more and sample from them at their profiled shares.
 
-## Step 2D: Examples of Per-Row Computation
+**Row count and null counts (one query; split into batches of 25 fields on wide sources):**
+```json
+{
+  "fields": [
+    {"fieldCaption": "<any_non_nullable_id_field>", "function": "COUNT", "fieldAlias": "total_rows"},
+    {"fieldCaption": "<field_1>", "function": "COUNT", "fieldAlias": "nn_<field_1>"},
+    {"fieldCaption": "<field_2>", "function": "COUNT", "fieldAlias": "nn_<field_2>"}
+  ]
+}
+```
+Include every non-ID base field (not calcs or bins). `null_rate = 1 - nn_<field> / total_rows`.
 
-| Metadata Formula | Per-Row Computation | Explanation |
+## Step 2D: Calculated Field Handling
+
+| Metadata Formula | Handling | Why |
 |-----------------|-------------------|-------------|
-| `SUM([Profit])/SUM([Sales])` | `row.profit / row.sales` | Each row gets its own ratio |
-| `[Sales] * (1 - [Discount])` | `row.sales * (1 - row.discount)` | Direct per-row calc |
-| `DATEDIFF('day', [Order Date], [Ship Date])` | `(row.ship_date - row.order_date).days` | Per-row date diff |
-| `IF [Profit] > 0 THEN 'Profitable' ELSE 'Loss'` | `'Profitable' if row.profit > 0 else 'Loss'` | Per-row conditional |
+| `[Sales] * (1 - [Discount])` | Column: `row.sales * (1 - row.discount)` | Row-level |
+| `DATEDIFF('day', [Order Date], [Ship Date])` | Column: `(row.ship_date - row.order_date).days` | Row-level |
+| `IF [Profit] > 0 THEN 'Profitable' ELSE 'Loss'` | Column: `'Profitable' if row.profit > 0 else 'Loss'` | Row-level |
+| `SUM([Profit])/SUM([Sales])` | No column. Export Profit and Sales; list under "Recreate in Tableau" | A per-row ratio would be summed again in Tableau (a sum of ratios) |
+| `{FIXED [Region] : AVG([Sales])}`, `RUNNING_SUM(SUM([Sales]))` | No column; list under "Recreate in Tableau" | LOD and table calcs depend on the view |
+
+If a row-level formula divides by a base field that is 0 for a row, set the result to NULL for that row.
 
 ## Step 2E: Cross-Field Derivation Patterns
 
@@ -87,19 +113,19 @@ Count a non-null ID field (not the dimension itself) so the dimension and its co
 For each pair of numeric measures, estimate their correlation direction and approximate strength using grouped averages. You cannot compute a raw Pearson r via the Tableau query API, so use this proxy approach:
 
 1. Identify all numeric measure pairs (Sales↔Profit, Sales↔Discount, Profit↔Quantity, etc.). For N measures, there are N×(N-1)/2 pairs.
-2. First read MIN, MEDIAN and MAX of field_A from its numeric profile (Step 2C) and use them to set four band edges (min, lower-half midpoint, median, upper-half midpoint, max). Then, for the most important pairs (up to 6 pairs — prioritize measures that are logically related), run ONE query per pair, using a calculated band dimension so all four bands come back together:
+2. Set three band edges for field_A, which split it into four bands. Preferred: quartiles from one query with calculations `PERCENTILE([<field_A>], 0.25)`, `PERCENTILE([<field_A>], 0.5)`, `PERCENTILE([<field_A>], 0.75)`. If PERCENTILE isn't supported, use midpoints from the Step 2C profile: (min+median)/2, median, (median+max)/2. Then, for up to 6 pairs chosen by the SKILL.md Step 2F pair rule, run ONE query per pair, using a calculated band dimension so all four bands come back together:
 
 ```json
 {
   "fields": [
-    {"fieldCaption": "A_band", "calculation": "IF [<field_A>] < <edge1> THEN 'B1' ELSEIF [<field_A>] < <edge2> THEN 'B2' ELSEIF [<field_A>] < <edge3> THEN 'B3' ELSE 'B4' END"},
+    {"fieldCaption": "A_band", "calculation": "IF [<field_A>] < <edge1> THEN 'B1' ELSEIF [<field_A>] < <edge2> THEN 'B2' ELSEIF [<field_A>] < <edge3> THEN 'B3' ELSEIF [<field_A>] >= <edge3> THEN 'B4' END"},
     {"fieldCaption": "<field_B>", "function": "AVG", "fieldAlias": "avg_B"},
     {"fieldCaption": "<id_field>", "function": "COUNT", "fieldAlias": "row_count"}
   ]
 }
 ```
 
-Verify this calculated-band query on the first pair. If the server rejects it, fall back to one query per band with a `QUANTITATIVE_NUMERICAL` `RANGE` filter (`"field": {"fieldCaption": "<field_A>"}`, `min`, `max`).
+Drop any band whose `row_count` is below 5 (Privacy Rules) and classify from the remaining bands. Verify this calculated-band query on the first pair. If the server rejects it, fall back to one query per band with a `QUANTITATIVE_NUMERICAL` `RANGE` filter (`"field": {"fieldCaption": "<field_A>"}`, `min`, `max`). Range bounds are inclusive, so set each band's `max` just below the next band's `min` to avoid counting edge rows twice.
 
 Check whether field_B's average rises, falls, or stays flat across the four bands.
 
@@ -128,7 +154,7 @@ For positively correlated fields (e.g., Sales→Profit, moderate strength):
 2. Generate Profit as: `profit = correlation_factor * sales * profit_margin + noise`
    - Where `correlation_factor` controls tightness (stronger relationship = less noise; strengths are qualitative, not a measured r)
    - `profit_margin` calibrates to match profiled Profit avg
-   - `noise = random.gauss(0, σ)` where σ controls scatter
+   - `noise = rng.normal(0, σ)` (the seeded generator) where σ controls scatter
 3. Clamp Profit to its profiled [min, max] range
 4. Verify: generated correlation direction matches profiled direction
 
@@ -141,29 +167,34 @@ For negatively correlated fields (e.g., Discount→Profit):
 
 **Profiling method:**
 
-1. **Trend detection** — Query monthly or quarterly aggregates to detect growth/decline:
+Run each query below once with every measure in it (one AVG entry per measure), not once per measure. Pass `limit: 500` and check `mcp.resultInfo.truncated`.
+
+1. **Trend detection** — Quarterly aggregates to detect growth/decline:
 
 ```json
 {
   "fields": [
-    {"fieldCaption": "<date_field>", "function": "TRUNC_QUARTER"},
-    {"fieldCaption": "<measure>", "function": "AVG", "fieldAlias": "period_avg"}
+    {"fieldCaption": "<date_field>", "function": "TRUNC_QUARTER", "sortDirection": "ASC", "sortPriority": 1},
+    {"fieldCaption": "<measure_1>", "function": "AVG", "fieldAlias": "<measure_1>_avg"},
+    {"fieldCaption": "<measure_2>", "function": "AVG", "fieldAlias": "<measure_2>_avg"}
   ]
 }
 ```
 
 Compare first-half average to second-half average:
+- Annualized rate = `(second_half_avg / first_half_avg) ^ (1 / (span_years / 2)) − 1`, where span_years is the profiled date range in years
 - If second_half > first_half × 1.10 → "growth trend detected (~X% annualized)"
 - If second_half < first_half × 0.90 → "decline trend detected (~X% annualized)"
 - Otherwise → "flat / no significant trend"
 
-2. **Seasonality detection** — Query by month (if ≥2 years of data) or by quarter:
+2. **Seasonality detection** — By month (use the quarterly result instead if under 2 years of data):
 
 ```json
 {
   "fields": [
-    {"fieldCaption": "<date_field>", "function": "TRUNC_MONTH"},
-    {"fieldCaption": "<measure>", "function": "AVG", "fieldAlias": "monthly_avg"}
+    {"fieldCaption": "<date_field>", "function": "TRUNC_MONTH", "sortDirection": "ASC", "sortPriority": 1},
+    {"fieldCaption": "<measure_1>", "function": "AVG", "fieldAlias": "<measure_1>_monthly_avg"},
+    {"fieldCaption": "<measure_2>", "function": "AVG", "fieldAlias": "<measure_2>_monthly_avg"}
   ]
 }
 ```
@@ -177,13 +208,13 @@ Look for repeating patterns: if the same months consistently over/under-index re
 ```json
 {
   "fields": [
-    {"fieldCaption": "<date_field>", "function": "TRUNC_DAY"},
-    {"fieldCaption": "<measure>", "function": "COUNT", "fieldAlias": "daily_count"}
+    {"fieldCaption": "weekday", "calculation": "DATENAME('weekday', [<date_field>])"},
+    {"fieldCaption": "<id_field>", "function": "COUNT", "fieldAlias": "row_count"}
   ]
 }
 ```
 
-Group results by day-of-week and compute relative weights (e.g., Monday=18%, Tuesday=17%, ..., Saturday=8%, Sunday=5%).
+This returns 7 rows. Compute each weekday's share of the total (e.g., Monday=18%, Tuesday=17%, ..., Saturday=8%, Sunday=5%).
 
 **Recording temporal patterns in schema proposal:**
 
@@ -199,7 +230,7 @@ Temporal Patterns (profiled):
 When generating date-indexed rows:
 
 1. **Apply trend:** Scale each row's numeric values by a time-position factor:
-   - `trend_factor = 1.0 + (annualized_growth_rate × years_from_start)`
+   - `trend_factor = (1 + annualized_growth_rate) ^ years_from_start` (compound, matching how the rate is computed)
    - Rows near the start of the date range get factor ≈1.0; rows near the end get factor ≈1.0 + total_growth
 
 2. **Apply seasonality:** Multiply by a monthly seasonal index:

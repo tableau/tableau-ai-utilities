@@ -1,4 +1,4 @@
-# Pulse Blueprint
+# Tableau Pulse Blueprint (Claude)
 
 **A Claude skill that designs, audits, and optimizes Tableau Pulse metric definitions. Built for [Claude Desktop](https://claude.ai/download) and the [Tableau MCP](https://github.com/tableau/tableau-mcp).**
 
@@ -14,22 +14,25 @@ Definition Spec
 | Property | Value |
 |----------|-------|
 | Name | Pipeline Coverage |
-| Datasource | Sales Opportunity Rebuild (RLS) |
-| Measure | OPPORTUNITY_TOTAL_ACV |
-| Aggregation | SUM |
-| Time Dimension | CLOSE_DATE |
-| Is Running Total | false |
+| Datasource | [Opportunities datasource] |
+| Measure | [Opportunity Amount] |
+| Aggregation | Sum (pick in the Pulse UI) |
+| Time Dimension | [Close Date] |
+| Temporality | Over time |
+| Show Sparkline as Running Total | false |
 
 Configuration Spec
 
 | Property | Value |
 |----------|-------|
 | Allowed Granularities | GRANULARITY_BY_WEEK, GRANULARITY_BY_MONTH, GRANULARITY_BY_QUARTER |
-| Allowed Dimensions | AE - Region, Account - Segment, Deal Band, Account Executive, Type |
+| Allowed Dimensions | [Region], [Segment], [Deal Size Band], [Owner], [Type] |
 | Sentiment | SENTIMENT_TYPE_UP_IS_GOOD |
 | Number Format | NUMBER_FORMAT_TYPE_CURRENCY |
 | Currency Code | CURRENCY_CODE_USD |
-| Comparisons | TIME_COMPARISON_PREVIOUS_PERIOD, TIME_COMPARISON_YEAR_AGO_PERIOD |
+| Primary Comparison | TIME_COMPARISON_PREVIOUS_PERIOD |
+| Secondary Comparison | TIME_COMPARISON_YEAR_AGO_PERIOD |
+| Date Offset | Dynamic (use_dynamic_offset) |
 
 Insight Settings
 
@@ -40,15 +43,18 @@ Insight Settings
 | INSIGHT_TYPE_TOP_DETRACTORS | Yes |
 | INSIGHT_TYPE_UNUSUAL_CHANGE | Yes |
 | INSIGHT_TYPE_RISKY_MONOPOLY | No |
-| INSIGHT_TYPE_RECORD_LEVEL_OUTLIERS | Yes |
+| INSIGHT_TYPE_RECORD_LEVEL_OUTLIERS | Yes (record ID: [Opportunity ID]) |
+| INSIGHT_TYPE_METRIC_FORECAST | Yes (requires Tableau+) |
+| INSIGHT_TYPE_PACE_TO_GOAL | Yes (requires Tableau+; needs Forecast and a goal) |
 
 Suggested Filtered Metrics
 
 | Name | Filter | For |
 |------|--------|-----|
-| Pipeline - Enterprise | Account - Segment = Enterprise | Enterprise AEs |
-| Pipeline - APAC | AE - Region = APAC | Regional leadership |
-| Pipeline - Q3 Close | Close Quarter = Q3 | Forecasting team |
+| Pipeline - Enterprise | [Segment] = Enterprise | Enterprise sellers |
+| Pipeline - APAC | [Region] = APAC | Regional leadership |
+
+Source: [Opportunities datasource] · metadata as of [date] · cardinality: verified · baseline: none
 ```
 
 ## Four Entry Points
@@ -62,25 +68,7 @@ Suggested Filtered Metrics
 
 ## Audit Checks
 
-| Check | Severity | What It Catches |
-|-------|----------|-----------------|
-| No description | HIGH | Empty or missing definition description |
-| No sentiment set | HIGH | SENTIMENT_TYPE_NONE on a metric where up or down has a business meaning (neutral metrics such as headcount are not flagged) |
-| All insights disabled | HIGH | No insight types enabled at all |
-| Stale datasource | MEDIUM | Datasource content not updated in 90+ days (`updatedAt`; not extract refresh) |
-| Too few dimensions | MEDIUM | Less than 3 allowed dimensions |
-| Key insights disabled | MEDIUM | TOP_DRIVERS or CURRENT_TREND disabled |
-| Single comparison only | MEDIUM | Exactly one comparison, and it is not PREVIOUS_PERIOD (a lone PREVIOUS_PERIOD is reported once, as Missing YoY) |
-| Orphan definition | MEDIUM | Definition with 0 metrics created under it |
-| Name quality | MEDIUM | Generic names like "1", "test", single characters |
-| Currency mismatch | MEDIUM | Currency format set but code is UNSPECIFIED |
-| Missing granularities | MEDIUM | Only 1-2 granularities allowed |
-| Running total misuse | MEDIUM | is_running_total on a rate or average metric |
-| Too many dimensions | LOW | More than 12 dimensions (dilutes insights) |
-| Missing YoY comparison | LOW | No year-ago comparison configured |
-| No goals set | LOW | No targets or benchmarks defined |
-| No row-level config | LOW | Missing entity ID/name fields for outlier detection |
-| Metric sprawl | LOW | More than 10 filtered metrics under one definition (true count fetched, since the full view shows at most 5) |
+21 deterministic checks (4 HIGH, 12 MEDIUM, 5 LOW) on descriptions, dimensions, granularities, sentiment, insight settings, comparisons, goals, metric counts, row-level config, datasource freshness, naming, currency, and running totals. The full table with detection logic is in `SKILL.md` (Entry Point 3), so it lives in one place. Large sites are audited 25 definitions per batch, with datasource metadata fetched once per source.
 
 ## Design Principles
 
@@ -92,15 +80,16 @@ The skill is opinionated about what makes a good metric. Eight principles guide 
 4. Dimensions should answer "why" questions. Each one explains movement.
 5. Top Drivers + Current Trend = minimum viable insights. Always enable these two.
 6. Row-level config unlocks outlier detection. If you have entities (deals, customers), configure them.
-7. Year-over-year comparison reveals seasonality. Always include it.
-8. Running totals are for accumulating metrics only. Never for rates or averages.
+7. Year-over-year comparison reveals seasonality. Use prior period and prior year as the primary and secondary comparisons.
+8. Running-total charts are for accumulating metrics only. Never for rates or averages; use Latest point in time for snapshots.
 
 ## Key Features
 
 - **Zero-config execution.** Describe what you want to track in plain language. The skill infers the datasource, fields, and configuration.
 - **Deduplication.** Checks existing definitions before recommending new ones. Won't create duplicates.
-- **Validation gates.** Every blueprint passes a 7-item completeness checklist. Every audit score gets arithmetic verification.
-- **Exact API enums.** Specs use the Pulse API values (INSIGHT_TYPE_*, GRANULARITY_BY_*, etc.) so you can configure directly from the blueprint. Anything not enum-verified is labeled as a plain-language suggestion.
+- **Validation gates.** Every blueprint passes a 10-item completeness checklist; recommendations and optimizations are checked against the datasource metadata. Every audit score gets arithmetic verification.
+- **Provenance.** Every baseline, target, and cardinality states its window, filters, source, and as-of date, and every output ends with a source footer. Truncated queries are labeled partial.
+- **Exact API enums.** Specs use the Pulse API values (INSIGHT_TYPE_*, GRANULARITY_BY_*, etc.) so you can configure directly from the blueprint. The enum list is checked against real Pulse payloads; anything not observed is labeled as a plain-language suggestion. Tableau+ insights (Forecast, Pace to Goal, Correlated Metrics) are always labeled.
 - **Dimension selection heuristic.** Picks 5-10 dimensions based on cardinality (3-50 values, checked with a `COUNTD` query when permitted, otherwise labeled "cardinality unverified"), business relevance, and "why" explanatory power.
 - **Memory caching.** Remembers prior audits for delta comparison and delivered blueprints for deduplication.
 - **Opinionated insight settings.** Recommends which insights to enable/disable based on metric type, not blanket defaults.
@@ -109,13 +98,14 @@ The skill is opinionated about what makes a good metric. Eight principles guide 
 ## Requirements
 
 - Claude Desktop with the Tableau MCP connected
-- Tableau Cloud or Server REST API access
+- Tableau Cloud (Pulse isn't available on Tableau Server)
+- To implement blueprints: a Creator, Site Administrator Explorer, or Explorer (can publish) site role, and Connect, View, and Create Metric Definitions permissions on the data source
 - Minimum permissions: `list-datasources` + `get-datasource-metadata` + `list-all-pulse-metric-definitions`
-- Optional: `query-datasource` (cardinality checks and goal baselines) and `list-pulse-metrics-from-metric-definition-id` (true metric counts in audits)
+- Optional: `query-datasource` (cardinality checks and goal baselines); `list-pulse-metrics-from-metric-definition-id` is used only if `total_metrics` is missing
 
 ## Installation
 
-1. Save the whole `pulse-blueprint` folder (`SKILL.md` plus the `skill-expertise/` files) to your Claude skills directory. Installing `SKILL.md` alone leaves out the templates and reference tables it reads.
+1. Save the whole `tableau-pulse-blueprint` folder (`SKILL.md` plus the `skill-expertise/` files) to your Claude skills directory. Installing `SKILL.md` alone leaves out the templates and reference tables it reads.
 2. Trigger with: "pulse blueprint", "recommend metrics", "what should I track?", "audit my pulse metrics", or "optimize my metrics"
 
 ## Important Limitation
@@ -126,11 +116,14 @@ The skill is opinionated about what makes a good metric. Eight principles guide 
 
 | Skill | Handoff |
 |-------|---------|
-| Data Quality Sentinel | Profile datasource quality before designing metrics on it |
-| Governance Scanner | Check if the datasource is stale or uncertified |
-| Dashboard Blueprint | Design a Tableau dashboard using the same datasources |
-| Tableau Calc Engine | Write calculated fields needed for custom measures |
-| Tableau Scribe | Document the metrics after they're configured |
+| `tableau-data-quality-sentinel` | Profile datasource quality before designing metrics on it |
+| `tableau-governance-scanner` | Check if the datasource is stale or uncertified |
+| `tableau-dashboard-blueprint`, or `tableau-dashboard-advisor` | Design a Tableau dashboard using the same datasources |
+| `tableau-calc-engine` | Write calculated fields needed for custom measures |
+| `tableau-scribe` | Document the metrics after they're configured |
+| `tableau-insights-service` | Answer questions about current values once a metric exists |
+
+Handoffs are offered only for skills you have installed.
 
 ## Limitations
 
@@ -139,5 +132,10 @@ The skill is opinionated about what makes a good metric. Eight principles guide 
 - Dimension cardinality is checked with a `COUNTD` query only when `query-datasource` is permitted; otherwise it is labeled "cardinality unverified"
 - Datasource freshness check depends on the `updatedAt` timestamp (last content change, not extract refresh; refresh schedules are not exposed)
 - Can list only the current user's own Pulse subscriptions, so there is no site-wide subscriber or usage signal
-- Audit scoring uses fixed severity weights (not customizable per organization)
-- Checks that can't run (inaccessible datasource, capped metric count) are reported as "not checked" and the audit is labeled Partial
+- Defaults (severity weights, dimension cap, audit batch size, stale threshold, neutral-metric list) can be overridden per request; the override is stated in the output
+- A definition on a data source embedded in a workbook can't be inspected (its metadata needs a workbook ID the definition doesn't carry); its datasource checks are "not checked"
+- Checks that can't run (inaccessible datasource, unavailable metric count, unmappable calculated measure) are reported as "not checked" and the audit is labeled Partial
+
+## Changelog
+
+- 2026-12-07: Locked the goal-baseline query (LASTN date filter, TRUNC_ grain, sort, `limit: 8`) and required a provenance line on every derived number; truncation checks; audit batches of 25 with per-datasource metadata reuse and a single `updatedAt` stale-ID lookup; embedded-source handling; validation for From Datasource and Optimize; tool table, override points, neutral-metric list, and default insight matrix; output footers; audit table kept only in `SKILL.md`.
