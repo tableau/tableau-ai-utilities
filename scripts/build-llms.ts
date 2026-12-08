@@ -132,6 +132,11 @@ function walkSkillMd(dir: string): string[] {
   return out;
 }
 
+/** Read UTF-8 text with LF line endings so Windows (CRLF) checkouts build the same corpus as CI. */
+function readText(file: string): string {
+  return fs.readFileSync(file, 'utf8').replace(/\r\n?/g, '\n');
+}
+
 function titleize(slug: string): string {
   return slug
     .split('-')
@@ -319,7 +324,7 @@ function parseSkill(file: string, env: ExtLinkEnv): ParsedSkill {
   const folder = path.basename(skillDir);
   const rel = path.relative(ROOT, skillDir).split(path.sep);
   const categoryFromPath = rel.length >= 2 ? rel[rel.length - 2] : undefined;
-  const raw = fs.readFileSync(file, 'utf8');
+  const raw = readText(file);
   const {data, content} = matter(raw);
   const fm = data as {name?: string; description?: string};
   const name = (typeof fm.name === 'string' && fm.name) || folder;
@@ -339,7 +344,7 @@ function parseSkill(file: string, env: ExtLinkEnv): ParsedSkill {
   const permalink = `/${rel.join('/')}`;
   const resources = collectResourceMarkdown(skillDir);
   const readmePath = findReadme(skillDir);
-  const detailsRaw = readmePath ? fs.readFileSync(readmePath, 'utf8') : '';
+  const detailsRaw = readmePath ? readText(readmePath) : '';
   const details = detailsRaw ? prepareMarkdown(detailsRaw, env, permalink, resources) : {title: '', body: ''};
   const skill = prepareMarkdown(raw, env, permalink, resources);
   const heading = details.title || title;
@@ -630,28 +635,36 @@ function clearGeneratedDir(dir: string) {
   }
 }
 
-function writeOutputs(files: {name: string; contents: string}[], paths: LlmsPaths, commitCorpus: boolean) {
-  const staticLlms = path.join(STATIC_DIR, 'llms');
-  if (commitCorpus) clearGeneratedDir(LLMS_DIR);
-  clearGeneratedDir(staticLlms);
-  if (commitCorpus) fs.mkdirSync(LLMS_DIR, {recursive: true});
-  fs.mkdirSync(staticLlms, {recursive: true});
+type OutputFile = {name: string; contents: string};
 
-  for (const file of files) {
-    if (commitCorpus) fs.writeFileSync(path.join(LLMS_DIR, file.name), file.contents);
+/**
+ * Write the site copy (site/static/) and, for public builds, the committed copy (llms/).
+ * The committed copy is passed separately because it always uses prod links.
+ */
+function writeOutputs(siteFiles: OutputFile[], committedFiles: OutputFile[] | null, paths: LlmsPaths) {
+  const staticLlms = path.join(STATIC_DIR, 'llms');
+  clearGeneratedDir(staticLlms);
+  fs.mkdirSync(staticLlms, {recursive: true});
+  for (const file of siteFiles) {
     fs.writeFileSync(path.join(staticLlms, file.name), file.contents);
   }
 
-  const index = files.find((f) => f.name === paths.indexFile);
-  const full = files.find((f) => f.name === paths.fullFile);
+  const index = siteFiles.find((f) => f.name === paths.indexFile);
+  const full = siteFiles.find((f) => f.name === paths.fullFile);
   if (index) fs.writeFileSync(path.join(STATIC_DIR, 'llms.txt'), index.contents);
   if (full) fs.writeFileSync(path.join(STATIC_DIR, 'llms-full.txt'), full.contents);
+
+  if (committedFiles) {
+    clearGeneratedDir(LLMS_DIR);
+    fs.mkdirSync(LLMS_DIR, {recursive: true});
+    for (const file of committedFiles) {
+      fs.writeFileSync(path.join(LLMS_DIR, file.name), file.contents);
+    }
+  }
 }
 
-function main() {
-  const env = outboundEnvFromGithubOrigin(process.env.GITHUB_ORIGIN);
-  const paths = llmsPaths();
-  const overviewRaw = fs.existsSync(OVERVIEW_PATH) ? fs.readFileSync(OVERVIEW_PATH, 'utf8') : '';
+function buildOutputs(env: ExtLinkEnv, paths: LlmsPaths): {skillCount: number; outputs: OutputFile[]} {
+  const overviewRaw = fs.existsSync(OVERVIEW_PATH) ? readText(OVERVIEW_PATH) : '';
   const overview = prepareMarkdown(overviewRaw, env);
 
   const files = skillFiles();
@@ -663,7 +676,7 @@ function main() {
   });
 
   const byCategory = skillsByCategory(skills);
-  const outputs: {name: string; contents: string}[] = [
+  const outputs: OutputFile[] = [
     {name: paths.indexFile, contents: buildLlmsTxt(skills, env, paths)},
     {name: paths.fullFile, contents: buildLlmsFull(skills, overview.body, env, paths)},
   ];
@@ -675,17 +688,32 @@ function main() {
       contents: buildFamilyFull(category, list, paths),
     });
   }
+  return {skillCount: skills.length, outputs};
+}
 
+function main() {
+  const paths = llmsPaths();
+  // Local builds (GITHUB_ORIGIN unset) preview with stage links; that only affects site/static/.
+  const siteEnv = outboundEnvFromGithubOrigin(process.env.GITHUB_ORIGIN);
+  const site = buildOutputs(siteEnv, paths);
+
+  // The committed llms/ is the public corpus, so it always uses prod links. CI compares it
+  // against `npm run build:prod`; building it with stage links would make validate fail.
   const commitCorpus = isPublicCorpusBuild(process.env.GITHUB_ORIGIN, process.env.GITHUB_BASE_PATH);
-  writeOutputs(outputs, paths, commitCorpus);
+  // reuse the site copy if it already has prod links, else rebuild with prod. Do not change llms if
+  // coming from a different github origin (i.e. a fork)
+  const committed = commitCorpus ? (siteEnv === 'prod' ? site : buildOutputs('prod', paths)) : null;
+
+  writeOutputs(site.outputs, committed?.outputs ?? null, paths);
 
   const kb = (n: number) => `${(n / 1024).toFixed(1)} KB`;
-  console.log(
-    commitCorpus
-      ? `Wrote ${skills.length} skills → llms/ and site/static/llms/`
-      : `Wrote ${skills.length} skills → site/static/llms/ (left committed llms/ unchanged)`,
-  );
-  for (const file of outputs) {
+  if (committed) {
+    const linkNote = siteEnv === 'prod' ? '' : ' (llms/ uses prod links; site/static/llms/ uses stage links)';
+    console.log(`Wrote ${site.skillCount} skills → llms/ and site/static/llms/${linkNote}`);
+  } else {
+    console.log(`Wrote ${site.skillCount} skills → site/static/llms/ (left committed llms/ unchanged)`);
+  }
+  for (const file of site.outputs) {
     console.log(`  ${file.name}  (${kb(Buffer.byteLength(file.contents))})`);
   }
 }

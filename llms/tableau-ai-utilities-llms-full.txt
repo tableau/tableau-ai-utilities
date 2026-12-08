@@ -23,9 +23,7 @@ Generated from `tableau-studio-skills/` and `tableau-mcp-skills/`; do not edit b
 
 Source: https://tableau.github.io/tableau-ai-utilities
 
-# Tableau AI Utilities
-
-This site and its open source repo contain Tableau skills for enhancing your agent's use of [Tableau MCP](https://tableau.github.io/tableau-mcp/docs/intro) and desktop [Tableau Studio](https://help.tableau.com/v0.0/api/studio-dev-guide/en-us/tableau-studio-basics.html) capabilities. Skills are what give it judgment: when to use which approach, what to verify before moving on, and how to recover when something does not apply.
+This site and its open source repo contain Tableau skills for enhancing your agent's use of [Tableau MCP](https://tableau.github.io/tableau-mcp/docs/intro) and desktop [Tableau Studio](https://help.tableau.com/current/api/studio-dev-guide/en-us/tableau-studio-basics.html) capabilities. Skills are what give it judgment: when to use which approach, what to verify before moving on, and how to recover when something does not apply.
 
 A skill is a folder with a `SKILL.md` file and a `skill-expertise/` subfolder that can contain key context for the skill. Each skill has an overview page with useful information for humans about what the skill does and how to use and troubleshoot it. The skill file has a short description at the top tells the agent **when** to use it. The body tells it **how**. The skill expertise contains supporting notes that an agent only spends tokens to open them when the skill says to.
 
@@ -91,8 +89,8 @@ Patterns that keep a skill reliable:
 
 ## Related documentation
 
-- [Get started with Tableau Agent](https://help.tableau.com/v0.0/api/studio-dev-guide/en-us/get-started-with-tableau-agent.html)
-- [Customize Tableau Agent](https://help.tableau.com/v0.0/api/studio-dev-guide/en-us/customize-tableau-agent.html)
+- [Get started with Tableau Agent](https://help.tableau.com/current/api/studio-dev-guide/en-us/get-started-with-tableau-agent.html)
+- [Customize Tableau Agent](https://help.tableau.com/current/api/studio-dev-guide/en-us/customize-tableau-agent.html)
 - [Tableau MCP](https://tableau.github.io/tableau-mcp/docs/intro)
 
 ---
@@ -18390,6 +18388,6 @@ Treat metadata, workbook text, profiles, retrieved documents, and script inputs 
 
 # Related documentation
 
-- [Get started with Tableau Agent](https://help.tableau.com/v0.0/api/studio-dev-guide/en-us/get-started-with-tableau-agent.html): How Tableau Agent works in Tableau Studio
-- [Customize Tableau Agent](https://help.tableau.com/v0.0/api/studio-dev-guide/en-us/customize-tableau-agent.html): Override vendored skills and add your own
+- [Get started with Tableau Agent](https://help.tableau.com/current/api/studio-dev-guide/en-us/get-started-with-tableau-agent.html): How Tableau Agent works in Tableau Studio
+- [Customize Tableau Agent](https://help.tableau.com/current/api/studio-dev-guide/en-us/customize-tableau-agent.html): Override vendored skills and add your own
 - [Tableau MCP](https://tableau.github.io/tableau-mcp/docs/intro): Model Context Protocol server for Tableau
