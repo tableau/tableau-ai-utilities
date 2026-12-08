@@ -104,21 +104,31 @@ function flattenRel(rel: string): string {
   return rel.replace(/\\/g, '/').replace(/\.mdx?$/, '').replace(/\//g, '-') + '.md';
 }
 
-function pythonPage(abs: string, raw: string): string {
+function codePage(abs: string, raw: string): string {
   const longest = Math.max(0, ...(raw.match(/`+/g) ?? []).map((m) => m.length));
   const fence = '`'.repeat(Math.max(3, longest + 1));
-  return `# ${path.basename(abs)}\n\n${fence}python\n${raw.replace(/\r\n/g, '\n').trimEnd()}\n${fence}\n`;
+  let lang = 'python';
+  if (abs.endsWith('.txt')) {
+    // .txt resources are often JSON stored as .txt for uploader compatibility.
+    try {
+      JSON.parse(raw);
+      lang = 'json';
+    } catch {
+      lang = 'text';
+    }
+  }
+  return `# ${path.basename(abs)}\n\n${fence}${lang}\n${raw.replace(/\r\n/g, '\n').trimEnd()}\n${fence}\n`;
 }
 
 function collectResourceMarkdown(skillDir: string): {rel: string; dest: string; contents: string}[] {
   const files: {rel: string; dest: string; contents: string}[] = [];
 
   function addMarkdown(abs: string, rel: string) {
-    const isPy = abs.endsWith('.py');
-    if (!isPy && !abs.endsWith('.md') && !abs.endsWith('.mdx')) return;
+    const isCode = abs.endsWith('.py') || abs.endsWith('.txt');
+    if (!isCode && !abs.endsWith('.md') && !abs.endsWith('.mdx')) return;
     if (isSkillOrReadme(abs)) return;
     const raw = fs.readFileSync(abs, 'utf8');
-    files.push({rel, dest: flattenRel(rel), contents: isPy ? pythonPage(abs, raw) : raw});
+    files.push({rel, dest: flattenRel(rel), contents: isCode ? codePage(abs, raw) : raw});
   }
 
   function walk(dir: string, relBase: string) {
