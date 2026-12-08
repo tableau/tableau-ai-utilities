@@ -271,6 +271,6 @@ This file is a curated index. Each corpus is SKILL.md plus the README when-to-us
 - [Combined corpus (spec path)](https://tableau.github.io/tableau-ai-utilities/llms-full.txt): Alias of tableau-ai-utilities-llms-full.txt
 - [Skill catalog (JSON)](https://tableau.github.io/tableau-ai-utilities/catalog.json): Machine-readable index of every installable skill
 - [All skills zip](https://tableau.github.io/tableau-ai-utilities/downloads/skills.zip): Every installable skill folder in one archive
-- [Get started with Tableau Agent](https://help.tableau.com/v0.0/api/studio-dev-guide/en-us/get-started-with-tableau-agent.html): How Tableau Agent works in Tableau Studio
-- [Customize Tableau Agent](https://help.tableau.com/v0.0/api/studio-dev-guide/en-us/customize-tableau-agent.html): Override vendored skills and add your own
+- [Get started with Tableau Agent](https://help.tableau.com/current/api/studio-dev-guide/en-us/get-started-with-tableau-agent.html): How Tableau Agent works in Tableau Studio
+- [Customize Tableau Agent](https://help.tableau.com/current/api/studio-dev-guide/en-us/customize-tableau-agent.html): Override vendored skills and add your own
 - [Tableau MCP](https://tableau.github.io/tableau-mcp/docs/intro): Model Context Protocol server for Tableau
