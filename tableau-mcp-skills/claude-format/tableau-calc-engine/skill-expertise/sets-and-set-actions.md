@@ -28,6 +28,8 @@ IF [Top Customers Set] THEN "Top" ELSE "Other" END
 
 ### Set Actions (Requires Tableau 2018.3+)
 
+Set filters run at the same stage as FIXED LODs, before dimension filters (see the order of operations in SKILL.md).
+
 Set actions let users click marks to add/remove members from a set — enabling advanced interactivity:
 
 ```

@@ -18,11 +18,12 @@ Which project should I search? (Pick a number, or say "all" to search across the
 # Content Compass Results
  
 **Query:** "[user's question or topic]"
-**Project:** [project name]
-**Searched:** [X] views, [Y] datasources, [Z] Pulse metrics
+**Project:** [project name] | **Scope:** [views / + datasources / + Pulse]
+**As of:** [date and time of this search]
+**Searched:** [X] views in project (`totalAvailable`), [Y] published datasources, [Z] Pulse definitions. Method: [full project list matched locally / filtered search with case variants + `search-content`]
 [**Partial:** N of M checked; not checked: [list]]  (include only if any step failed or was skipped)
  
----
+***
  
 ## High Confidence
  
@@ -32,20 +33,21 @@ Which project should I search? (Pick a number, or say "all" to search across the
 **Link:** [Open in Tableau]([url from get-view response])  (omit this line if no url came back; use "Location: Project > Workbook > View" instead)
 **Why this matches:** [Name the top 2 scoring signals with points, e.g., "Name contains 'Sales' at word boundary (+30) and the datasource has a Region field (+25), scoring 65 total."]
 **Usage:** [hitsTotal] views | Last updated: [date]  (omit usage if no count was returned)
+**Data access:** exists, but you can't query it ([reason]); ask [owner] for access.  (only when `get-workbook` returned `isQueryable: false`)
  
 <details>
 <summary>Field evidence</summary>
  
 Relevant fields found: `Region`, `Sales`, `Order Date`, `Category`
-Datasource: [name] ([X] total fields)
+Datasource: [name] ([X] fields matched `search`, or [X] total fields if the full list was fetched)
 Match signals: Name contains "Sales" (+30), fields include Region and Sales (+25), has date dimension for trending (+10)
 </details>
  
----
+***
  
 ### 2. [Next match...]
  
----
+***
  
 ## Medium Confidence
  
@@ -61,7 +63,7 @@ Match signals: Name contains "Sales" (+30), fields include Region and Sales (+25
 [field details]
 </details>
  
----
+***
  
 ## Low Confidence
  
@@ -72,25 +74,25 @@ Match signals: Name contains "Sales" (+30), fields include Region and Sales (+25
 **Why this matches:** [Brief reasoning]
 **Note:** [Why it's low, e.g., "Tracks a related metric (Total Orders) but not the specific measure you asked about (Revenue)."]
  
----
+***
  
 ## No Match Found (when applicable)
  
-If nothing scores above 15:
+If nothing scores 15 or more and the gap was confirmed (SKILL.md Step 3). If it wasn't confirmed, say "I didn't find it in a filtered search; it may exist under different capitalization or wording" and offer to continue if the call budget ran out; above 1000 views, offer narrower terms or a sub-project.
  
 > "I didn't find existing content that answers '[query]' in [project]. This looks like a gap. Options:
-> - **Build it:** Use Tableau Dashboard Blueprint to design a new dashboard for this question.
-> - **Check data:** Use Data Quality Sentinel to see if the underlying data even exists.
+> - **Build it:** Use `tableau-dashboard-blueprint` to design a new dashboard for this question (or the installed fallback from Handoff Targets).
+> - **Check the data:** [If datasources were out of scope] Want me to include datasources in the search? [If they were searched] No datasource matched either. If one turns up later, `tableau-data-quality-sentinel` can profile it.
 > - **Broaden search:** Want me to search the full site instead of just [project]?
 > - **Look manually:** In Tableau, open [project] > Workbooks and scan the names, or ask the project owner whether it exists under another name."
 ```
 
 ```
----
+***
  
 ## Coverage Assessment
  
-**Fully covered:** [Yes/Partially/No] — [one sentence on whether existing content fully answers the query]
+**Fully covered:** [Yes / Partially / No / Not found in a filtered search] — [one sentence; apply the Coverage rule in SKILL.md Phase 4]
 **Gaps identified:** [What's missing — e.g., "Regional breakdown exists but no time-trending view was found."]
-**Suggestion:** [If partially covered: "The [view name] gets you 80% there. You'd need to add [X] to fully answer this." If not covered: "Consider building a new view. Dashboard Blueprint can help design it."]
+**Suggestion:** [If partially covered: "The [view name] gets you 80% there. You'd need to add [X] to fully answer this." If not covered: "Consider building a new view. `tableau-dashboard-blueprint` can help design it (or its installed fallback)."]
 ```

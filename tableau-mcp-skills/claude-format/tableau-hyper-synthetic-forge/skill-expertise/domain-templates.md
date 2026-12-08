@@ -4,7 +4,7 @@ Domain patterns for description-based generation.
 
 ## Domain Template Patterns
 
-Unless a domain below says otherwise, dates use the default weekday weights (Mon-Fri 16% each, Sat-Sun 10% each).
+Unless a domain below says otherwise, dates use the default weekday weights (Mon-Fri 16% each, Sat-Sun 10% each). A "volume" growth trend (for example "+5% YoY transaction volume") sets the number of rows per period; other trends scale row values, as in Phase 4.
 
 **E-Commerce:** Customers, Products, Orders, Order_Items. Weekend order spikes (weekends 15% each, weekdays 14% each), log-normal amounts (avg ~$50-200), Pareto product popularity (20% of products = 80% of sales), 80/20 repeat customers. Seasonality: Q4 holiday spike +40%, January dip -25%.
 

@@ -57,3 +57,9 @@ SUM([Sales]) - ({ EXCLUDE [State] : SUM([Sales]) } / { EXCLUDE [State] : COUNTD(
     THEN [Category] END
 ) } = 2
 ```
+
+### LOD Limits
+
+- LOD expressions can't reference fields from a blended secondary data source. Use relationships or a join instead.
+- A FIXED LOD on a field from a related (not joined) table evaluates at that table's grain; test with a simple aggregate first.
+- A table-scoped LOD (`{ SUM([Sales]) }`) is the same as `{ FIXED : SUM([Sales]) }`.

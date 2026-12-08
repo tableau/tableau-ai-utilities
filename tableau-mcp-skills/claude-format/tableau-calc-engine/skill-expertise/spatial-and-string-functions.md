@@ -11,13 +11,13 @@ MAKEPOINT([Latitude], [Longitude])
 // Line between two points (flight paths, routes)
 MAKELINE(MAKEPOINT([Origin Lat], [Origin Long]), MAKEPOINT([Dest Lat], [Dest Long]))
 
-// Distance (km or mi)
+// Distance (km or mi). Requires 2019.3+; create it on a live connection (keeps working after extracting)
 DISTANCE(MAKEPOINT([Store Lat], [Store Long]), MAKEPOINT([Customer Lat], [Customer Long]), 'km')
 
-// Buffer — circle around a point (requires 2024.1+)
+// Buffer — circle around a point (points 2020.1+; lines and polygons in current versions)
 BUFFER(MAKEPOINT([Lat], [Long]), 5, 'km')
 
-// Area of polygon
+// Area of polygon (requires 2021.2+; returns square units)
 AREA([Geometry], 'km')
 
 // Length of a line
@@ -34,13 +34,15 @@ DISTANCE(MAKEPOINT([Warehouse Lat],[Warehouse Long]), MAKEPOINT([Delivery Lat],[
 DISTANCE(MAKEPOINT([A_Lat],[A_Long]), MAKEPOINT([B_Lat],[B_Long]), 'mi') * 1.4
 
 // Hex bin for density (reduces overplotting)
-HEXBINX([Longitude] * 3, [Latitude] * 3)  // Scale factor 2-5 depending on zoom
-HEXBINY([Longitude] * 3, [Latitude] * 3)
+// Bins have side length 1, so scale the inputs; divide the output by the same factor to get map coordinates
+HEXBINX([Longitude] * 3, [Latitude] * 3) / 3  // Scale factor 2-5 depending on zoom
+HEXBINY([Longitude] * 3, [Latitude] * 3) / 3
 ```
 
 ### Core String Functions
 
 ```tableau
+// Regex functions are connector-limited; on extracts patterns use ICU syntax and must be constants
 // Extract with regex (SQL: REGEXP_SUBSTR)
 REGEXP_EXTRACT([Email], '(.+)@')  // Returns username portion
 
@@ -50,9 +52,9 @@ REGEXP_REPLACE([Phone], '[^0-9]', '')  // Strip non-numeric chars
 // Check regex match (returns boolean)
 REGEXP_MATCH([Field], '^\d{5}$')  // Is it a 5-digit zip?
 
-// Split on delimiter (token numbers are 1-based; negative counts from the end)
+// Split on delimiter (token numbers are 1-based; negative counts from the end). Connector-limited
 SPLIT([Full Name], ' ', 1)  // First token (first name)
-SPLIT([Full Name], ' ', -1) // Last name (negative = from end)
+SPLIT([Full Name], ' ', -1) // Last name (negative = from end). Negative tokens aren't supported on some sources (Oracle, Redshift, BigQuery, Vertica, Teradata, Hive)
 
 // Substring (MID equivalent)
 MID([String], start, length)
@@ -77,7 +79,7 @@ REPLACE([Field], 'old', 'new')
 // Case conversion
 UPPER([Field])
 LOWER([Field])
-PROPER([Field])  // Title Case
+PROPER([Field])  // Title Case. Requires 2022.4+; some flat files and extracts only
 ```
 
 ### SQL → Tableau String Equivalences

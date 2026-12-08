@@ -16,8 +16,8 @@ The Design Health Summary in Auto-Doc mode (Detailed only) is **brief and inform
 - Misleading scales, missing context, potential PII
 
 ### Rules:
-- Do NOT assign scores (that's VizCritique Pro's job)
+- Do NOT assign scores (that's `tableau-viz-critique`'s job)
 - Do NOT provide detailed recommendations
 - Do NOT exceed 5-8 lines (HARD CAP)
-- DO direct users to VizCritique Pro for full evaluation
+- DO direct users to `tableau-viz-critique` for full evaluation
 - In Brief mode: omit this section entirely

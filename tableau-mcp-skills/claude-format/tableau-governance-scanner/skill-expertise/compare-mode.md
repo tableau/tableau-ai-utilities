@@ -31,7 +31,7 @@ Winner: [Project A] — [one-line why]
 
 ### Compare to Prior Scan (delta)
 
-If a prior scan exists in memory for the SAME scope and preset, automatically produce delta in the header. If the scope or preset differs, write "No comparable prior scan" and skip it. Resolved and New counts come from diffing the saved findings list (domain|contentId|severity):
+If a prior scan exists in memory for the SAME scope and preset, automatically produce delta in the header. If the scope or preset differs, write "No comparable prior scan" and skip it. Resolved and New counts come from diffing the saved findings list on domain|contentId; a severity change on the same item is reported as "Changed severity". If the saved entry has no `Method: v2` line, show the score change only and say the methodology was updated:
 
 ```
 ## B- — 82/100 (↑8 from C/74 on 2026-06-15)
@@ -40,5 +40,6 @@ If a prior scan exists in memory for the SAME scope and preset, automatically pr
 Changes since last scan:
 - Resolved: 3 findings (2 HIGH, 1 MEDIUM)
 - New: 1 finding (LOW)
+- Changed severity: 1 finding (HIGH → MEDIUM)
 - Net: -2 findings, +8 points
 ```

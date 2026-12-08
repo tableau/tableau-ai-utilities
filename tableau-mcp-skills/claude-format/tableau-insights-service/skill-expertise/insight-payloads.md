@@ -2,15 +2,15 @@
 
 Field values are sourced per `metric-context-mapping.md`.
 
-## Computing `now` (brief only)
+## Computing `now`
 
-`now` is a field on `generate-pulse-insight-brief` **only** — the bundle request's `options` object rejects it (`additionalProperties: false`, no `now` field), so never add `now` to a bundle request.
+**Brief:** omit `now` (optional in the schema). Each metric's `offset_from_today` travels in its `extension_options`, which is how the offset is applied; don't also shift `now` by it. Set `now` (`YYYY-MM-DD`) only when the user names an as-of date.
 
-To compute it for the brief: `now` = today minus the largest `offset_from_today` across the metrics' `extension_options` (use 0 if absent), formatted `YYYY-MM-DD`.
+**Bundle:** the schema accepts an optional `options.now` (it anchors whole periods, makes `time_zone` ignored, and cannot be combined with `specific_period`). This skill does not use it: leave `now` out of every bundle and target past periods with **Named ranges** below, so two sessions build the same payload.
 
 ## Single metric — `generate-pulse-metric-value-insight-bundle`
 
-Do **not** include a `now` field anywhere in this request. Populate `extension_options.allowed_dimensions`/`allowed_granularities` and `insights_options.settings` from the full definition — empty arrays here cause API errors even though they pass schema validation. If the metric is based on an embedded workbook datasource rather than a published one, add `id_type: 'DATASOURCE_ID_TYPE_WORKBOOK_DATASOURCE'` under `definition.datasource`. `id_type` is bundle-only: a brief's `datasource` allows only `id`, so route embedded-datasource metrics to the bundle.
+Do not include `options.now` (see above). Populate `extension_options.allowed_dimensions`/`allowed_granularities` and `insights_options.settings` from the full definition — empty arrays here cause API errors even though they pass schema validation. If the metric is based on an embedded workbook datasource rather than a published one, add `id_type: 'DATASOURCE_ID_TYPE_WORKBOOK_DATASOURCE'` under `definition.datasource`. `id_type` is bundle-only: a brief's `datasource` allows only `id`, so route embedded-datasource metrics to the bundle.
 
 ```
 bundleRequest:
@@ -34,7 +34,17 @@ bundleRequest:
         insights_options: <from full definition>
         goals: <from metric instance goals, if any; bundle takes goals.target.value>
 bundleType: 'detail'
+verbosity: 'slim'   # omit only when the question asks for a series across several periods
 ```
+
+### Named ranges (bundle only)
+
+For a named past period or a custom span, override the instance's `metric_specification.measurement_period`:
+- Exact dates: `range: 'RANGE_BY_CONFIG'` with `specific_period: { date: 'YYYY-MM-DD', end_date: 'YYYY-MM-DD' }` (end_date optional; without it you get the single period containing `date` at the chosen `granularity`). Set `granularity` to match the span: `GRANULARITY_BY_DAY` for a day range, `GRANULARITY_BY_WEEK`, `GRANULARITY_BY_MONTH`, `GRANULARITY_BY_QUARTER`, or `GRANULARITY_BY_YEAR` for a named week, month, quarter, or year. Use this for every named past period ("March", "Q2", "last year").
+- Rolling windows: `range: 'RANGE_BY_CONFIG'` with `last_x_period`, supported only as 7, 14, 30, 60, or 90 days (`period_type: 'GRANULARITY_BY_DAY'`, `include_current_period: true`, `granularity: 'GRANULARITY_BY_DAY'`) or trailing year by month (`period: 1`, `period_type: 'GRANULARITY_BY_YEAR'`, `include_current_period: false`, `granularity: 'GRANULARITY_BY_MONTH'`).
+- If a supported rolling window is rejected, report it; never silently convert it into a fixed `specific_period`.
+- Unsupported rolling counts ("last 45 days"): use exact dates (today minus the count through today) for this one answer, and say in the caveat that it is a fixed date range, not a rolling window.
+- State the period covered in the lead line.
 
 ## Multiple metrics — `generate-pulse-insight-brief`
 
@@ -52,7 +62,7 @@ For compound questions, use `ACTION_TYPE_ADVISE` — it covers the broadest scop
 briefRequest:
   language: LANGUAGE_EN_US
   locale: LOCALE_EN_US
-  now: <computed above>
+  # now: omitted unless the user names an as-of date (see Computing `now`)
   messages:
     - role: ROLE_USER
       action_type: <inferred above>

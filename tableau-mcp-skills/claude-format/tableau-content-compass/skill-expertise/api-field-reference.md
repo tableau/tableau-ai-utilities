@@ -2,10 +2,12 @@
 
 Fields returned by each Tableau tool used in the search and what each tool is best for.
 
+**All `list-*` filters:** `field:operator:value`, comma = AND, values are case-sensitive, and a value can't contain `&` or `,` (even encoded). Wildcards (`*`) need a recent Tableau version.
+
 ### list-projects returns:
 `id`, `name`, `description`, `parentProjectId`, `owner` (id), `contentPermissions`, `createdAt`, `updatedAt`. Verify the exact response shape on the first call.
  
-**Best for:** Project discovery. Supports wildcard filters on `name` (e.g., `name:eq:Finance*`), filtering by `ownerName`, `parentProjectId`, and `topLevelProject:eq:true`. Descriptions are especially valuable for identifying project purpose. The owner is an id only; show the owner name only if you have one (for example from `search-content` `ownerName`), and resolve the parent name from another project's `id`, or show "not shown".
+**Best for:** Project discovery. Supports wildcard filters on `name` (e.g., `name:eq:Finance*`, case-sensitive), filtering by `ownerName`, `parentProjectId`, and `topLevelProject:eq:true`. Descriptions are especially valuable for identifying project purpose. The owner is an id only; show the owner name only if you have one (for example from `search-content` `ownerName`), and resolve the parent name from another project's `id`, or show "not shown".
  
 ### search-content returns:
 `name`, `description`, `type` (view/workbook/datasource/project/etc.), `projectName`/`containerName`, `ownerName`, `tags`, usage (`hitsTotal`), `isCertified`, `hasExtracts`, `updatedAt`, `createdAt`
@@ -20,20 +22,20 @@ Fields returned by each Tableau tool used in the search and what each tool is be
 ### list-datasources returns:
 `id`, `name`, `updatedAt`, `isCertified`, `owner`, `description`, `hasExtracts`, `contentUrl`, `favoritesTotal`, `type`
  
-**Note:** May return 403 or 401 if the token scope is limited. If so, infer datasource info from `upstreamDatasources` in `get-workbook`. Server-side filters: `projectName`, `name`, `description`, `tags`, `isCertified`, `hasExtracts`, `updatedAt`.
+**Note:** Published datasources only; embedded ones appear only as upstream datasources in `get-view` or `get-workbook`. May return 403 if the token scope is limited. If so, don't retry: use the upstream datasources from `get-view` on the top candidate views. A 401 means the session expired: stop. Server-side filters: `projectName`, `name`, `description`, `tags`, `isCertified`, `hasExtracts`, `updatedAt`.
  
 ### get-datasource-metadata returns:
-Full field list with `name`, `dataType`, `description`, `dataCategory`, `role` (dimension/measure).
+Fields with `name` (caption), `fieldName`, `dataType`, and, for published datasources only, `description`, `dataCategory`, `role`. Selectors: `search` (case-insensitive literal substring of caption or description) and `fieldNames` (exact, case-sensitive captions); both together are AND. `mcp.resultInfo` gives matching counts. Embedded datasources need `workbookLuid`.
  
-**Best for:** Deep matching — confirms whether a datasource can actually answer the question based on available fields.
+**Best for:** Deep matching — confirms whether a datasource can actually answer the question. Start with `search`; fetch all fields only when needed.
  
 ### get-view returns:
-View detail including workbook info, project, owner, tags, usage, and a **`url`** if returned (direct link to the view, e.g., `https://[pod].online.tableau.com/#/site/[site]/views/[workbook]/[view]`). Do not assume it returns upstream datasources; use `get-workbook` for those.
+View detail including workbook info, project, owner, tags, usage, and a **`url`** if returned (direct link to the view, e.g., `https://[pod].online.tableau.com/#/site/[site]/views/[workbook]/[view]`). It also returns the view's upstream datasources, so use it to link a view to the datasource behind it; call `get-workbook` only for companion views or queryability.
  
 **Best for:** Enrichment after initial matches. Provides the link for output when a `url` is returned.
 
 ### get-workbook returns:
-The workbook's views and `upstreamDatasources` (with queryability). 
+The workbook's views and `upstreamDatasources`. Each entry may carry `queryability.isQueryable` (false comes with a `reason`; the owner says who to ask). `queryability` is omitted when it can't be determined.
 
 **Best for:** Companion views and the datasources behind a workbook.
  

@@ -25,6 +25,8 @@ Output templates for the Pulse Metric Audit report and the Optimization report.
 
 ### Quick Wins
 1. [Action] -- [effort estimate]
+
+Checked [N] of [M] definitions · as of [date] · sources: [datasource names] · not checked: [list or none] · overrides: [list or none]
 ```
 
 ## Optimization Report Template
@@ -50,4 +52,6 @@ Output templates for the Pulse Metric Audit report and the Optimization report.
 | Name | Filter | Granularity | For |
 |------|--------|-------------|-----|
 | [Metric] - APAC | Region = APAC | GRANULARITY_BY_MONTH | Regional leadership |
+
+Source: [datasource] · metadata as of [date] · baseline: [provenance line, "target needs a baseline", or none] · not checked: [list or none]
 ```

@@ -16,6 +16,8 @@ For each profiled numeric field, compute and compare:
 | Profit avg | $28.67 | [value] | [x]% | ✓/✗ |
 | Quantity avg | 3.79 | [value] | [x]% | ✓/✗ |
 
+For sensitive measures, compare generated min and max with the profiled p01 and p99 (or the rounded range) instead of the exact MIN and MAX.
+
 **Threshold:** If any average deviates by more than 10% from profiled AND calibration escape hatch was not already triggered (user accepted variance), flag it for correction.
 
 **Injected rows:** Rows modified by anomaly injection (Phase 4B) are excluded from the mean, seasonal and trend checks; report them separately (count and what changed). Imperfections (Phase 4C) are applied after this validation passes; afterwards re-run only the privacy, ID/key and cross-field checks.
@@ -54,7 +56,7 @@ For each profiled correlation pair, verify the generated data preserves the rela
 - [ ] Every City is valid for its State (no city/state mismatches)
 - [ ] Every State is valid for its Region (matches profiled mapping)
 - [ ] Every State is valid for its Country
-- [ ] Every calculated field is computed correctly from base fields (spot-check 5 random rows)
+- [ ] Every row-level calculated field is computed correctly from base fields (spot-check 5 random rows), and no aggregate, table or LOD calc was written as a column
 - [ ] No orphaned foreign keys (every Returns.Order_ID exists in Orders)
 - [ ] No duplicate values in fields marked unique
 - [ ] Null rates match profiled rates within ±2 percentage points
@@ -65,3 +67,7 @@ For each profiled correlation pair, verify the generated data preserves the rela
 - [ ] No real full name + real address + real phone/email combination
 - [ ] Synthetic names only (no celebrities, public figures)
 - [ ] Randomized street numbers if addresses present
+- [ ] No categorical value or geographic combination with fewer than 5 source rows was copied
+- [ ] Sensitive measures don't reproduce the exact profiled MIN or MAX
+- [ ] No free-text values were sampled
+- [ ] Summary carries "profiled from aggregates; not differentially private"

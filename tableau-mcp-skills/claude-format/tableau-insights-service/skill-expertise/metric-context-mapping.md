@@ -15,7 +15,7 @@ No separate datasource lookup is required.
 | `basic_specification.time_dimension.field` | `definition.specification.basic_specification.time_dimension.field` |
 | `basic_specification.filters` | `definition.specification.basic_specification.filters` |
 | `is_running_total` | `definition.specification.is_running_total` |
-| `metric_specification` | `metric.specification` (measurement_period, filters, comparison) |
+| `metric_specification` | `metric.specification` (measurement_period, filters, comparison); for a named past period or custom span, override `measurement_period` per **Named ranges** in `insight-payloads.md` |
 | `extension_options` | `definition.extension_options` |
 | `representation_options` | `definition.representation_options` |
 | `insights_options` | `definition.insights_options` |

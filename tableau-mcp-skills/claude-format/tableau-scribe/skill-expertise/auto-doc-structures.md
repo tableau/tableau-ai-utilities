@@ -2,7 +2,7 @@
 
 Output templates and length targets for Brief and Detailed Auto-Doc documents.
 
-Filter defaults, filter types, cross-filter behavior, drill paths, and refresh schedules are not available through the Tableau MCP. Describe only what is visible in the rendered image (mark it "(inferred from image)"); otherwise write "Not available via MCP; confirm with the owner".
+Filter types and defaults come from the workbook file in Detailed depth (mark them "(from workbook file)"). Without it, describe only what is visible in the rendered image (mark it "(inferred from image)"); otherwise write "Not available via MCP; confirm with the owner". Refresh schedules are never available.
 
 ## Brief Auto-Doc Structure
 
@@ -24,7 +24,7 @@ KEY METRICS
 • [Metric 1]: [One-line definition] — [↑/↓/→ direction]
 • [Metric 2]: [One-line definition] — [↑/↓/→ direction]
 • [Metric 3]: [One-line definition] — [↑/↓/→ direction]
-[List top 4-6 metrics, one line each]
+[Up to 6 metrics, chosen by the SKILL.md Step 4 rule, one line each]
 
 FILTERS
 • [Filter 1]: [What it controls]
@@ -67,8 +67,8 @@ Last Updated: [from metadata] | Usage: [hitsTotal] views
    Primary question answered: "[The one question this dashboard
    answers at a glance]"
 
-   Intended audience: [Inferred from complexity, filter count,
-   information density — Executive/Manager/Analyst/Operations]
+   Intended audience: [Executive / Manager / Analyst, from the
+   default rule in SKILL.md Step 4] (inferred)
 
    Decisions supported:
    - [Decision 1 this dashboard enables]
@@ -79,7 +79,7 @@ Last Updated: [from metadata] | Usage: [hitsTotal] views
 
 2. KEY METRICS
 
-   For each visible KPI/metric:
+   For each metric chosen by the SKILL.md Step 4 rule (up to 6):
 
    [Metric Name]
    - Definition: [Plain-language explanation]
@@ -88,7 +88,9 @@ Last Updated: [from metadata] | Usage: [hitsTotal] views
      Context-dependent]
    - Source field: [Datasource field, only if it clearly matches
      in metadata; otherwise "(inferred)" or "confirm with owner"]
-   - Current value context: [Typical range or benchmark if available]
+   - Current value context: [Typical range or benchmark if available, with its scope:
+     "(current view with your saved filters, as of [date])" or
+     "(all rows in [datasource], as of [date])"]
 
    [Repeat for each metric]
 
@@ -99,7 +101,7 @@ Last Updated: [from metadata] | Usage: [hitsTotal] views
    Available Filters:
    | Filter | Type | Default Value | What It Controls |
    |--------|------|---------------|-----------------|
-   | [Name] | [Dropdown/Date/Radio, if visible in image] | [Not available via MCP; confirm with the owner] | [Which charts, inferred from image or "confirm with owner"] |
+   | [Name] | [From workbook file, or Dropdown/Date/Radio if visible in image] | [From workbook file; otherwise Not available via MCP; confirm with the owner] | [Which charts, from workbook file, inferred from image, or "confirm with owner"] |
 
    Interactive Elements:
    - [Click/hover behaviors visible in the image, marked "(inferred from image)"]
@@ -132,6 +134,9 @@ Last Updated: [from metadata] | Usage: [hitsTotal] views
 5. DATA & REFRESH
 
    Data source: [Name, from metadata]
+   Connection: [Extract or Live, only if a list response already
+   included `hasExtracts`; otherwise omit. Extract: values are as of
+   the last refresh. Live: values are current when the view loads]
    Refresh cadence: [Not available via MCP; confirm with the owner]
    Data latency: [If timestamp visible in dashboard]
    Known limitations:
@@ -147,9 +152,10 @@ Last Updated: [from metadata] | Usage: [hitsTotal] views
    Ethical flags: [Misleading scales, missing context, PII — or
    "None identified"]
 
-   Overall impression: [1-2 sentences]
+   Overall impression: [1 sentence naming the strongest and weakest
+   of the three items above]
 
-   For full evaluation: "Run VizCritique Pro on this view for a
+   For full evaluation: "Run `tableau-viz-critique` on this view for a
    scored 7-domain review."
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
@@ -167,7 +173,7 @@ Last Updated: [from metadata] | Usage: [hitsTotal] views
 | Section | Target Length |
 |---------|-------------|
 | 1. Purpose & Audience | 4-6 sentences |
-| 2. Key Metrics | 5-8 lines per metric, top 3-6 metrics |
+| 2. Key Metrics | 5-8 lines per metric, up to 6 metrics (Step 4 rule) |
 | 3. Filters & Interactivity | 1 table + 3-6 bullet points |
 | 4. How to Use | 8-15 lines |
 | 5. Data & Refresh | 4-8 lines |

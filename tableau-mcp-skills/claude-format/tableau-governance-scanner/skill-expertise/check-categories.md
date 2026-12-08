@@ -4,18 +4,21 @@ The full catalog of the seven governance check domains, with logic, patterns, an
 
 ### Domain 1: Staleness
 
-**What:** Content that hasn't been updated within the threshold window.
+**What:** Two different signals, reported separately:
+- **Not republished (content maintenance):** workbook and view `updatedAt` is the last republish, not the age of the data. A live-connection dashboard can show current data while its `updatedAt` is old. Name these findings "Not republished in N days".
+- **Stale data (extracts only):** a datasource with `hasExtracts: true` whose datasource `updatedAt` exceeds the threshold may have stopped refreshing. Live-connection datasources are never called stale data.
 
 **Logic:**
-- Use `updatedAt` from views (and datasources if available)
-- For workbooks without direct updatedAt, use MAX(updatedAt) from their views
-- Flag content that exceeds the threshold. Do not flag content created within the last 7 days.
-- **Base severity:** MEDIUM for views, workbooks and datasources. Datasources have no view counts, so escalate a stale datasource to HIGH only when its observed downstream WBs (sampled) meet the preset threshold; otherwise it stays MEDIUM.
-- **Severity escalation:** stale AND totalViewCount > 50 AND updatedAt is recent-ish (within 1 year) = people actively relying on stale data = CRITICAL
-- **Severity escalation:** stale AND totalViewCount > 50 AND updatedAt > 1 year = likely legacy-popular but dormant = HIGH
-- **Severity reduction:** stale AND totalViewCount = 0 = just cluttering = LOW
+- Views: use `updatedAt`. Workbooks: use MAX(`updatedAt`) of their views, or the server-side `updatedAt` filter on list-workbooks. Datasources: use datasource `updatedAt`.
+- Flag content that exceeds the threshold (false-positive rules: SKILL.md, Finding Severity Scale).
+- **Not republished — base severity:** MEDIUM.
+  - Plus high usage (see the definition in SKILL.md) and `updatedAt` within 365 days: HIGH ("maintenance overdue on popular content").
+  - Plus high usage and `updatedAt` over 365 days: HIGH ("legacy-popular, likely dormant").
+  - With `totalViewCount` = 0: LOW (clutter). If Domain 2 already flags it as a ghost workbook or zero-view view, report only the Domain 2 finding (zero usage counts once).
+  - Never CRITICAL on republish age alone.
+- **Stale data (extract datasource) — base severity:** MEDIUM. HIGH when its observed downstream WBs (sampled) meet the preset threshold. CRITICAL only when it is observed upstream (sampled, Phase 4) of a workbook with high usage ("people relying on data that may have stopped refreshing"). Without an observed link it caps at HIGH. The Domain 3 special rule (uncertified, undescribed, at the downstream threshold) is separate and also requires an observed count. Note that a quarterly extract schedule can look stale.
 
-**Recency nuance:** Since totalViewCount is cumulative, use updatedAt as a recency proxy. A view with 500 lifetime views but updatedAt 2 years ago is not "actively relied upon" — it's historically popular. Only escalate to CRITICAL when both totalViewCount is high AND updatedAt suggests the view was recently active (within 1 year) before going stale.
+**Recency nuance:** `totalViewCount` is cumulative. A view with 500 lifetime views and `updatedAt` 2 years ago is historically popular, not necessarily relied on now.
 
 ### Domain 2: Usage & Adoption
 
@@ -25,26 +28,27 @@ The full catalog of the seven governance check domains, with logic, patterns, an
 - **Zero-view views** — Views with totalViewCount = 0. Candidates for archival.
 - **Ghost workbooks** — Workbooks where ALL views have totalViewCount = 0. Entire workbook is unused.
 - **Low-traffic content** — Views with totalViewCount ≤ threshold (Standard/Strict) that were created >30 days ago.
-- **Legacy-popular dormant** — Views with high totalViewCount (>100) but updatedAt >1 year ago. Still getting flagged by teams but likely abandoned.
+- **Legacy-popular dormant** — Views with totalViewCount > 100 but updatedAt more than 365 days ago. Report it once, under Domain 1 ("legacy-popular, likely dormant"); do not add a Domain 2 finding or count it as a compound.
 
 **Severity:**
 - Ghost workbooks in shared projects (not Sandbox/Testing): HIGH
 - Ghost workbooks in Sandbox/Testing projects: LOW (expected)
 - Zero-view views in otherwise active workbooks: MEDIUM
 - Low-traffic content: LOW (informational)
-- Legacy-popular dormant: MEDIUM (advisory — "verify if still needed")
+- Legacy-popular dormant: reported in Domain 1 (see above)
 
 **False positive prevention:**
-- Do NOT flag views created in the last 7 days (use createdAt)
-- Reduce severity for content in projects containing "Sandbox", "Test", "Dev", "Personal", "Staging"
+- Severity reduction: SKILL.md escalation step 2
 
 ### Domain 3: Certification & Trust
 
 **What:** Datasources that are heavily used but lack certification or quality signals.
 
+**Scope:** `list-datasources` returns published datasources only. Embedded datasources (inside a workbook) cannot be certified and are out of scope here; report their count from the sampled `upstreamDatasources` as an informational note (matching rule: SKILL.md Phase 4).
+
 **Requires:** list-datasources to succeed. If it fails (401/403), grade this domain N/A (not checked) and note in output: "Datasource certification checks skipped — insufficient API permissions."
 
-**Downstream count:** No tool returns it directly. Sample the 10 workbooks with the highest summed `totalViewCount` (`hitsTotal`), call `get-workbook` and read `upstreamDatasources`, and report "observed downstream WBs (sampled, lower bound)". If no sample was possible, say "downstream count not available, estimate only" and cap severity at HIGH.
+**Downstream count:** No tool returns it directly. Use the Phase 4 sample (SKILL.md) and report "observed downstream WBs (sampled, lower bound)". If no sample was possible, say "downstream count not available, estimate only" and cap severity at HIGH.
 
 **Checks:**
 - **Uncertified high-use datasources** — Not certified (`isCertified:eq:false`) but observed in at least the preset's threshold of workbooks (Light ≥8, Standard ≥5, Strict ≥3; the sample cap is 10).
@@ -104,16 +108,16 @@ Run only the patterns whose "From preset" tier is at or below the chosen preset 
 
 **What:** Content with structural characteristics that suggest performance problems.
 
-**Checks (require get-workbook enrichment for full accuracy):**
+**Checks (high usage as defined in SKILL.md; get-workbook confirms within the shared Phase 4 budget):**
 - **Over-sheeted workbooks** — Use `list-workbooks` filter `sheetCount:gt:[threshold]`; confirm the top candidates with get-workbook (values unverified).
-- **Large workbooks** — Use `list-workbooks` filter `size:gt:[N]` (units unconfirmed; check a result first), confirm top candidates with get-workbook.
-- **Live connections on high-traffic workbooks** — `list-workbooks`/`list-datasources` filter `hasExtracts:eq:false` + the workbook's views have high `totalViewCount`. Workbook-to-datasource linkage only comes from sampled get-workbook `upstreamDatasources`; without it, report as "linkage not checked".
+- **Large workbooks** — Use `list-workbooks` filter `size:gt:[N]` (unit rule: SKILL.md Phase 1), confirm top candidates with get-workbook.
+- **Live connections on high-traffic workbooks** — `list-workbooks`/`list-datasources` filter `hasExtracts:eq:false` + high usage. Workbook-to-datasource linkage only comes from sampled get-workbook `upstreamDatasources`; without it, report as "linkage not checked".
 
 **Severity:**
 - Over-sheeted + high usage: HIGH
 - Large workbook + high usage: HIGH
 - Over-sheeted + low usage: MEDIUM
-- Live connection + high traffic: MEDIUM (advisory)
+- Live connection + high usage: MEDIUM (advisory)
 
 ### Domain 7: Metadata Completeness
 
