@@ -25,7 +25,7 @@ Local preview is served under `/tableau-ai-utilities/` (the public GitHub Pages 
 - Download links on each skill page use this site's origin and base path
 - Plugins appear in the left nav only when `plugins/` contains a plugin
 
-Merging to `main` builds the site with live links and pushes the `gh-pages` branch, served at [tableau.github.io/tableau-ai-utilities](https://tableau.github.io/tableau-ai-utilities/).
+Merging to `main` builds the site with live links and, once the validate check passes, deploys it to GitHub Pages at [tableau.github.io/tableau-ai-utilities](https://tableau.github.io/tableau-ai-utilities/).
 
 ## Validate
 
