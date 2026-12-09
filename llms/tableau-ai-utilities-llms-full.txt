@@ -74,7 +74,9 @@ You can also add a **new** skill the same way: a new folder name, a `SKILL.md` w
 
 ## Contribute
 
-This catalog is the shared, public set. To add or change a skill here, open a pull request against `tableau-studio-skills/` or `tableau-mcp-skills/`.
+Contributing to this catalog is **internal only** for now. If you are a partner or external developer, submit your skill through Tableau Exchange instead. More ways to contribute will be added later.
+
+Internal contributors: to add or change a skill here, open a pull request against `tableau-studio-skills/` or `tableau-mcp-skills/`.
 
 Patterns that keep a skill reliable:
 
