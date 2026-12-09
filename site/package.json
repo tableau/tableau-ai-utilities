@@ -17,7 +17,6 @@
     "build": "docusaurus build",
     "build:prod": "node ../scripts/run-tsx.cjs ../scripts/build-prod.ts",
     "swizzle": "docusaurus swizzle",
-    "deploy": "docusaurus deploy",
     "clear": "docusaurus clear",
     "serve": "docusaurus serve",
     "write-translations": "docusaurus write-translations",

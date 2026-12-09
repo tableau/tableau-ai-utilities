@@ -1,29 +1,40 @@
 name: Deploy public site
 
-# Merging to main on github.com/tableau/tableau-ai-utilities builds the site
-# with live links and force-pushes the result to gh-pages. An admin still has
-# to set Pages to the gh-pages branch.
-# A private repository is served at the root of its *.pages.github.io host, so
-# that build uses base path /. Making the repository public rebuilds with
-# /tableau-ai-utilities/, which build:prod uses when GITHUB_BASE_PATH is unset.
+# Publishes the site to GitHub Pages after a merge to main, once the validate
+# workflow has passed on that merge commit. The site is uploaded as a Pages
+# artifact and deployed by GitHub Actions.
 on:
-  push:
+  workflow_run:
+    workflows: [validate]
+    types: [completed]
     branches: [main]
-  public:
+  # Manual redeploy of main from the Actions tab.
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: public-pages-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build-and-deploy:
-    if: github.repository == 'tableau/tableau-ai-utilities'
+  build:
+    # Official repo only (not in a fork), and only when validate succeeded
+    # on a push to main or on a manually triggered workflow
+    if: >-
+      github.repository == 'tableau/tableau-ai-utilities' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push'))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Build the exact commit validate checked.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - uses: actions/setup-node@v4
         with:
@@ -37,13 +48,21 @@ jobs:
 
       - name: Build site
         working-directory: site
-        env:
-          GITHUB_BASE_PATH: ${{ github.event_name != 'public' && github.event.repository.private && '/' || '' }}
         run: npm run build:prod
 
-      - name: Publish built output to gh-pages
-        working-directory: site
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PUBLISH_PAGES_TARGET: github
-        run: node ../scripts/run-tsx.cjs ../scripts/publish-gh-pages.ts
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site/build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

@@ -13,9 +13,7 @@ including its reserved comment line.
 
 ## Publishing
 
-- Merging to `main` runs [`.github/workflows/pages.yml`](./.github/workflows/pages.yml), which force-pushes public `gh-pages` with live Help links. While `tableau/tableau-ai-utilities` is private, that build uses base path `/` so the private Pages host can load it. A public repository keeps `/tableau-ai-utilities/`. Making the repository public runs the workflow again.
-
-[`scripts/publish-gh-pages.ts`](./scripts/publish-gh-pages.ts) copies the checkout's `CODEOWNERS` into the Pages tree. It requires the Open Source header.
+- Merging to `main` runs [`.github/workflows/validate.yml`](./.github/workflows/validate.yml). When it passes, [`.github/workflows/pages.yml`](./.github/workflows/pages.yml) builds the site with live Help links (`npm run build:prod`) and deploys it to GitHub Pages through GitHub Actions.
 
 ## Quality gates
 

@@ -45,7 +45,6 @@ const config: Config = {
 
   organizationName: githubOrg,
   projectName: githubProject,
-  deploymentBranch: 'gh-pages',
 
   onBrokenLinks: 'warn',
   onBrokenAnchors: 'throw',
