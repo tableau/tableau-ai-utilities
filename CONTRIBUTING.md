@@ -1,6 +1,8 @@
 # Contributing to Tableau AI Utilities
 
-Thanks for helping grow the catalog. There are three contribution flows, each
+Contributing to this catalog is **internal only** for now. Partners and external developers: please submit skills through Tableau Exchange instead. More ways to contribute will be added later.
+
+Internal contributors: thanks for helping grow the catalog. There are three contribution flows, each
 with its own issue template: **new skill**, **skill improvement**, and **bug**.
 
 ## Add or change a skill
