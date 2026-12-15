@@ -30,8 +30,8 @@ If any condition fails, use a relationship.
 Cardinality classification for a candidate key pair:
 
 - Compute `COUNTD(key) / COUNT(*)` on each table.
-- Ratio of 0.99 or higher → the side is "one" (each row has a unique key value).
-- Ratio below 0.99 → the side is "many" (keys repeat).
+- Ratio of exactly 1.00 (COUNTD equals COUNT) → the side is "one" (each row has a unique key value).
+- Ratio below 1.00 → the side is "many" (keys repeat). Even a 0.99 ratio means some keys repeat, and a join fans those rows.
 - Referential integrity is "Yes" only when every key value on the many side also appears on the one side in the sampled rows; any orphan key, or a sample below 1,000 rows, means "unknown".
 - Performance need is "Performance-critical" only when the user says so; otherwise "Standard".
 - Cardinality is the product: one-to-one, one-to-many, many-to-one, many-to-many.

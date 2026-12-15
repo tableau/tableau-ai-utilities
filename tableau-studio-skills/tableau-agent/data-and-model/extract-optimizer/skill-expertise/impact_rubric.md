@@ -15,7 +15,7 @@ Every recommendation cites a specific quantified impact. Hedging is banned by HC
 
 - Identify the intersection dimensions used on every sheet.
 - Sample `COUNTD` across those dimensions to estimate post-aggregation row count.
-- Impact: row-reduction ≈ `(post-aggregation-count / pre-aggregation-count)`.
+- Impact: row-reduction ≈ `1 - (post-aggregation-count / pre-aggregation-count)`.
 - Reporting: "Estimated row reduction ~89%: 300M rows → ~33M rows after aggregating on {Product Category, Region, Order Date}."
 
 ### D3 Hidden-Field Pruning
@@ -47,8 +47,8 @@ Every recommendation cites a specific quantified impact. Hedging is banned by HC
 ## Sample-Size Caveats
 
 - Estimates for D4 (filter-at-extract) depend on the sampled data. If the sample is representative, the estimate is close. On extract-configured sources with existing filters, the sample already reflects those filters.
-- Report the caveat if the sample size is smaller than a reasonable threshold (< 10,000 rows for large tables).
+- Report the caveat if the sample is smaller than 1,000 rows (the SKILL.md Sample-Size Reliability Threshold): flag the impact as unverified: sample size below reliable threshold (1,000 rows).
 
 ## Refuse to Ship Without Numbers
 
-If a finding cannot be quantified (e.g., because the tool surface fails or the sample returns zero rows), drop the finding rather than shipping it with hedged language.
+If a finding cannot be quantified (e.g., because the tool surface fails or the sample returns zero rows), never ship it with hedged language. List the dimension and extract under the report's Not Quantified section (reason, e.g. sampling insufficient) so the user knows it wasn't checked; never count it as clean.

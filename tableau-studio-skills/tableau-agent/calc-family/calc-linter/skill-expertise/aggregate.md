@@ -30,7 +30,7 @@ Aggregations at query time. R-AGG-01 requires every row-level field inside an ag
 
 ## Booleans in Aggregate Context
 
-Aggregating a Boolean: SUM converts TRUE to 1, FALSE to 0 (implicit numeric cast). Common pattern: `SUM(IF [Sales] > 500 THEN 1 ELSE 0 END)` counts orders above $500.
+Booleans are not implicitly cast: SUM([Bool Field]) is a calc error. Convert first with INT([Bool Field]) (TRUE = 1, FALSE = 0) or IIF([Bool Field], 1, 0). Common pattern: `SUM(IF [Sales] > 500 THEN 1 ELSE 0 END)` counts orders above $500.
 
 ## R-AGG-01 Wrapping Discipline
 

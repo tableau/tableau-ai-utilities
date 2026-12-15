@@ -71,7 +71,7 @@ Compared against snapshot from [snapshot date/time if available, otherwise "prio
 ### Summary Line (always present before detail)
 
 ```
-Summary: [N] datasource(s) changed, [N] worksheet(s) changed, [N] dashboard(s) changed, [N] field/calc changes across all datasources.
+Summary: [N] datasource(s) changed, [N] worksheet(s) changed, [N] dashboard(s) changed, [N] parameter/set changes, [N] field/calc changes across all datasources.
 ```
 
 ### Body (grouped by dimension, in this severity order)
@@ -93,7 +93,16 @@ Summary: [N] datasource(s) changed, [N] worksheet(s) changed, [N] dashboard(s) c
 ```
 - Worksheet added: "[Name]"
 - Worksheet removed: "[Name]"
-- [Inferred rename: "Old Name" → "New Name" — same shelf contents, name changed]
+- [Inferred rename: "Old Name" → "New Name" — same datasource and dashboard position, name changed]
+```
+
+**Parameters & Sets** (omit if not captured on both sides; then add one line: "Parameters and sets not compared: [not in the prior baseline / workbook XML not readable this run]"):
+```
+- Parameter added: "[Name]" ([dataType])
+- Parameter removed: "[Name]"
+- Parameter type change: "[Name]" — [prior dataType] → [current dataType]
+- Set added: "[Name]" (datasource "[Datasource]")
+- Set removed: "[Name]" (datasource "[Datasource]")
 ```
 
 **Fields & Calcs** (per datasource; see Formatting Rules below for the 50-99 / 100+ field-count bands):

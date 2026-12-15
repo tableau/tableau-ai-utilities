@@ -8,7 +8,18 @@ Six canonical fanning patterns with detection signature and recommended fix. Eve
 
 **Example.** Orders and Returns joined on Order ID. Orders has multiple rows per Order ID (line items). Returns has multiple rows per Order ID (partial returns). SUM([Sales]) from Orders doubles because each Orders row is repeated by the fanout.
 
-**Fix pattern.** LOD: `{FIXED [Order ID] : SUM([Sales])}`. Routes to `calc-writer` with pattern name `F1-fixed-lod-dedupe`.
+**Fix pattern.** Preferred: switch the pair to a relationship, which aggregates each table at its own grain. If the join must stay, dedupe at the fanned table's row grain: `{FIXED [Order ID], [Line ID] : MIN([Sales])}`, then SUM that field in the view (`[Line ID]` is whatever field makes an Orders row unique, such as Row ID). Do not use `{FIXED [Order ID] : SUM([Sales])}`: its inner SUM runs on the joined rows, so it is still inflated. If Orders has no row-unique field, recommend the relationship only. Routes to `calc-writer` with pattern name `F1-fixed-lod-dedupe`.
+
+**Worked example (pre-fix vs post-fix).** Order 1001 has two Orders lines (Sales 100 and 50, true total 150) and two Returns rows. The join produces four rows, each line repeated twice.
+
+| Calculation | Result for Order 1001 |
+|---|---|
+| `SUM([Sales])` on the join | 300 (doubled) |
+| `SUM({FIXED [Order ID] : SUM([Sales])})` | 300 (still doubled) |
+| `SUM({FIXED [Order ID], [Line ID] : MIN([Sales])})` | 150 (correct) |
+| `SUM([Sales])` with Orders related to Returns | 150 (correct) |
+
+Phase 7 uses 150 (the Orders-only total) as the expected value; a post-fix result within 0.5% of it passes.
 
 ## F2. Denominator inflation
 
@@ -51,7 +62,7 @@ Six canonical fanning patterns with detection signature and recommended fix. Eve
 
 **Signature.** A single table joined to itself (hierarchical parent-child, employee-manager). Aggregate measures on the parent side inflate by the child count.
 
-**Fix pattern.** Explicit `{FIXED [Parent ID] : SUM(measure)}` LOD. Routes to `calc-writer` with pattern name `F6-self-join-fixed`.
+**Fix pattern.** Dedupe the parent-side measure at the parent grain: `{FIXED [Parent ID] : MIN([parent measure])}`, then SUM that field in the view. Each parent row is repeated once per child, so MIN returns its value once. Do not use `{FIXED [Parent ID] : SUM([parent measure])}`: its inner SUM adds the repeated rows and stays inflated. Routes to `calc-writer` with pattern name `F6-self-join-fixed`.
 
 ## Detection Cadence
 

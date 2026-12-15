@@ -12,14 +12,16 @@ Every `format-drift-scanner` delivery follows this shape. Chat-first compact sum
 
 ```markdown
 **Format Drift Scanner: {workbook_name}**
-Placements: {N} measures · {N} dates · {N} text objects · Verdict: {Ready with warnings | Ready to publish | Blocking issues surface}
+Placements: {N} measures · {N} dates · {N} text objects · Verdict: {Ready to publish | Ready with warnings | Partial}
 
-Findings: {N} Blocking · {N} Warning · {N} Info{ · {N} Unscanned if > 0}
+Findings: {N} Warning · {N} Info{ · {N} Unscanned if > 0}
 
 Top items:
 1. **[F-{RULE-ID}]** {finding_summary} → {short Desktop fix}
 2. **[F-{RULE-ID}]** {finding_summary} → {short Desktop fix}
 3. **[F-{RULE-ID}]** {finding_summary} → {short Desktop fix}
+
+Standardize to: {measure} `{baseline}` · {measure} `{baseline}` · {measure} `{baseline}`{ · +N more in the full report}
 
 Next: {one-line next step}
 
@@ -28,10 +30,11 @@ Want the full report? I can save it to your Downloads folder as `.md` (default) 
 
 **Compact summary rules.**
 
-- 8-line ceiling in chat before the offer line.
-- Verdict is exactly one of `Ready to publish`, `Ready with warnings`, `Blocking issues surface`.
-- Top items ordered Blocking first, then Warning, then Info.
-- If total findings is zero, render "Findings: 0 · Ready to publish" and skip the Top items block.
+- 9-line ceiling in chat before the offer line. When the workbook has data apps, one extra line after the Findings line is allowed: the Data apps line from `data_apps.md` (What to tell the user).
+- Verdict is exactly one of `Ready to publish`, `Ready with warnings`, `Partial` (logic below).
+- Top items ordered Warning first, then Info; within a severity, by rule ID, then in the Phase 1 reading order.
+- Standardize to: one entry per measure, font category or date field that has a finding, showing its baseline (HC#11: user-named, else most frequent explicit format), in the same order as the Top items; up to 3, then `+N more in the full report`. Omit the line when there are no findings.
+- If total findings is zero, render "Findings: 0 · Ready to publish" (or "Findings: 0 · Partial" if anything was unscanned) and skip the Top items and Standardize to lines.
 - Unscanned count appears in the counts line only when > 0.
 - Offer line is exactly: `` Want the full report? I can save it to your Downloads folder as `.md` (default) or `.txt`. Say the word. ``
 
@@ -44,23 +47,22 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 **Placements audited:** {N} measure placements · {N} date pills · {N} text objects
 **Data sources:** {ds_names_list}
-**Verdict:** {Ready to publish | Ready with warnings | Blocking issues surface}
+**Verdict:** {Ready to publish | Ready with warnings | Partial}
 **Report generated:** {ISO-8601 timestamp}
 
 ## Findings by Severity
 
-### Blocking ({N})
+### Warning ({N})
 - **[F-{RULE-ID}]** {finding_summary}
   - **Scope:** {within_ds ds_name | cross_ds | workbook}
   - **Element:** {field_name or element_category}
   - **Differing format strings:** {baseline} vs {alternates_list}
+  - **Standardize to:** `{baseline}` ({user_named | most_frequent | tie_reading_order})
   - **Fix in Desktop:** {desktop_fix_instruction}
-
-### Warning ({N})
-{Same shape as Blocking. Empty section renders as _None._}
+{Empty section renders as _None._}
 
 ### Info ({N})
-{Same shape. Empty renders as _None._}
+{Same shape as Warning. Empty renders as _None._}
 
 ## Findings by Drift Type
 
@@ -76,15 +78,15 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 ## Baselines Per Drift Type Per DS
 
-{Rendered as a list. Baselines are the first-seen format string per HC#11.}
+{Rendered as a list. Baselines are chosen per HC#11 (user-named standard, else most frequent explicit format, ties by reading order); the rule used is shown.}
 
-- **{drift_type}** for **{field_name}** in **{ds_name}**: `{baseline_format_string}`
+- **{drift_type}** for **{field_name}**{ at {date_level}} in **{ds_name}**: `{baseline_format_string}` ({baseline_rule})
 
 ## Unscanned Placements ({N})
 
 {Rendered only if count > 0. Otherwise omit this section.}
 
-- **{element_type}** on **{worksheet_name}** — `reason: {tool_failure | user_skip | fallback_unavailable}`
+- **{element_type}** on **{worksheet_name}** — `reason: {tool_failure | user_skip | fallback_unavailable | unparsed_format}`{ · raw value `{raw_value}` when unparsed}
   - **Notes:** {short_string}
 
 ## Next Steps
@@ -94,15 +96,17 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 ## Section Rendering Rules (Mode B, Full File Only)
 
-**Header line.** Always `# Format Drift Scanner: {workbook_name}`. Placements audited, data sources, verdict, and timestamp on the four lines under the header.
+**Header line.** Always `# Format Drift Scanner: {workbook_name}`. Placements audited, data sources, verdict, and timestamp on the four lines under the header, plus a `**Data apps:**` line only when data apps or extensions were found (`data_apps.md`).
 
-**Verdict logic:**
+**Verdict logic (first match wins):**
 
-- `Blocking issues surface` if `blocking > 0`.
-- `Ready with warnings` if `blocking == 0 AND (warning > 0 OR info > 0)`.
-- `Ready to publish` if `blocking == 0 AND warning == 0 AND info == 0`.
+- `Partial` if any placement is in `unscanned_placements` (any reason, including `unparsed_format`), any drift type was skipped (HC#5, HC#9), or any sheet is "content not readable" (`data_apps.md`). A partial run never gets `Ready to publish`. Rules not applicable to data app sheets don't make a run Partial.
+- `Ready with warnings` if `warning > 0 OR info > 0`.
+- `Ready to publish` if `warning == 0 AND info == 0` and nothing was unscanned or skipped.
 
-**Severity sections.** Always render Blocking, Warning, Info in that order. Empty sections render as `_None._`. Never omit; empty is a signal of a clean check.
+No catalog rule produces Blocking, so there is no Blocking section or verdict.
+
+**Severity sections.** Always render Warning, then Info. Empty sections render as `_None._`. Never omit; empty is a signal of a clean check.
 
 **Findings by Drift Type table.** Always renders. Zeros are legitimate values; do not omit rows.
 
@@ -110,11 +114,11 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 **Unscanned Placements section.** Only renders when count > 0. Omit entirely when count is zero.
 
-**Next Steps line.** Concrete pointer: "Publish-readiness handoff emitted" if clean, or "Fix Blocking Currency drift first, then re-run" if issues surface. Never generic advice.
+**Next Steps line.** Concrete pointer: "Publish-readiness handoff emitted" if clean, or "Fix the Warning-tier Currency drift first, then re-run" if issues surface, or "Re-run once the unscanned sheets open" if Partial. Never generic advice.
 
 ## Overflow Handling
 
-- **20+ findings.** Group Info findings under a `<details>` block after the first 5 per drift type. Blocking and Warning always fully rendered.
+- **20+ findings.** Group Info findings under a `<details>` block after the first 5 per drift type. Warning findings always fully rendered.
 - **Multiple DSes.** Order findings by DS name alphabetically for stable diffs across runs.
 - **Very wide workbook (100+ placements).** Add a per-worksheet appendix at the end of Mode B if any single worksheet has 10+ placements audited.
 
@@ -138,4 +142,4 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 ## Refuse to Fabricate
 
-Never render a finding without a rule-cited baseline and at least one differing format string. Never invent a drift rule ID. Never render a Blocking finding without confirming the drift is within a single DS (cross-DS is Info-by-default per HC#12). Empty sections are signals of a clean workbook, not gaps to paper over.
+Never render a finding without a rule-cited baseline and at least one differing format string. Never invent a drift rule ID. Never render a Blocking severity (no catalog rule produces it); apply HC#12 to every cross-DS finding. Empty sections are signals of a clean workbook, not gaps to paper over.

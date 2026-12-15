@@ -49,9 +49,9 @@ Define on first use for Business sponsor, Operational, and Cross-functional audi
 | Analyst term | Plain |
 |---|---|
 | LOD / level of detail | custom aggregation |
-| INCLUDE LOD | row-level calculation |
-| FIXED LOD | preset grouping |
-| EXCLUDE LOD | ignores filter |
+| INCLUDE LOD | calculated at a finer level, then rolled up |
+| FIXED LOD | calculated at a set level regardless of the view |
+| EXCLUDE LOD | total that ignores one breakdown |
 | table calc | running calculation |
 | context filter | priority filter |
 | extract | saved data snapshot |
@@ -70,7 +70,7 @@ Define on first use for Business sponsor, Operational, and Cross-functional audi
 
 | Analyst term | C-suite / Sponsor | External |
 |---|---|---|
-| p-value | statistical confidence | significance level |
+| p-value | how likely a pattern this strong is to appear by chance alone | how likely this pattern is to show up by chance alone |
 | r-squared | fit of the model | how well the pattern explains the data |
 | standard deviation | typical variation | spread of values |
 | outlier | unusual value | value that stands out |

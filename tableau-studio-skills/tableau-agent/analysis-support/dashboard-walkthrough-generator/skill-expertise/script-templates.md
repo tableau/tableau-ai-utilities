@@ -1,6 +1,6 @@
 # Script Templates
 
-Narration scaffolding for walkthrough output. The skill composes final text by filling these templates with dashboard-specific content read from `get-xml` (`kind: dashboard`).
+Narration scaffolding for walkthrough output. The skill composes final text by filling these templates with dashboard-specific content read from `get-xml` (`kind: dashboard`) (zones, order, dashboard title, text zones, filter cards) and `get-xml` (`kind: worksheet`) (each sheet's title, caption, tooltip and filters).
 
 ## 30-second elevator opener
 
@@ -89,6 +89,8 @@ When the author accepts file save:
 1. [Sheet 1 name] - [structural statement] - [pause note]
 2. [Sheet 2 name] - [structural statement] - [pause note]
 ...
+[9-19 sheets: "N. Cluster: [cluster name] ([sheet a], [sheet b], [sheet c]) - [one structural beat] - [pause note]"]
+[20+ sheets: "Covers 7 of [N] sheets. Not shown: [list]."]
 
 ## Speaker notes
 ### [Sheet 1 name]

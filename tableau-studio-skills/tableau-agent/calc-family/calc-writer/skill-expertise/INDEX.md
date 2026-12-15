@@ -1,6 +1,6 @@
 # Function Library Index (Locked)
 
-~150 Tableau Studio functions across 8 categories. HC#2 discipline: signatures looked up here, never guessed. Version-gated status called out inline.
+~150 Tableau Studio functions across 9 categories. HC#2 discipline: signatures looked up here, never guessed. Version-gated status called out inline.
 
 ## Categories
 
@@ -19,8 +19,6 @@ Each function group has its own file. INDEX lists which function belongs where.
 | Type Conversion | `type_conversion.md` | ~10 |
 
 ## Version-Gated Functions
-
-:
 
 | Function | Category | Minimum Desktop Version |
 |---|---|---|
@@ -42,7 +40,7 @@ Each function group has its own file. INDEX lists which function belongs where.
 
 ## Common Row-Level Functions (Number)
 
-`ABS, CEILING, DIV, EXP, FLOOR, LN, LOG, MAX, MIN, PI, POWER, RADIANS, ROUND, SIGN, SIN, SQRT, SQUARE, TAN, ZN, IIF, IIFNULL`
+`ABS, CEILING, DIV, EXP, FLOOR, LN, LOG, MAX, MIN, PI, POWER, RADIANS, ROUND, SIGN, SIN, SQRT, SQUARE, TAN, ZN, IIF`
 
 ## Common Aggregate Functions
 
@@ -58,7 +56,7 @@ Each function group has its own file. INDEX lists which function belongs where.
 
 ## Common Logical Functions
 
-`IF ... THEN ... ELSEIF ... ELSE ... END, CASE ... WHEN ... THEN ... ELSE ... END, IFNULL, ISNULL, IIF, AND, OR, NOT, IN, USERNAME, USEREMAIL, ISUSERADMIN, ISFULLNAME`
+`IF ... THEN ... ELSEIF ... ELSE ... END, CASE ... WHEN ... THEN ... ELSE ... END, IFNULL, ISNULL, IIF, AND, OR, NOT, IN, USERNAME, USEREMAIL, ISFULLNAME`
 
 ## Common Table Calcs
 
@@ -76,10 +74,10 @@ Each function group has its own file. INDEX lists which function belongs where.
 
 ## Type Conversion
 
-`INT, FLOAT, STR, DATE, DATETIME, BOOL`
+`INT, FLOAT, STR, DATE, DATETIME`
 
 ## Refuse to Fabricate
 
-If the user's ask requires a function not listed above, refuse the write per HC#2. Never invent a signature.
+If a function is not listed above, never invent its signature or behavior. Skills that write calcs refuse the write under their signature-lookup rule; read-only skills (calc-inventory) catalog the calc as found and note that the function is not in the library.
 
 For the full signature, return type, and LOD/TC eligibility of each function, see the category-specific `.md` files in this folder. Every entry cites help.tableau.com as source of truth.

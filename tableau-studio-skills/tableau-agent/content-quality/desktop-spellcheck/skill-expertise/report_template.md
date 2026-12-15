@@ -16,6 +16,8 @@ Scanned: <YYYY-MM-DD HH:MM>
 Categories included: <comma-separated list from Step 1 scope confirmation>
 Allow-list: <path>, <N> terms loaded
 Dictionary: <en-US | fallback built-in word list>
+Reused from this session: <sheet inventory | caption audit results>   (include this line only when something was reused; omit it otherwise)
+Data apps: <N (from the workbook's extension list) | N possible (from sheet contents) | could not be confirmed>   (include this line only when data apps or extensions were found, or detection couldn't confirm; omit it otherwise)
 
 Findings summary:
 - Critical: <N>
@@ -66,6 +68,8 @@ Always present, even if empty. If any sheet could not be read after both Tier 1 
 
 - <Sheet name>: <reason, e.g., "get-xml (kind=worksheet) failed and no .twb path provided">
 ```
+
+Data apps and extensions also get a line here, using the wording in `skill-expertise/data_apps.md` (What to tell the user), for example `- Text inside data app "<sheet>": not scanned (it lives in the app, not the workbook). Title and caption scanned.` These lines are not applicable by design and don't change the Sheets scanned count. A "content not readable" line also leaves the count alone, but it is a real gap.
 
 If empty:
 

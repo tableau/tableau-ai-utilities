@@ -16,11 +16,12 @@ Nine locked error patterns. Every diagnosis cites the specific pattern ID. HC#2 
 **Fix approach:**
 - Wrap nullable operands: `ZN([field])` for numeric zero fallback, `IFNULL([field], fallback)` for explicit fallback.
 - Add explicit ISNULL fallback: `IF ISNULL([field]) THEN 'default' ELSE [field] END`.
-- For divide-by-zero: `IF SUM([denom]) = 0 THEN NULL ELSE SUM([num]) / SUM([denom]) END`.
+- For divide-by-zero: guard with the value the user expects, e.g. `IF SUM([denom]) = 0 THEN 0 ELSE SUM([num]) / SUM([denom]) END`. A guard that returns NULL changes nothing; if NULL is the expected answer for those rows, the calc is not broken.
 
 **Worked example:**
-- Broken: `SUM([Profit]) / SUM([Sales])` (returns NULL for any Category with $0 Sales)
-- Fixed: `IF SUM([Sales]) = 0 THEN NULL ELSE SUM([Profit]) / SUM([Sales]) END`
+- Broken: `[Sales] - [Discount Amount]` (returns NULL on every row where `[Discount Amount]` is NULL, so those orders drop out of the total)
+- Fixed: `[Sales] - ZN([Discount Amount])` (a missing discount counts as 0, so every row returns a value)
+- Divide-by-zero variant: `SUM([Profit]) / SUM([Sales])` returns NULL for a Category with $0 Sales; if the user expects 0 there, the fix is `IF SUM([Sales]) = 0 THEN 0 ELSE SUM([Profit]) / SUM([Sales]) END`.
 
 **V-gate rules that catch this:** R-NULL-01.
 
@@ -33,7 +34,6 @@ Nine locked error patterns. Every diagnosis cites the specific pattern ID. HC#2 
 - Unmatched brackets, braces, or quotes.
 - Wrong function name (e.g., `DATE_DIFF` instead of `DATEDIFF`).
 - Missing colon in LOD (`{FIXED [dim] SUM(...)}` without `:`).
-- Case-sensitivity error on function name.
 
 **Fix approach:**
 - Look up correct signature in `skill-expertise/INDEX.md` (HC#2).
@@ -60,7 +60,7 @@ Nine locked error patterns. Every diagnosis cites the specific pattern ID. HC#2 
 - For Boolean→Number: `IF [BoolCalc] THEN 1 ELSE 0 END`.
 
 **Worked example:**
-- Broken: `[Order ID] + 1` where `[Order ID]` is stored as String (fails or returns unexpected concatenation)
+- Broken: `[Order ID] + 1` where `[Order ID]` is stored as String (Tableau raises a type error: it cannot add a string and an integer, and it does not concatenate them)
 - Fixed: `INT([Order ID]) + 1` (or refuse if `[Order ID]` contains non-numeric characters — ask the user to confirm intent)
 
 **V-gate rules that catch this:** R-TYPE-02, R-BOOL-01.
@@ -99,7 +99,7 @@ Nine locked error patterns. Every diagnosis cites the specific pattern ID. HC#2 
 **Fix approach:**
 - Adjust dimension list to match the intended grain.
 - Switch LOD type per intent (FIXED for grain-independent; INCLUDE for finer grain than view; EXCLUDE for coarser).
-- Promote a filter to context if a FIXED LOD needs to respect it.
+- Promote a filter to context if a FIXED LOD needs to respect it. Worksheet Builder can apply the promotion through the worksheet XML and confirm it with a read-back; otherwise right-click the filter → Add to Context.
 - Flatten nested LODs if possible; document rationale if not (R-LOD-02).
 
 **Worked example:**
@@ -162,7 +162,7 @@ Nine locked error patterns. Every diagnosis cites the specific pattern ID. HC#2 
 
 **Worked example:**
 - Broken: `SUM([Sales])` on a view with Orders many-to-many joined to Returns via `[Order ID]`, sales inflated 3x
-- Fixed (calc-side): `{FIXED [Order ID] : SUM([Sales])}` — but only after confirming the join itself is intentional; if not, route to `join-and-relationship-advisor` first per HC#10
+- Fixed (calc-side): `SUM({FIXED [Row ID] : MIN([Sales])})`, where `[Row ID]` uniquely identifies an Orders row: each line's Sales is taken once at the grain the join repeated, then summed. Only after confirming the join itself is intentional; if not, route to `join-and-relationship-advisor` first per HC#10. (`{FIXED [Order ID] : SUM([Sales])}` does not dedupe; it still adds every repeated row.)
 
 **V-gate rules that catch this:** R-LOD-03 (filter-order + LOD context).
 
@@ -184,6 +184,25 @@ Nine locked error patterns. Every diagnosis cites the specific pattern ID. HC#2 
 - Fixed: no calc fix proposed; diagnosis reports "Calc A → Calc B → Calc A" and asks the user which should be the non-referential root
 
 **V-gate rules that catch this:** reference graph check in Phase 1.
+
+## Domain-Accuracy Assertions (Locked, Debugger-Specific)
+
+Every diagnosis leverages these locked Tableau-specific behaviors. Cited from `help.tableau.com`; each rule maps to a specific error pattern. (Moved here from SKILL.md; SKILL.md points to this section.)
+
+- **NULL propagation semantics** (E-NULL diagnosis): any arithmetic operation with a NULL operand returns NULL. Comparison with NULL (e.g., `[Field] = NULL`) is itself NULL, not TRUE or FALSE. Use `ISNULL([Field])` for NULL checks.
+- **Divide-by-zero returns NULL, not error** (E-NULL): `SUM([Numer]) / SUM([Denom])` where SUM([Denom])=0 returns NULL silently. A guard that returns NULL (`IF SUM([Denom]) = 0 THEN NULL ELSE ... END`) makes the intent explicit but changes no value; the fix is a guard that returns the value the user expects, e.g. `IF SUM([Denom]) = 0 THEN 0 ELSE SUM([Numer]) / SUM([Denom]) END`. If NULL is the right answer for those rows, the calc is not broken: say so.
+- **ATTR failure modes** (E-AGG, R-AGG-02): `NOT ATTR([BoolField])` returns NULL when values are mixed within the group. `ISNULL(ATTR([DimField]))` returns TRUE both for genuinely-NULL and mixed-value groups. Prefer MIN/MAX for stable-scalar semantics. Locked decision rule (see E-AGG above): ATTR stays only when diagnosis confirms mixed-value groups genuinely exist AND the calc's semantics require a NULL-on-disagreement signal; otherwise rewrite to MIN/MAX. A reported NULL is itself evidence the rewrite condition is not met.
+- **LOD order of operations** (E-LOD, R-LOD-03): FIXED executes before dimension filters; INCLUDE/EXCLUDE execute after. Context filters promote a dimension filter to run before FIXED. This is a common cause of the calc looks fine but returns unexpected values when I filter E-LOD diagnoses.
+- **DATEPARSE case sensitivity** (E-SYNTAX): Java SimpleDateFormat requires capital `MM` for month; lowercase `mm` is minutes. Excel-style `'yyyy-mm-dd'` misparses in Tableau. This is a common E-SYNTAX root cause.
+- **Boolean-as-Integer aggregation** (E-TYPE): Tableau does not cast a Boolean inside SUM: `SUM([Bool Field])` is a calc error. Convert first with `INT([Bool Field])` (TRUE = 1, FALSE = 0) or `IIF([Bool Field], 1, 0)`. `SUM(IF ... THEN 1 ELSE 0 END)` and `SUM(IF ... THEN 1 END)` are both valid counting patterns because they return integers. Diagnose E-TYPE only when the outer context expects a different type than what the calc returns.
+- **INT truncates, does not round** (E-TYPE): `INT(2.7) = 2`, not 3. Use ROUND if rounding is intended.
+- **COUNT vs. COUNTD NULL handling** (E-NULL context): both ignore NULL by default. If NULLs should count, wrap with IFNULL or count a Boolean flag.
+- **Table-calc partitioning defaults** (E-LOD adjacent): default partitioning is by every dimension in the view; explicit compute using / along required for reproducibility. calc-debugger fixes to table calcs must document partitioning intent in `notes` per R-TC-01.
+- **Fanning on many-to-many joins** (E-GRAIN): SUM/AVG on shelf-placed measures doubles when Orders is joined many-to-many to Returns via Order ID. Root cause is model; the calc-side fix, after `join-and-relationship-advisor` confirms the relationship is correct, fixes the repeated value at the grain of the table that was repeated, e.g. `SUM({FIXED [Row ID] : MIN([Sales])})` where `[Row ID]` uniquely identifies an Orders row. `{FIXED [Order ID] : SUM([Sales])}` does not dedupe: it still adds every repeated row.
+- **Fresh-parameter resolution failure** (E-PARAM adjacent): author-calc may fail to resolve a freshly-created parameter by bare name until Desktop's Data pane refreshes (platform gap). One retry after refresh; refuse if still failing.
+- **Version-gated functions** (E-SYNTAX adjacent): MAKEPOINT 2019.2+, MAKELINE 2019.2+, DISTANCE 2019.2+, INTERSECTS 2019.2+, AREA 2020.4+, LENGTH 2020.4+, CENTROID 2022.4+, BUFFER 2024.1+, USEREMAIL 2023.3+. Older Desktop versions may reject these with a function not recognized error that classifies as E-SYNTAX.
+
+Any diagnosis that violates one of these assertions gets caught by the corresponding V-gate rule or is explicitly cited in the handoff `notes`.
 
 ## Detection Order
 

@@ -1,6 +1,6 @@
-# Validation Gate (Read-Only, 3 Checks)
+# Validation Gate (Read-Only, 4 Checks)
 
-Every report passes all 3 checks before delivery. Any failure blocks delivery per HC#8. Fail-open is NOT applied since the skill is read-only.
+Every report passes all 4 checks before delivery. Any failure blocks delivery per HC#8. Fail-open is NOT applied since the skill is read-only.
 
 ## V1: Format-String Completeness
 
@@ -24,7 +24,7 @@ Every report passes all 3 checks before delivery. Any failure blocks delivery pe
 1. Every finding has a `rule_id` from the locked 7-drift catalog.
 2. Every finding has a `differing_format_strings` list with at least 2 entries.
 3. Every finding cites the specific worksheets or elements where the drift occurred.
-4. Cross-DS Info-by-default rule is applied correctly per HC#12.
+4. Cross-DS rule is applied correctly per HC#12 (Info with rationale text, Warning without).
 
 **Fail action.** Re-run the drift detection against the baseline. If a second run still fails, refuse delivery per HC#8.
 
@@ -41,11 +41,24 @@ Every report passes all 3 checks before delivery. Any failure blocks delivery pe
 
 **Fail action.** Identify the missing field, populate with the correct value or sentinel, and re-run V3. If a second run still fails, refuse delivery per HC#8.
 
+## V4: Explicit Override and Counts
+
+**Check:** findings rest on authored choices and the counts add up.
+
+**Verification steps:**
+
+1. Every finding's `differing_format_strings` includes at least one explicit override (a `text-format` style-rule entry), not only `inherited_default` values, per the inherited-vs-explicit rule in `drift_catalog.md`. A finding made only of inherited defaults is dropped.
+2. The sum of `findings_by_drift_type` equals the number of entries in `findings`.
+3. The sum of `findings_count_by_severity` equals the number of entries in `findings`.
+
+**Fail action.** Drop or correct the offending findings and recount. If a second run still fails, refuse delivery per HC#8.
+
 ## Gate Execution Order
 
 1. V1 (format-string completeness) first. Cheapest to run; catches most failures.
 2. V2 (drift-catalog match) next. Validates the drift-detection logic ran correctly.
-3. V3 (handoff completeness) last. Depends on V1 and V2 to have complete data.
+3. V4 (explicit override and counts) next, so V3 checks final counts.
+4. V3 (handoff completeness) last. Depends on V1, V2 and V4 to have complete data.
 
 ## What V-Gate Does NOT Check
 
@@ -55,4 +68,4 @@ Every report passes all 3 checks before delivery. Any failure blocks delivery pe
 
 ## Refuse to Fabricate
 
-If the V-gate cannot pass after one retry, refuse delivery and diagnose. Never fake a V-gate pass. Never invent a baseline format string; use the first-seen format string per HC#11.
+If the V-gate cannot pass after one retry, refuse delivery and diagnose. Never fake a V-gate pass. Never invent a baseline format string; choose it per HC#11 (user-named standard, else most frequent explicit format, ties by reading order).

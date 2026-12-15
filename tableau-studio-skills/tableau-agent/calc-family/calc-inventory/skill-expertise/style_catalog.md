@@ -24,7 +24,7 @@ Severity tiers:
 
 ### S-NAME-02 — Title Case, no whitespace issues
 
-**Rule:** Calc names use Title Case with single spaces between words. No leading/trailing whitespace. No double spaces.
+**Rule:** Calc names use Title Case with single spaces between words. No leading/trailing whitespace. No double spaces. Acronyms on the allow-list (ID, KPI, YoY, YTD) keep their casing and do not violate Title Case.
 
 **Rationale:** Consistent capitalization improves scanability. Whitespace issues cause resolution errors.
 
@@ -108,7 +108,7 @@ Severity tiers:
 
 ### S-COMMENT-02 — Magic numbers explained
 
-**Rule:** Non-obvious literal values (business thresholds, magic numbers) have inline explanatory comments.
+**Rule:** Any numeric literal other than 0, 1, -1 or 100 has a trailing `//` comment on the same line.
 
 **Rationale:** A bare `500` in a threshold check is opaque; `500 // free-shipping threshold` is self-documenting.
 
@@ -166,7 +166,7 @@ Every rule is reportable. Rewritability varies:
 | S-COMMENT-01, S-COMMENT-02 | Yes | No (comment only) |
 | S-FORMAT-01, S-FORMAT-02, S-FORMAT-03 | Yes | Yes (whitespace only) |
 
-Rewrites that touch the formula body still require R-EQUIV-01 verification per HC#8. Rewrites that only add comments or rename the calc are still verified as a belt-and-braces defense against accidental formula corruption.
+Rewrites that touch the formula body still require R-EQUIV-01 verification per HC#8. Name-only and comment-only rewrites pass R-EQUIV-01 by text comparison instead of a scratch-sheet build: read the authored calc back with `list-available-fields`, remove `//` comments and collapse whitespace outside string literals in both formulas, and pass only if they are identical. Any difference falls back to the scratch-sheet check.
 
 ## Refuse to Fabricate
 

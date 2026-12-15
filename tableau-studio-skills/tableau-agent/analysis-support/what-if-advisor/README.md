@@ -1,6 +1,6 @@
 # Tableau What-If Advisor
 
-A read-only advisory skill that reads your what-if question, maps it to a locked 6-mechanism catalog of non-parameter approaches (W1 reference line, W2 reference band, W3 trend line extension, W4 set-based scenario, W5 dual-axis overlay, W6 scenario calc), and emits numbered Desktop steps. Explicitly works around the Studio parameter-authoring weakness by routing to mechanisms the platform does support. Fills the gap between viz-planner (full dashboard design) and calc-writer (writing the calc itself) by owning the "which mechanism fits this what-if" problem neither covers.
+A read-only advisory skill that reads your what-if question, maps it to a locked 6-mechanism catalog of non-parameter approaches (W1 reference line, W2 reference band, W3 trend line extension, W4 set-based scenario, W5 dual-axis overlay, W6 scenario calc), and emits numbered Desktop steps. Keeps to mechanisms that need no new parameter; a question that truly needs one gets the parameter route as an option. Fills the gap between viz-planner (full dashboard design) and calc-writer (writing the calc itself) by owning the "which mechanism fits this what-if" problem neither covers.
 
 **Example:** "Project this sales trend out 6 months."
 
@@ -27,7 +27,8 @@ Pairs with calc-writer (W6 scenario calc authoring), calc-debugger (W6 debugging
 - Not for debugging an existing calc (use calc-debugger)
 - Not for optimizing calc performance (use calc-optimizer)
 - Not for full dashboard redesign around the what-if (use viz-planner)
-- Not for parameter authoring (platform-weak in Studio; the skill routes to a manual Desktop parameter path with the agent-reliability caveat)
+- Not for parameter authoring (the skill offers the parameter route as an option: manual Desktop steps, or the built-in authoring skill, which can create a parameter but cannot change its value afterward)
+- Not for plain calc requests with no hypothetical (use calc-writer), or for adding Tableau's Forecast on its own (add it from the Analytics pane)
 - Not for Monte Carlo simulation (recommends external modeling in R/Python/Excel; offers W6 midpoint as partial answer)
 - Not for predictive modeling with confidence intervals (points to Tableau's Forecast feature on the Analytics pane)
 - Not for authoring or editing anything in Desktop (this skill is read-only advisory)
@@ -53,16 +54,16 @@ Pairs with calc-writer (W6 scenario calc authoring), calc-debugger (W6 debugging
 
 - **W1 Reference line.** Static value drawn as a line on a continuous axis. For "target line," "break-even," "last-year baseline." Caveat: visual overlay, does not alter the data.
 - **W2 Reference band.** Range drawn as a shaded band. For "acceptable zone," "quartile range," "forecast corridor." Caveat: visual overlay, does not validate the range.
-- **W3 Trend line extension.** Linear or non-linear trend projection via Analytics pane. For "where will this be in 6 months at current rate." Always flagged as projection, not prediction (HC-6).
-- **W4 Set-based scenario.** Membership comparison via sets with a shifted-measure calc. For "customers who would move into the top-N if their revenue grew 10%." Caveat: membership comparison, not causation.
-- **W5 Dual-axis overlay.** Actual vs. hypothetical as two measures on the same chart with Synchronize Axis. For "actual revenue vs. revenue if we hit target." Caveat: overlay, does not blend.
+- **W3 Trend line extension.** Linear or non-linear trend line via the Analytics pane. Tableau draws it only across dates that have data, so a drawn forward projection uses Forecast. For "where will this be in 6 months at current rate." Always flagged as projection, not prediction (HC-6).
+- **W4 Set-based scenario.** Membership comparison via sets with a shifted-measure condition. For "customers who would cross $1M if their revenue grew 10%." A uniform shift never changes a Top-N ranking, so W4 compares against a fixed cutoff or shifts only a subset. Caveat: membership comparison, not causation.
+- **W5 Dual-axis overlay.** Actual vs. hypothetical as two measures on the same shelf, combined with Dual Axis and Synchronize Axis. For "actual revenue vs. revenue if we hit target." Caveat: overlay, does not blend.
 - **W6 Scenario calc.** Fixed-value calc field encoding a one-off hypothetical. For "revenue if every customer spent 20% more." Handed off to calc-writer with seed values; falls back to manual-paste formula template. Caveat: static field, must be hand-updated.
 
 Full catalog with per-mechanism Desktop step blocks and example questions in `skill-expertise/mechanism-catalog.md`.
 
 ## The 9 classification rules
 
-Applied in order; first match wins:
+Every matching rule is collected; one match is used directly, and two or more get one locked clarifying question (the "if" plus formula-shape signal for rule 6 counts only when nothing else matches):
 
 1. Single-value reference ("line," "target," "break-even") → **W1**
 2. Range reference ("band," "range," "zone," "corridor") → **W2**
@@ -70,7 +71,7 @@ Applied in order; first match wins:
 4. Membership-shift ("who would move into," "top-N if") → **W4**
 5. Side-by-side overlay ("overlay," "actual vs.," "side by side") → **W5**
 6. Baked-in hypothetical as a reusable field ("a calc for," "a measure that") → **W6**
-7. Parameter-authoring-required ("slider," "let the user pick") → honest-limitation path with manual Desktop parameter steps
+7. Parameter-authoring-required ("slider," "let the user pick") → parameter route offered as an option (manual Desktop steps or the built-in authoring skill)
 8. Monte Carlo or probabilistic ("simulate," "distribution of outcomes") → out of scope; offers external modeling + W6 midpoint fallback
 9. Causality or prediction ("predict with 95% confidence") → out of scope; points to Tableau's Forecast feature
 
@@ -84,9 +85,9 @@ Full classification rules with example questions and ambiguity handling in `skil
 
 ```
 What-if question confirmed: "project this sales trend out 6 months."
-Target sheet: Monthly Sales Trend (active). Prerequisites verified
-via get-xml (kind=worksheet): continuous MONTH(Order Date) on Columns,
-SUM(Sales) on Rows. Time dimension on Columns confirmed.
+Target sheet: Monthly Sales Trend (active). Prerequisites checked on
+the sheet: continuous MONTH(Order Date) on Columns, SUM(Sales) on
+Rows. Time dimension on Columns confirmed.
 
 Classification: W3 trend line extension (projection, not prediction).
 
@@ -96,14 +97,16 @@ not a hypothetical-value overlay.
 
 Desktop steps.
 1. Click the Analytics pane.
-2. Drag Trend Line onto the viz. Choose Linear.
-3. Right-click the X-axis, Edit Axis. Set Range to Fixed and extend
-   the "to" value 6 months past the last data point.
-4. Add an annotation at the extended point naming the projected
-   value and the method ("Linear projection, +6 months").
+2. Drag Trend Line onto the viz. Choose Linear. Hover it to read the
+   slope; it is drawn only across months that have data.
+3. To draw the next 6 months, drag Forecast onto the viz, then
+   right-click the viz, Forecast, Forecast Options, and set Forecast
+   Length to exactly 6 months.
+4. Add an annotation at the last forecast point naming the projected
+   value and the method ("Forecast, +6 months").
 
 Caveats.
-This is a projection, not a prediction (HC-6). It extends the current
+This is a projection, not a prediction. It extends the current
 slope assuming no conditions change. Seasonality, promotions, and
 other business factors will cause real results to deviate.
 
@@ -125,7 +128,7 @@ Save goes to your Downloads folder by default.
 
 - Read-only. The skill does not modify the workbook. All output is text.
 - Will not write the W6 calc itself (HC-1). W6 outputs are formula templates handed off to calc-writer or pasted manually.
-- Will not recommend parameter authoring outside the honest-limitation path (HC-3). Parameter authoring is unreliable in the current Studio agent; a manual Desktop path is provided for authors who need user-driven value selection.
+- Will not recommend parameter authoring outside the parameter-route path (HC-3). For authors who need user-driven value selection, the parameter route is offered as an option: manual Desktop steps, or the built-in authoring skill, which can create the parameter after you confirm but cannot change its value afterward.
 - Will not invent business-realistic hypothetical values (HC-5). If you decline to declare one, you get three options: state a value, use a `[VALUE]` placeholder, or declare baseline + shift for the skill to calculate.
 - W3 trend extensions are always flagged as projections, not predictions (HC-6). No causality or forecasting claims.
 - W1-W2 require a continuous axis on the target sheet. If the sheet has no continuous axis, the skill offers W4/W5/W6 alternatives.
@@ -140,8 +143,8 @@ Save goes to your Downloads folder by default.
 - **"I did not name a target sheet."** The skill uses the general-recommendation path, proceeds on your question wording alone, and announces "prerequisites unverified." Confirm fit on your actual target sheet before executing the Desktop steps.
 - **"The target sheet does not have a continuous axis."** The skill states plainly that W1/W2 cannot apply and offers W4/W5/W6 alternatives based on the sheet's structure.
 - **"The target sheet does not have a time dimension on Columns."** The skill states plainly that W3 cannot project forward and offers W1/W5/W6 alternatives.
-- **"The question is ambiguous (matches two or more rules)."** The skill asks exactly one clarifying question per `question-classification.md` and does not pick for you. Example: "Do you want a line at a specific value (W1), or the projected trend extended into the future (W3)?"
-- **"I asked for a slider or user-selected value."** The skill routes to the Rule 7 parameter-only honest-limitation path with manual Desktop parameter steps and the agent-reliability caveat. A close-enough W1-W6 fallback (fixed value instead of adjustable) is offered.
+- **"The question is ambiguous (matches two or more rules)."** The skill asks exactly one clarifying question per `question-classification.md` and does not pick for you. Example: "Do you want a line at a specific value (W1), or the current trend projected forward (W3)?"
+- **"I asked for a slider or user-selected value."** The skill routes to the Rule 7 parameter-only path and offers the parameter route as an option (manual Desktop parameter steps, or the built-in authoring skill). A close-enough W1-W6 fallback (fixed value instead of adjustable) is also offered.
 - **"I asked for a Monte Carlo simulation."** The skill routes to the Rule 8 out-of-scope path. External modeling is recommended; a W6 midpoint single-point calc is offered as a partial answer.
 - **"I asked for a prediction with confidence intervals."** The skill routes to the Rule 9 out-of-scope path. Tableau's Forecast feature on the Analytics pane is pointed to with exact steps (Right-click → Forecast → Show Forecast → Forecast Options). W3 trend extension is offered as a weaker fallback.
 - **"The skill asked me to write the W6 calc itself."** It should refuse per HC-1 and convert to a formula template handoff. The calc goes through calc-writer (if installed) with the seed values, or you paste the formula into Tableau's calc editor manually.

@@ -24,6 +24,9 @@ For each shelf-placed measure:
 - **{measure_name}** — {no_risk | risk_confirmed}. {If risk_confirmed: cites F-pattern (F1-F6) with specific "SUM([X]) will double because ..." format.}
 
 Render "No measures placed on shelves; fanning diagnosis skipped." if nothing to check.
+Render "Already a relationship; relationships do not duplicate measures, so fanning diagnosis skipped for this pair." when Phase 1.5 found the pair related.
+For a fact table with 50+ measures, add the line "Checked {N} shelf-placed measures of {M}."
+**Overflow.** More than 10 shelf-placed measures: list the measures with risk_confirmed first, then group the rest by F-pattern with counts ("F1: 7 measures ({measure_1}, {measure_2}, ...)"; "No risk: 12 measures").
 
 ## Fix Path
 
@@ -73,7 +76,8 @@ notes: {optional_free_text}
 - Every `{placeholder}` must be filled or replaced with "not applicable" / "none." Never leave a placeholder in the delivered output.
 - Every section header must render, even if the section has no content. This is how the user knows the check ran.
 - Cardinality section always renders Sample size line, with the verified/unverified/partial label.
-- Fanning-Risk section renders "No measures placed on shelves" when applicable, not silence.
+- Fanning-Risk section renders "No measures placed on shelves" or the "Already a relationship" line when applicable, not silence.
+- Fanning-Risk section with more than 10 shelf-placed measures uses the Overflow rule: risk_confirmed measures listed one per line, the rest grouped by F-pattern with counts.
 - Fix Path section renders three sub-lines even when some are empty ("none applicable").
 - Handoff YAML renders only when a downstream skill has requested it. Not for every delivery.
 

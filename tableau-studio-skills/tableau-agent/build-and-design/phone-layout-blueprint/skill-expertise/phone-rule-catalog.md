@@ -22,11 +22,11 @@ Severity legend:
 
 ### P2. Vertical stack over horizontal containers
 
-**Severity ceiling:** FAIL if any top-level horizontal container spans more than 375px on the phone canvas.
+**Severity ceiling:** FAIL if any top-level horizontal container holds 2+ visible children side by side on the phone canvas.
 
 **Rule.** Phone dashboards read top-to-bottom. Horizontal containers force horizontal scrolling on narrow viewports, which users do not expect on phone.
 
-**Evidence signal.** Layout pane → check the top-level container. Horizontal = FAIL. Vertical = PASS.
+**Evidence signal.** Layout pane → check the top-level container. Horizontal with 2+ visible children = FAIL. Horizontal with one visible child, or vertical = PASS.
 
 **Rationale.** Phone viewports are 375-430px wide typically. Any horizontal container wider than that either scrolls horizontally (bad UX) or shrinks marks below legibility.
 
@@ -36,7 +36,7 @@ Severity legend:
 
 **Rule.** The first thing a Mobile user sees should be the headline number. Anything else buries the point.
 
-**Evidence signal.** Read the top-most sheet on the phone layout. Is it a KPI (single number, delta indicator, or small comparison bar)? If not, flag.
+**Evidence signal.** Read the top-most sheet on the phone layout. Is it a KPI (single number, delta indicator, or small comparison bar)? If not, flag. If it is a data app, judge it from the screenshot or the author only, never from its XML or fields (`data_apps.md`).
 
 **Rationale.** Mobile users open the dashboard for a check-in, not a deep dive. If the KPI is below the fold, they will not scroll to find it.
 
@@ -82,7 +82,7 @@ Severity legend:
 
 **Rationale.** Show/hide floating containers reveal filters on demand without permanently occupying viewport space.
 
-**Version requirement (HC-9).** Show/hide floating containers with button-triggered visibility require Tableau 2020.4 or later. If the user is on a pre-2020.4 version, degrade to the fallback: build a separate filters-only worksheet on the phone layout that lives at the top or bottom of the vertical stack, and hide it on desktop. The rule still fires as NEEDS ATTENTION, but the fix path in desktop-ui-fix-paths.md P7 offers both the modern and fallback approaches. Ask the version if it is not obvious from context.
+**Version requirement (HC-9).** Show/hide floating containers with button-triggered visibility require Tableau 2020.4 or later. If the user is on a pre-2020.4 version, degrade to the fallback: build a separate filters-only worksheet on the phone layout that lives at the top or bottom of the vertical stack, and hide it on desktop. The rule still fires as NEEDS ATTENTION, but the fix path in desktop-ui-fix-paths.md P7 offers both the modern and fallback approaches. In Tableau Studio the Desktop is current, so don't ask the version by default; read it with `get-app-info` if it matters (SKILL.md HC-9).
 
 ### P8. Tap-target size 44x44px minimum
 
@@ -90,7 +90,7 @@ Severity legend:
 
 **Rule.** Every filter, button, parameter control, or clickable mark on the phone layout must be at least 44x44px. This is the platform convention for reliable finger-tap accuracy.
 
-**Evidence signal.** Ask the author to report the size of each interactive element, or read the container's fixed size in the workbook XML. Marks inside a chart are sized by the mark type and data density; check that the smallest clickable mark is 44x44px minimum.
+**Evidence signal.** Read the container's fixed size in the workbook XML first, then a screenshot of the Phone preview; ask the author only for elements still unresolved. Marks inside a chart are sized by the mark type and data density; check that the smallest clickable mark is 44x44px minimum. Marks and controls inside a data app aren't in the XML: not applicable, unless the screenshot shows them (approximate, source: screenshot).
 
 **Rationale.** Below 44x44px, tap accuracy drops and users mis-fire filters or hit adjacent controls.
 
@@ -108,7 +108,7 @@ Severity legend:
 
 ### P10. Vertical scroll length under 3 phone-screens-tall
 
-**Severity ceiling:** FAIL at 5+ screens tall. NEEDS ATTENTION at 4.
+**Severity ceiling:** PASS under 3 screens tall. NEEDS ATTENTION from 3 screens up to (not including) 5. FAIL at 5+ screens tall.
 
 **Rule.** A phone layout longer than 3 phone screens (roughly 2000px on a modern phone) buries content Mobile users will never scroll to.
 
@@ -122,7 +122,7 @@ Severity legend:
 
 **Rule.** Body text on phone layouts must be 12pt or larger. Headers 14pt or larger. Smaller reads as broken on a 375px viewport.
 
-**Evidence signal.** Check text object font sizes on the phone layout. Chart tooltips and axis labels also count.
+**Evidence signal.** Check text object font sizes on the phone layout. Chart tooltips and axis labels also count. Text inside a data app is judged from the screenshot only, if one was taken; otherwise it is not applicable.
 
 **Rationale.** Desktop text sizes (9-10pt) do not translate to phone. What reads clearly on a 27-inch monitor is unreadable on a 6-inch phone.
 
@@ -132,7 +132,7 @@ Severity legend:
 
 **Rule.** Anything critical on the phone layout (positive vs negative, above vs below target, on-track vs off-track) needs a second encoding besides color. Icon, prefix, or shape.
 
-**Evidence signal.** For each color-encoded distinction, check if there is a redundant encoding (icon in the mark label, arrow prefix, shape variation).
+**Evidence signal.** For each color-encoded distinction, check if there is a redundant encoding (icon in the mark label, arrow prefix, shape variation). A data app has no color legend or color field in the workbook: not applicable, unless the screenshot shows a color-only distinction inside it.
 
 **Rationale.** Phone screens vary in color rendering (OLED vs LCD, brightness settings, outdoor sunlight). Color-only encoding fails on some devices and for color-blind users.
 
@@ -154,7 +154,7 @@ Severity legend:
 
 **Rule.** Auto-generated phone layouts include every desktop sheet by default. Any sheet that duplicates data shown elsewhere, adds detail Mobile users will not consume, or is design-only (spacers, dividers) should be flagged as hidden-on-phone.
 
-**Evidence signal.** Compare desktop sheets vs phone-included sheets. For each phone-included sheet, ask: is this a summary view a Mobile user wants?
+**Evidence signal.** Compare desktop sheets vs phone-included sheets. For each phone-included sheet, ask: is this a summary view a Mobile user wants? A data app sheet is never design-only or a spacer because it has no shelf fields; ask the author whether Mobile users need it (`data_apps.md`).
 
 **Rationale.** The auto-generator has no judgment about what belongs on phone. It includes everything. The author's judgment must be applied.
 

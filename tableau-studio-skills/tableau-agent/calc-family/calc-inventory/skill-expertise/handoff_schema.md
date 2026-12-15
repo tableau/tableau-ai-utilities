@@ -48,7 +48,7 @@ notes: {optional_free_text}
 - **calcs:** list of catalog entries per `catalog_schema.md`. Empty list `[]` for empty-inventory verdicts.
 - **unused_calcs:** convenience list of calc names with `usage.flag: "unused"`. Empty list if all calcs are in use. Derived from `calcs[].usage.flag`; kept separate for downstream ease-of-use.
 - **cycle_report:** list of nested-calc cycles detected during V3. Empty list if no cycles. Each entry names the full cycle chain.
-- **batching_method:** how the enumeration was performed. `single_pass` for <20 calcs. `paginated_20` for 20-99 calcs. `paginated_20_plus_field_batching` for 100+ calcs.
+- **batching_method:** how the enumeration was performed. `single_pass` for <20 calcs. `paginated_20` for 20-99 calcs. `paginated_20_plus_field_batching` for 100+ calcs. Thresholds and exact batch sizes are locked in SKILL.md "Scale and Batching Thresholds (Locked)"; if field batching (more than 30 fields) ran under `single_pass` or `paginated_20`, say so in `notes`.
 - **usage_metadata_available:** `true` only if both `get-sheets` (dashboards) and `search-workbook-fields` (shelf placements) succeeded and populated `usage.*` fields with real data for every entry. `false` if either tool failed for any entry, even if the other tool's data is real — see per-entry `usage.unavailable_this_run` for which half is missing.
 - **run_metadata:** operational metadata for debugging/audit. `timestamp` when the inventory was delivered. `total_batches` for pagination stats. `reconciliation_retries` for V2 retry count (should be 0 or 1).
 - **notes:** optional free-text. Common uses: multi-batch reconciliation warnings, external-reference callouts, DS-wide caveats.

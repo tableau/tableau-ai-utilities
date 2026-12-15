@@ -1,6 +1,6 @@
 # Handoff Schema for `chart_swap_recommendation/1` (Locked)
 
-Every successful `chart-swap-advisor` invocation emits this schema, including Keep verdicts. Downstream skills (`worksheet-builder`, `viz-planner`, `workbook-auditor`) may consume it. Schema is versioned; unknown versions refused by downstream per HC#8.
+Every successful `chart-swap-advisor` invocation emits this schema, including Keep verdicts. A data app sheet that wasn't evaluated (SKILL.md Phase 0a) emits none: there is no verdict and nothing to rebuild. Downstream skills (`worksheet-builder`, `viz-planner`, `workbook-auditor`) may consume it. Schema is versioned; unknown versions refused by downstream per HC#8.
 
 ## Full Schema
 
@@ -58,7 +58,7 @@ notes: {optional_free_text}
 - **workbook_name / worksheet_name / worksheet_id.** Identifies the target worksheet.
 - **current_chart.** Snapshot of what was audited. `mark_type` from `get-xml` (`kind: worksheet`) mark declaration; `shelf_placement_summary` is a short human-readable summary; `view_fit` from the same XML; counts from `list-available-fields`.
 - **classification.** Question-type assignment plus confidence tag plus supporting signals. `classification_notes` required when confidence is Low.
-- **anti_patterns_matched.** Every anti-pattern that fired. Empty list `[]` when none fired.
+- **anti_patterns_matched.** Every anti-pattern that fired. Empty list `[]` when none fired. Count- or scale-based entries (AB-2, W-1 Keep condition) include the measured number in `rationale`; an unread count is recorded in `notes` as UNSCANNED, not as a match.
 - **verdict.** Exactly one of `Keep`, `Swap Recommended`, `Anti-Pattern Block`.
 - **recommendation.** Only populated when verdict is Swap Recommended or Anti-Pattern Block. `rebuild_handoff_payload` is `null` when verdict is Keep.
 - **audience.** `stated: true` when the user explicitly named an audience. `audience_type` is `null` when `stated: false`.
@@ -77,8 +77,8 @@ When `verdict: Keep`:
 
 - `recommendation.recommended_chart_type` matches `current_chart.mark_type`. This is the only case where they should match.
 - `recommendation.rebuild_handoff_payload` is `null`.
-- `recommendation.rationale` explains why the current chart is a right fit (question type match, no anti-patterns, no audience mismatch).
-- `anti_patterns_matched` is `[]`.
+- `recommendation.rationale` explains why the current chart is a right fit (question type match, no Warning or Auto-Block anti-patterns, no audience mismatch).
+- `anti_patterns_matched` is `[]` or contains only Info-tier entries (for example I-1 with an Analyst audience, or W-1 under its Keep condition, which is Info-tier). Any Warning or Auto-Block entry rules out Keep.
 
 **Low-confidence non-endorsement variant of Keep.** When `classification.confidence` is `Low` and the anti-pattern gate is clean, `verdict` is still `Keep`, but `recommendation.recommended_chart_type` is `null` (never the current mark type) and `recommendation.rationale` explicitly states this is a low-confidence non-endorsement, not a best-fit match — per the locked default in `chart_recommendation_catalog.md`.
 

@@ -47,7 +47,7 @@ Anti-pattern check:
 ```
 WORKSHEET: Top Product Sub-Categories by Sales
 MARK TYPE: Bar
-BUILD PATH: bind-template
+BUILD PATH: template
 
 COLUMNS: Sales | SUM
 ROWS: Sub-Category
@@ -112,7 +112,7 @@ Response:
 ```
 WORKSHEET: Sales Composition by Sub-Category
 MARK TYPE: Square (Treemap)
-BUILD PATH: bind-template
+BUILD PATH: template
 
 SIZE: Sales | SUM
 COLOR: Sales | SUM | Sequential palette (Blues: #c6dbef → #08519c)
@@ -180,7 +180,10 @@ CALCULATED FIELDS:
     SUM(IF YEAR([Order Date]) = YEAR(TODAY()) THEN [Revenue] END)
 
   - [Revenue LY]:
-    SUM(IF YEAR([Order Date]) = YEAR(TODAY()) - 1 THEN [Revenue] END)
+    SUM(IF YEAR([Order Date]) = YEAR(TODAY()) - 1
+           AND DATETRUNC('day', [Order Date]) <= DATEADD('year', -1, TODAY())
+        THEN [Revenue] END)
+    // Same span as YTD (Jan 1 to the same day last year), so YTD is not compared with a full prior year
 
   - [YoY Change %]:
     ([Revenue YTD] - [Revenue LY]) / ABS([Revenue LY])
@@ -196,7 +199,7 @@ CALCULATED FIELDS:
 ```
 WORKSHEET: Revenue KPI — Value
 MARK TYPE: Text
-BUILD PATH: manual (KPI tile layout not available in bind-template)
+BUILD PATH: manual
 
 TEXT: [Revenue YTD] | Format: $#.##M (abbreviated)
 FILTERS: Order Date | Relative | Year to Date
@@ -245,7 +248,7 @@ FORMATTING:
 ```
 WORKSHEET: Revenue KPI — Sparkline
 MARK TYPE: Line
-BUILD PATH: bind-template
+BUILD PATH: template
 
 COLUMNS: Order Date | MONTH | Continuous
 ROWS: Revenue | SUM
@@ -260,12 +263,13 @@ FORMATTING:
 
 ### Phase 5: Execute
 
-1. `author-calc` → create parameter [Revenue Target], then [Revenue YTD], [Revenue LY], [YoY Change %], [Status]
-2. Build Sheet 1 (manual — `build-and-apply-worksheet`)
-3. Build Sheet 2 (manual)
-4. Build Sheet 3 (manual)
-5. Build Sheet 4 (`bind-template` — simple line)
-6. `refine-worksheet` on each — formatting, hide elements
+1. Propose [Revenue Target] (Float, default 2500000) and, once the user approves, create it with `author-parameter`; verify it with `resolve-field` (see `parameters_known_gaps.md`)
+2. `author-calc` → create [Revenue YTD], [Revenue LY], [YoY Change %], [Status]
+3. Build Sheet 1 (manual — `build-and-apply-worksheet`)
+4. Build Sheet 2 (manual)
+5. Build Sheet 3 (manual)
+6. Build Sheet 4 (`bind-template` — simple line)
+7. `refine-worksheet` on each — formatting, hide elements
 
 **Post-build verification:**
 - Sheet 1: Large revenue number visible, formatted as $X.XM

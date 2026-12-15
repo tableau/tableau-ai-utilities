@@ -52,7 +52,7 @@ If a proposed rewrite exceeds the audience's length target, the skill shortens b
 
 ## Voice-consistency check
 
-A single run must use one voice for every rewrite. If the declared audience is "executive" and a rewrite reads analyst-technical, the Validation Gate (V4) catches it before output.
+A single run must use one voice for every rewrite. If the declared audience is "executive" and a rewrite reads analyst-technical, the Validation Gate (V8) catches it before output.
 
 ## Non-standard-audience handling
 

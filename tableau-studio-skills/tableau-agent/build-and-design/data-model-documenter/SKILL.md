@@ -1,13 +1,13 @@
 ---
 name: data-model-documenter
-description: "Use when the user says 'Document this data model', 'export the tables and relationships', 'share this data model'. Exports a data source's model (tables, relationships, join conditions, calc dependencies) to a shareable markdown file. Read-only plus one file."
+description: "Use when the user says 'Document this data model', 'export the tables and relationships', 'share this data model'. Exports a data source's model (tables, relationships, join conditions, calc dependencies) to a shareable markdown file. Read-only plus one file. Not for field meanings (data-scribe), change history (workbook-auditor) or join advice (join-and-relationship-advisor)."
 ---
 
 # Data Model Documenter
 
 ## When to use (full trigger detail)
 
-Export a Tableau data sources logical model (tables, relationships, join conditions, calc-to-field dependencies) to a shareable markdown file. Read-only plus one file write per run. Uses get-datasources, list-available-fields, get-sheets, and one get-summary-data sample per table for row-count estimation. Writes to a fresh filename (increments _v2, _v3 on collision) to match CSV BOM overwrite discipline. Triggers on document this data model, export data model, share this data model, document the data source structure, export the tables and relationships, make a data model doc, data model export. Do NOT trigger for field-meaning documentation (use data-scribe), change tracking over time (use workbook-auditor), model recommendations (use join-and-relationship-advisor), connection setup (use data-source-connector), or data-content audit (use data-quality-review).
+Export a Tableau data sources logical model (tables, relationships, join conditions, calc-to-field dependencies) to a shareable markdown file. Read-only plus one file write per run. Uses get-datasources, list-datasource-logical-tables, get-xml (kind: none) for relationships and join clauses, list-available-fields, get-sheets, one get-summary-data count per table, and get-datasource-underlying-data for tables no sheet exposes. Never overwrites a file: if the name is taken it writes a new one (_v2, _v3). Trigger phrases and exclusions are in Trigger Conditions below.
 
 ## Purpose
 
@@ -26,19 +26,7 @@ Do NOT trigger on: documenting what individual fields mean (`data-scribe`); trac
 
 ### Edge-Case Boundaries
 
-| Edge Case | Handling |
-|---|---|
-| Multi-source workbook | Ask which source. Refuse HC#5 if user says all. One DS per run. |
-| Federated multi-source data source | Refuse. |
-| Blended data sources | Refuse. Blending is query-time, not model-time. Not applicable to Documenter scope. |
-| Partial `list-available-fields` failure | Proceed with returned fields. Flag failed tables as not extractable this run: tool failure. |
-| Calc-formula parse failure (syntax broken) | List the calc with formula text but empty References list. Note unable to parse. |
-| Target path unwritable (permissions, disk full) | Refuse: report the specific write failure. Ask user to specify alternate path. |
-| Sets, hierarchies, parameters | Labeled Not Extractable. Do NOT attempt reference resolution. |
-| Sample size below 1,000 rows per table | Report row count as estimate; flag as unverified: sample size below reliable threshold. |
-| Very wide workbook (>100 fields, >20 tables) | Batch `list-available-fields` in groups of ~10 with inline progress notes. |
-| Data source with >10 relationship pairs | Batch cardinality sampling (`get-summary-data` per pair) in groups of ~5 with inline progress notes. |
-| Logical table has zero shelf placements anywhere in the workbook | Row count and cardinality for that table are not extractable: no worksheet exposes this table for sampling. Do not place a field to force sampling. |
+Edge cases (multi-source, federated, blended, single-table, published, tiny and very large models, tables no sheet exposes) are handled in one place: the Error Handling table below.
 
 ## Hard Constraints
 
@@ -48,36 +36,46 @@ Do NOT trigger on: documenting what individual fields mean (`data-scribe`); trac
 - HC#4: Locked output template in `skill-expertise/output_template.md`. Deterministic output.
 - HC#5: One data source per run. Multi-source workbooks require repeated invocations.
 - HC#6: Refuse out-of-scope questions by exact slug.
-- HC#7: Validation Gate before delivery. Every export must pass V1 (template compliance), V2 (file write succeeded), V3 (row counts + Not Extractable section rendered).
-- HC#8: Disagreement branch is scoped. If user disputes the output, offer one alternate (verbose vs. concise). Never chain a second alternate; route to Tableau documentation docs.
+- HC#7: Validation Gate before delivery. Every export must pass V1 (template compliance), V2 (file write succeeded), V3 (row counts + Not Extractable section rendered), V4 (counts in the file match tool output).
+- HC#8: Disagreement branch is scoped. If the user disputes the output, offer one alternate rendering (concise vs. full). Never offer a second alternate; point the user to Tableau's documentation instead.
 - HC#9: Parameters are out of scope for calc parsing. Detected calcs that reference parameters get the reference listed as `[parameter name] (parameter — out of scope)` rather than resolved.
 
 ## Tools Used
 
-- `get-datasources` — Phase 0 (enumerate DS, identify target).
-- `get-sheets` — Phase 1 (batched inventory).
-- `list-available-fields` (verbosity: full) — Phase 1 (per-table field enumeration).
-- `get-summary-data` — Phase 3 (one COUNT per table for row-count estimate; also one COUNTD/COUNT sample per candidate key pair for cardinality inference per relationship, per Cardinality Inference below).
-- `Write` — Phase 5 (single file write to disk).
+| Order | Tool | Phase | Returns / used for | Depends on |
+|---|---|---|---|---|
+| 1 | `get-datasources` | 0 | Enumerate data sources, identify the target, connection type (live or extract) | None |
+| 2 | `get-sheets` | 1 | Which sheets exist, so you know which tables a sheet exposes | Step 1 |
+| 3 | `list-datasource-logical-tables` | 1 | The logical tables of the target data source (Table Inventory rows) | Step 1 |
+| 4 | `list-available-fields` (verbosity: full) | 1 | Per-table fields, datatypes, roles, calc formulas | Step 1 |
+| 5 | `get-xml` (`kind: none`) | 1b | The whole workbook XML: the target data source's relationship and join definitions (tables on each side, join type, every join clause) and any relationship Performance Options the author set | Steps 1 and 3 |
+| 6 | `get-summary-data` | 3 | One COUNT per table for the row count, and COUNTD/COUNT per candidate key side for cardinality, where an existing sheet exposes the table | Steps 2 and 5 |
+| 7 | `get-datasource-underlying-data` | 3 | Rows of a table no sheet exposes, to count rows and keys without placing a field | Step 3 |
+| 8 | `Write` | 5 | The single output file | Phase 4.5 gate passed |
+| 9 | `Read` | 5b | Re-read the written file to confirm it rendered | Step 8 |
 
 Zero mutating tool calls on the workbook. One file write per run.
 
 ## Sample-Size Reliability Threshold
 
-Row-count estimates via `get-summary-data` are reliable when the sample includes at least **1,000 rows**. Below that threshold:
+An aggregate COUNT or COUNTD from `get-summary-data`, or a `get-datasource-underlying-data` read that returned the whole table, is an exact count, not a sample: report it with no threshold label. If the sheet used has filters, the count covers only the filtered rows: label it **filtered sheet count**.
 
-- Report the row count as an estimate.
-- Flag as **unverified: sample size below reliable threshold (1,000 rows).**
+A `get-datasource-underlying-data` read that stopped at a row limit is a **sample**. For a sample:
+
+- Report the row count as **at least {N} (read limit reached)**, never as an estimate of the total.
+- Cardinality measured on a sample of fewer than **1,000 rows** is flagged **unverified: sample size below reliable threshold (1,000 rows).**
 - Do not suppress the finding.
 
 ## Cardinality Inference (Locked)
 
 For every relationship pair reported in the Relationship Map, cardinality and referential integrity (RI) are empirically sampled, not guessed — this mirrors `join-and-relationship-advisor`s method:
 
-- Compute `COUNTD(key) / COUNT(*)` via `get-summary-data` on each side of the candidate join key.
-- Ratio close to 1.0 → that side is one. Ratio well below 1.0 → that side is many. Cardinality is the product (one-to-one, one-to-many, many-to-one, many-to-many).
-- RI (referential integrity) is reported as Unknown unless the connector/model explicitly asserts it — this skill does not attempt to verify orphan keys; report Unknown rather than guessing Yes.
-- Apply the same 1,000-row Sample-Size Reliability Threshold used for row counts. Below threshold, label the cardinality as unverified: sample size below reliable threshold (1,000 rows) rather than suppressing it.
+- **The candidate key is the field pair in the join clause** read from the workbook XML in Phase 1b. Fall back to a name match only when the XML shows no clause.
+- Compute `COUNTD(key) / COUNT(key)` on each side of the candidate join key, excluding null keys from both counts, via `get-summary-data` (a sheet exposes the table) or over the rows from `get-datasource-underlying-data` (no sheet does).
+- **Locked cutoff:** ratio = 1.0 (every non-null key is distinct) → that side is **one**. Ratio < 1.0 → that side is **many**. No rounding: a single duplicate key makes the side many. Cardinality is the product (one-to-one, one-to-many, many-to-one, many-to-many).
+- **Model settings are reported separately from measured values.** If the relationship's definition in the workbook XML records Performance Options the author set (cardinality, referential integrity), report them in the Relationship Map's model-setting columns exactly as recorded. If the XML does not show a setting, write Unknown; never infer one. Joins have no cardinality option: write `not applicable (join)` in that column.
+- RI (referential integrity) is reported as Unknown unless the model explicitly records it — this skill does not attempt to verify orphan keys; report Unknown rather than guessing Yes.
+- Apply the Sample-Size Reliability Threshold above: only a measurement on a sample (a read that hit a row limit) of fewer than 1,000 rows is labeled unverified: sample size below reliable threshold (1,000 rows); never suppress it.
 - If no candidate key is detectable between two related tables (no name match, no user-resolvable key), report cardinality as not extractable: no candidate key identified rather than fabricating a value.
 - This skill reports cardinality as a factual sample result only. It does not recommend a join-vs-relationship model choice — that recommendation, plus fanning-risk diagnosis, belongs to `join-and-relationship-advisor`; route there if the user asks should this be a join or relationship.
 - **Batching for many relationship pairs.** For data sources with more than ~10 relationship pairs, batch cardinality sampling in groups of ~5 pairs with inline progress notes, mirroring the wide-workbook field-enumeration batching already used for `list-available-fields`. Never fire all pair samples in one unbatched burst on a wide multi-table model.
@@ -90,29 +88,36 @@ Parse calc formula text outer to inner. Never re-order. Deterministic output.
 |---|---|---|---|
 | 1 | Nested calcs | `[calc_name]` where calc_name is another calculated field | Resolve one level of nesting. Deeper nesting reports as `[calc_name] (nested)`. |
 | 2 | LOD-referenced dimensions | Inside `{FIXED [...] : ...}`, `{INCLUDE [...] : ...}`, `{EXCLUDE [...] : ...}` | Track LOD-context dimensions separately from raw field refs. Report as `[dim_name] (LOD context)`. |
-| 3 | Table-calc referenced fields | Inside `WINDOW_*`, `RUNNING_*`, `PREVIOUS_VALUE` | Report as `[field_name] (table calc)`. |
+| 3 | Table-calc referenced fields | Inside `WINDOW_*`, `RUNNING_*`, `PREVIOUS_VALUE`, `LOOKUP`, `RANK*` (`RANK`, `RANK_DENSE`, `RANK_MODIFIED`, `RANK_PERCENTILE`, `RANK_UNIQUE`), `TOTAL` | Report as `[field_name] (table calc)`. `INDEX()`, `FIRST()`, `LAST()` and `SIZE()` take no field and add no reference. |
 | 4 | Raw field references | Bare `[field_name]` at row level | Report as `[field_name]`. |
-| 5 | Parameters (HC#9 out of scope) | `[parameter_name]` where field is a parameter | Report as `[parameter_name] (parameter — out of scope)`. Do NOT resolve or trace. |
+| 5 | Parameters (out of scope) | `[parameter_name]` where field is a parameter | Report as `[parameter_name] (parameter — out of scope)`. Do NOT resolve or trace. |
 
 **Nested calc depth:** Resolve one level. Deeper nesting is documented as (nested) without recursion. Prevents infinite loops and keeps output bounded.
 
 ## Workflow Phases
 
-1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. Confirm output path (default: `{datasource-name}_model.md` next to the workbook). If multi-source, ask which; refuse all.
-2. **Phase 1 Inventory.** Batch-call `get-datasources`, `get-sheets`, `list-available-fields` (verbosity: full). Read tables, fields, relationships, calc formulas.
-3. **Phase 2 Calc Dependency Graph.** Parse formula text per Calc-Parsing Precedence table. Build `{calc name} → [ordered references list]` map.
-4. **Phase 3 Row-Count and Cardinality Estimation.** One `get-summary-data` COUNT per table for row counts. For every relationship pair, one COUNTD/COUNT sample per side per Cardinality Inference above. Cache both. Apply sample-size threshold labeling to each independently.
-5. **Phase 4 Assembly.** Fill `skill-expertise/output_template.md`. Sections: metadata, table inventory, relationship map, calc-dependency graph, appendix, Not Extractable.
-6. **Phase 4.5 Validation Gate.** Before write, confirm all three:
+1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If multi-source, ask which; refuse all (one data source per run). State the defaults in one line and proceed unless the user overrides any of them:
+   - **Output path:** `{datasource-name}_model.md` next to the workbook, or a path the user gives.
+   - **Rendering:** full (default) or concise (Calc-Dependency Graph shows names and references without formula text).
+   - **Field appendix (section 5):** included (default) or skipped (the section then renders one line: Skipped at the user's request).
+   - **Previous export:** if `{datasource-name}_model.md` (or a `_vN` copy) already exists at the target, `Read` the newest one and take its Generated date for the Previous export line. Do not diff it (current-state export only).
+2. **Phase 1 Inventory.** Batch-call `get-datasources`, `get-sheets`, `list-datasource-logical-tables`, `list-available-fields` (verbosity: full). Tables come from `list-datasource-logical-tables`; fields, datatypes, roles and calc formulas from `list-available-fields`. Record the counts each tool returned (tables, fields, calcs) for V4.
+3. **Phase 1b Read relationships.** Call `get-xml` (`kind: none`) once. In the target data source's definition, read every relationship and join: the tables on each side, the type (relationship, or inner/left/right/full join), every join clause (field pair and operator), and any Performance Options the author set. Record the relationship count for V4. If the call fails, see Error Handling.
+4. **Phase 2 Calc Dependency Graph.** Parse formula text per Calc-Parsing Precedence table. Build `{calc name} → [ordered references list]` map.
+5. **Phase 3 Row-Count and Cardinality.** One `get-summary-data` COUNT per table that a sheet exposes; `get-datasource-underlying-data` for a table no sheet exposes. For every relationship pair, measure each side per Cardinality Inference above. Cache both. Apply the Sample-Size Reliability Threshold labeling to each independently.
+6. **Phase 4 Assembly.** Fill `skill-expertise/output_template.md`. Sections: metadata, table inventory, relationship map, calc-dependency graph, appendix, Not Extractable.
+7. **Phase 4.5 Validation Gate.** Before write, confirm all four:
    - **V1 Template compliance.** Every locked section renders; no placeholder `{...}` remains; Not Extractable section renders even if empty.
    - **V2 File-write pre-check.** Target path is writable (permissions, disk space). If not, refuse per Error Handling.
-   - **V3 Row-count + Not-Extractable coverage.** Row counts include verified/unverified labels; Not Extractable lists sets, hierarchies, parameters explicitly (with none surfaced if empty).
+   - **V3 Row-count + Not-Extractable coverage.** Row counts include their labels (exact, filtered sheet count, at least N, unverified, or not extractable); Not Extractable lists sets, hierarchies, parameters explicitly (with the empty wording from the template if none).
+   - **V4 Counts match tool output.** Table count = tables from `list-datasource-logical-tables`; relationship count = relationships and joins read in Phase 1b; calc count = calcs from `list-available-fields`; field count = fields from `list-available-fields`. Any mismatch blocks the write until fixed.
    Failing any gate blocks the write.
-7. **Phase 4.6 Disagreement Branch (conditional).** If user disputes the output shape after delivery:
-   - Offer one alternate rendering (typically verbose vs. concise, or with/without appendix).
-   - If rejected, route to Tableau documentation. Never a second alternate.
-8. **Phase 5 Write to Disk.** Write to target path. If collision, increment `_v2`, `_v3`. Report actual output path.
-9. **Phase 6 Handoff.** Field-meaning → `data-scribe`. Change tracking → `workbook-auditor`. Model recommendation → `join-and-relationship-advisor`. Emit `model_doc_handoff/1` YAML if downstream skill requested.
+8. **Phase 4.6 Disagreement Branch (conditional).** If user disputes the output shape after delivery:
+   - Offer one alternate rendering (concise vs. full, or with/without appendix).
+   - If rejected, point the user to Tableau's documentation. Never a second alternate.
+9. **Phase 5 Write to Disk.** Write to target path. If collision, increment `_v2`, `_v3`. Report actual output path.
+10. **Phase 5b Re-read.** `Read` the written file once. Confirm all six section headings are present, no `{...}` placeholder remains, and the table, relationship and calc counts match V4. If anything is missing, tell the user exactly what, and offer a corrected export (a new run writes a new `_vN` file; never overwrite).
+11. **Phase 6 Handoff.** Field-meaning → `data-scribe`. Change tracking → `workbook-auditor`. Model recommendation → `join-and-relationship-advisor`. Emit `model_doc_handoff/1` YAML if downstream skill requested.
 
 ## Output Template
 
@@ -128,7 +133,7 @@ Downstream skills may request `model_doc_handoff/1`:
 - `relationship_count` — integer.
 - `calc_count` — integer.
 - `not_extractable` — object with `sets`, `hierarchies`, `parameters` arrays (each entry a name string; empty array if none surfaced).
-- `row_counts_verified` — true if all row counts ≥ 1000 sample rows, false otherwise.
+- `row_counts_verified` — true only if every row count is exact and unfiltered (no at least, filtered sheet count, unverified or not extractable label), false otherwise.
 - `notes` — optional free text.
 
 Downstream skills refuse unknown schema versions.
@@ -137,26 +142,38 @@ Downstream skills refuse unknown schema versions.
 
 | Situation | Response |
 |---|---|
-| Multi-source workbook | Ask which source. Refuse HC#5 if user says all. |
-| Federated multi-source | Refuse per Edge-Case Boundary. |
-| Blended sources | Refuse per Edge-Case Boundary. |
+| Multi-source workbook | Ask which source. If the user says all, refuse: one data source per run. |
+| Federated multi-source | Refuse. |
+| Blended sources | Refuse. Blending is query-time, not model-time, so there is no model to document. |
+| Single-table source (`list-datasource-logical-tables` returns one table and Phase 1b finds no joins) | Relationship Map renders one row: single table: no relationships or joins. Skip cardinality measurement. All other sections render as usual. |
+| Tiny model (single table, fewer than 10 fields) | As single-table above; skip batching and progress notes. All six sections still render (V1). |
+| Published data source | Document what the tools return. If the workbook XML holds no relationship or join definitions for it (the model is stored with the published data source on Tableau Server or Cloud), render the Relationship Map as not extractable: published data source, model not stored in this workbook. |
+| Very wide workbook (>100 fields, >20 tables) | Batch `list-available-fields` in groups of ~10 with inline progress notes. |
+| Very large model (>500 fields) | Batch as for very wide, apply the field-appendix overflow rule in `output_template.md` to every table over 100 fields, and tell the user before starting that the run takes several batches. |
+| Data source with >10 relationship pairs | Batch cardinality measurement in groups of ~5 pairs with inline progress notes. |
+| Sets, hierarchies, parameters | Labeled Not Extractable. Do NOT attempt reference resolution. |
+| `get-xml` (`kind: none`) fails or returns no definition for the target data source | Retry once. Then render the Relationship Map as not extractable: tool failure. Tables, fields and calcs from the other calls still render. |
+| `list-datasource-logical-tables` fails | Retry once. Then take table names from `list-available-fields` if it shows them, and compare V4 against that source; otherwise mark the Table Inventory not extractable: tool failure. |
+| A count or row read (`get-summary-data`, `get-datasource-underlying-data`) hangs with no response | Ask the user to check Desktop for an open dialog and dismiss it, then retry once. If it still hangs, mark that table's row count and cardinality not extractable: tool failure, and continue with the rest. |
 | Sampling returns zero rows | Note row-count unavailable; extract may be disconnected. Proceed with rest. Flag as unverified. |
 | No candidate key detectable for a relationship pair | Report cardinality as not extractable: no candidate key identified. Never guess. |
-| Cardinality sample below 1,000 rows per side | Report cardinality with unverified: sample size below reliable threshold (1,000 rows) label. Do not suppress. |
-| Logical table not referenced by any worksheet shelf | Report row count and cardinality for that table/pair as not extractable: no worksheet exposes this table for sampling. Never place a field solely to enable sampling. |
+| Row read stopped at a row limit (a sample) | Row count is at least {N} (read limit reached). Cardinality measured on fewer than 1,000 sampled rows per side gets the unverified: sample size below reliable threshold (1,000 rows) label. Do not suppress. |
+| Logical table not referenced by any worksheet shelf | Read its rows with `get-datasource-underlying-data` instead. Only if that read fails or returns nothing, report row count and cardinality for that table/pair as not extractable: no worksheet exposes this table and the direct read failed. Never place a field solely to enable sampling. |
 | User asks for a join-vs-relationship recommendation | Route to `join-and-relationship-advisor` by exact slug. This skill reports sampled cardinality as fact, not a model recommendation. |
-| Partial `list-available-fields` failure | Proceed with returned fields. Flag failed tables. |
+| Partial `list-available-fields` failure | Proceed with returned fields. Flag failed tables as not extractable this run: tool failure. |
 | Calc-formula parse failure | List calc with formula; empty References; note unable to parse. |
 | Calc references a field that no longer exists in the data source | This state typically arises from legacy/imported workbooks where a referenced field was later deleted — Desktops own calc authoring validates field references and blocks creating such a calc fresh. When encountered (existing workbook), apply the standard rule: list the calc with its formula text, empty References, note unable to parse: referenced field not found. |
 | Target path exists | Increment filename. Report actual output path. |
 | Target path unwritable | Refuse with specific error (permissions, disk full). Ask user for alternate path. |
-| User asks for a diff | Refuse HC#3. Route to `workbook-auditor` by exact slug. |
+| User asks for a diff | Refuse: this skill exports the current state only. Route to `workbook-auditor` by exact slug. |
 | User asks for field meaning | Route to `data-scribe` by exact slug. |
 | User asks for model recommendations | Route to `join-and-relationship-advisor` by exact slug. |
-| User asks to document all sources | Refuse HC#5. Ask which one. |
+| User asks to document all sources | Refuse: one data source per run. Ask which one. |
 | Validation Gate fails V1 (template incomplete) | Do NOT write. Report the specific missing section. |
 | Validation Gate fails V2 (path unwritable) | Do NOT write. Refuse per unwritable path row above. |
 | Validation Gate fails V3 (row counts or Not Extractable missing) | Complete the gap before writing. |
+| Validation Gate fails V4 (a count differs from tool output) | Do NOT write. Recount from the cached tool output and fix the file content. If a count still differs, report which count and why. |
+| Phase 5b re-read shows a missing section or placeholder | Tell the user exactly what is missing. Offer a corrected export as a new run (new `_vN` file); never overwrite. |
 
 ## Common Mistakes to Avoid
 
@@ -164,15 +181,15 @@ Downstream skills refuse unknown schema versions.
 - Documenting more than one source per run. Refuse and ask which.
 - Producing a diff. Thats `workbook-auditor` territory.
 - Documenting field meaning beyond datatype. Thats `data-scribe` territory.
-- Attempting to resolve parameter references. HC#9 out of scope.
+- Attempting to resolve parameter references. Parameters are out of scope; list them, don't trace them.
 - Recursing deeper than one level on nested calcs. Bounded by Calc-Parsing Precedence.
-- Skipping the Validation Gate. Every write must pass V1, V2, V3.
-- Chaining alternates past the first. HC#8 caps at one.
+- Skipping the Validation Gate. Every write must pass V1, V2, V3, V4.
+- Chaining alternates past the first. Offer one alternate rendering at most.
 
 ## Known Limitations
 
-- **Row-count estimates on live connections may not equal true source count.**
-- **Cardinality is sampled (COUNTD/COUNT per key pair), not read from connector metadata.** RI (referential integrity) is reported as Unknown unless explicitly asserted by the connector; this skill never verifies orphan keys.
+- **Row counts on live connections may not equal true source count.**
+- **Measured cardinality comes from the data (COUNTD/COUNT per key side), not from connector metadata.** Performance Options the author set on a relationship are reported separately, as recorded in the workbook XML. RI (referential integrity) is reported as Unknown unless the model explicitly records it; this skill never verifies orphan keys.
 - **This skill reports cardinality as a fact, not a recommendation.** It does not advise join-vs-relationship model choice or diagnose fanning risk; route to `join-and-relationship-advisor` for that.
 - **Cannot detect model changes over time** (`workbook-auditor`).
 - **Cannot document field meaning beyond datatype and role** (`data-scribe`).

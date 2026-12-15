@@ -128,6 +128,8 @@ Peer trigger phrases below are transcribed verbatim from each peer's shipped SKI
 
 When the ask matches 2+ peers' positive triggers, fire the HC#2 clarifier with all matching candidates named explicitly. Never pick silently.
 
+**Proposed default.** When exactly one candidate matches a positive-trigger verb directly (verbatim, per the SKILL.md Phase 2 matching rule) and the others match only by paraphrase or a weaker signal, propose the direct match as the default inside the clarifier: "I'll use `calc-debugger` for the wrong values unless you meant performance (`calc-optimizer`). OK?" Wait for the reply. Route to the default only if the reply confirms it or does not name another candidate; if the reply names another candidate, route there; if it does not disambiguate, use the follow-up rule in the SKILL.md Edge-Case table. Never route to the default without a reply.
+
 Common multi-match patterns:
 
 | Ambiguity pattern | Candidate peers | Clarifier phrasing |
@@ -135,7 +137,7 @@ Common multi-match patterns:
 | "This calc is broken AND slow" | calc-debugger, calc-optimizer | "Correctness first, then perf? calc-debugger fixes the wrong values; once it works, calc-optimizer speeds it up. Do them in that order?" |
 | "Rewrite this calc" (no context on why) | calc-writer, calc-linter, calc-optimizer | "Rewrite for what? New logic (calc-writer), style (calc-linter), or performance (calc-optimizer)?" |
 | "Fix this calc" (no context on failure mode) | calc-debugger, calc-linter | "Fix a correctness bug (calc-debugger) or a style violation (calc-linter)?" |
-| "Audit these calcs" | calc-inventory, calc-linter | "Full data-source cataloging (calc-inventory) or single-calc style check (calc-linter)?" |
+| "Audit these calcs" | calc-hygiene-scan, calc-inventory, calc-linter | "A quality and hygiene audit of every calc (calc-hygiene-scan), a full data-source catalog (calc-inventory), or a single-calc style check (calc-linter)?" |
 | "Make this calc better" | calc-optimizer, calc-linter | "Better how? Performance (calc-optimizer) or readability/style (calc-linter)?" |
 | "Translate this and also make it faster" | calc-translator, calc-optimizer | "Translation first (calc-translator handles the SQL/Excel/DAX port and verifies equivalence), then optimization (calc-optimizer takes the verified translation)? Or is speed the actual bottleneck? calc-translator's Phase 5 offers optional handoff to calc-optimizer after the translation lands." |
 | "Translate this into a new calc" (ambiguous between porting and authoring) | calc-translator, calc-writer | "Port from an existing SQL/Excel/DAX expression (calc-translator), or author a new calc from a natural-language spec (calc-writer)?" |
@@ -157,7 +159,7 @@ When the ask has no calc-family signal but matches a non-calc-family peer:
 | "What changed in this workbook," "did anyone edit this calc" | `workbook-auditor` |
 | "This join is fanning," "cardinality issues," "relationship type is wrong" | `join-and-relationship-advisor` |
 | "Connect a new data source," "set up authentication," "the data source won't load" | `data-source-connector` |
-| Other calc skills not in the routing table: document calcs (`calc-documenter`), explain a calc (`calc-explainer`), calc hygiene scan (`calc-hygiene-scan`), move a calc to another data source (`calc-migrator`), diff a migration (`calc-migrator-diff-report`) | Name the skill and its trigger phrase. Don't refuse. |
+| Other calc skills not in the routing table: document calcs (`calc-documenter`), explain a calc (`calc-explainer`), quality or hygiene audit of every calc, such as "audit my calcs" (`calc-hygiene-scan`), move a calc to another data source (`calc-migrator`), diff a migration (`calc-migrator-diff-report`) | Name the skill and its trigger phrase. Don't refuse. Record `routing_decision: named_other_calc_skill` and the skill in `named_skill_target`. |
 | No peer matches anywhere | Refuse. Ask user to clarify intent. Never absorb. |
 
 ## Peer-Refusal Relay (HC#4)

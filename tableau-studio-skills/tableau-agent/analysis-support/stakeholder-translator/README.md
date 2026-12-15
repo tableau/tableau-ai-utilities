@@ -38,7 +38,7 @@ Output ships as a five-section summary the author can paste into email, a prep d
 ## What you'll need
 
 - Tableau Studio open with the agent connected
-- A workbook with at least one dashboard (if no workbook is open, the skill offers to walk through the audience-voice guide and jargon-swap list as reading reference instead of refusing)
+- A workbook with at least one dashboard, or a named worksheet or story when there are no dashboards (if no workbook is open, the skill offers to walk through the audience-voice guide and jargon-swap list as reading reference instead of refusing)
 - Your audience: C-suite, Business sponsor, Operational manager, External customer, or Cross-functional peer (the skill maps non-standard phrasings like "my VP" or "the readout" to the closest locked profile and announces the mapping so you can correct)
 
 ## The 5 audience voices
@@ -83,7 +83,7 @@ Sale Map, which combines revenue magnitude and profit-ratio framing
 in one view.
 ```
 
-Save goes to your Downloads folder by default.
+If you ask to save, the skill asks the format and proposes your Downloads folder, and writes only after you confirm the path.
 
 ## What you get back
 
@@ -91,7 +91,7 @@ Save goes to your Downloads folder by default.
 - "What this does NOT answer" required for every output (minimum 2 scope-boundary bullets, even on a clean dashboard, so you cannot accidentally overclaim)
 - Three follow-up questions each tied to a specific sheet / data point OR explicitly flagged as "the dashboard does not answer this"
 - A one-chart headline recommendation
-- Optional `.md` or `.txt` save to the Downloads folder
+- Optional `.md` or `.txt` save to a path you confirm (Downloads proposed by default)
 
 ## Limitations
 
@@ -99,16 +99,18 @@ Save goes to your Downloads folder by default.
 - Translation names structure, not conclusions. "This dashboard shows revenue by region, sorted descending" is in scope. "Revenue is strong in the Northeast" is not; that is interpretation the author owns.
 - Author declares the audience. If declined ("just pick one"), the skill defaults to Business sponsor voice and announces it.
 - Cross-functional peer requires naming the peer's function. If declined, defaults to Product.
-- One dashboard per run. Switching dashboards mid-run triggers fresh reads against the new target.
+- One dashboard per translation, up to 3 named dashboards per run (one translation each). Switching dashboards mid-run triggers fresh reads against the new target. A workbook with no dashboards can have a named worksheet or story translated instead.
 - Dashboards with 15+ sheets handled by translating the primary surface (KPI tile + headline chart + 1-2 supporting views). The skill names the omitted count and offers to extend on request.
 - Splash / navigation / cover-page dashboards are flagged plainly rather than forced through the "already reads plain" verdict. The skill offers to translate the content dashboard they link to instead.
-- `get-xml` (`kind: worksheet`) is deliberately avoided for dashboard-placed sheets due to a known 500 error on real data; the skill reads via `get-xml` (`kind: dashboard`) instead.
+- Can't see inside data apps. It finds them and skips the checks that read shelves (KPI tile, headline chart, cover-page detection), names them in the first section, and translates only the titles, captions and tooltips the workbook holds.
+- `get-xml` (`kind: worksheet`) is avoided for dashboard-placed sheets as a precaution (it returned 500 errors on real data in earlier builds; this did not recur in the 2026-12-03 re-test); the skill reads via `get-xml` (`kind: dashboard`) instead.
 
 ## Troubleshooting
 
 - **"No workbook open."** The skill does not refuse. It offers to walk through the audience-voice guide and jargon-swap list so you know what the output will look like once a workbook is open.
 - **"The dashboard already reads in plain language."** The skill detects this (titles and captions use everyday terms with no `SUM()` or raw field references) and skips the translation paragraph. Delivers the scope boundaries, follow-up questions, and headline chart anyway.
 - **"I want a different voice now that I have seen the output."** Say "use operations voice" (or any other profile) mid-run. The skill re-emits only the voice-affected sections (translation paragraph, three questions). Scope boundaries and headline chart stay unchanged.
+- **"It called my data app dashboard a cover page, or treated the app as an empty sheet or a KPI tile."** A data app is a custom extension with nothing on Rows, Columns or Marks, so its content isn't readable from the workbook. The skill now finds data apps first, never treats them as tiles, headline charts or cover-page filler, and says in the first section that the translation doesn't describe them.
 - **"The file save failed."** The skill emits the full translation inline anyway and names the save error. Copy from chat into your notes.
 - **"The skill asked for a conclusion I did not want."** It should not fabricate one. If you ask it to "say we're growing" or "tell me X is strongest," it refuses and converts the request into a scope-boundary bullet (useful content) rather than fabricating the claim.
 

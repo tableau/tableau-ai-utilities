@@ -2,7 +2,7 @@
 
 Translates a single calculated expression from SQL, Excel, or Power BI DAX into a working Tableau calculated field. Classifies the target calc type, writes the calc, verifies it against real data, and reports semantic drift honestly when the translation is approximate.
 
-**Example:** "Translate this DAX: `CALCULATE(SUM(Sales[Amount]), FILTER(Sales, Sales[Region] = "West"))`" returns a FIXED LOD (`{ FIXED [Region] : SUM(IF [Region] = "West" THEN [Amount] END) }`), authored via `author-calc`, placed on a scratch sheet, verified via `get-summary-data`, and marked VERIFIED with no drift caveat needed. Baseline agent behavior would misroute this to a row-level calc and silently produce wrong numbers.
+**Example:** "Translate this DAX: `CALCULATE(SUM(Sales[Amount]), FILTER(Sales, Sales[Region] = "West"))`" returns a conditional aggregate (`SUM(IF [Region] = "West" THEN [Amount] END)`), because the FILTER only narrows rows and leaves the grouping alone. It is authored via `author-calc`, placed on a scratch sheet next to SUM(Amount), verified via `get-summary-data` against that comparison value, and marked VERIFIED with no drift caveat needed. Baseline agent behavior would write a mixed-aggregation row-level calc that Tableau rejects, or a FIXED LOD that shows the West total on every row and ignores filters.
 
 ***
 
@@ -44,8 +44,8 @@ After a verified translation, it optionally hands off to Calc Optimizer for a pe
 ## What you'll need
 
 - Tableau Studio with the target datasource actively connected
-- The source expression pasted verbatim, and the dialect stated (SQL and which vendor, Excel, or DAX)
-- The MCP tools Calc Translator uses: `get-datasources`, `list-available-fields`, `resolve-field`, `author-calc`, `add-worksheet`, `rename-sheet`, `add-field`, `get-summary-data`, `get-sheets`
+- The source expression pasted verbatim. The dialect is inferred from the syntax; you're asked only when it is ambiguous or the SQL vendor matters
+- The MCP tools Calc Translator uses: `get-datasources`, `list-available-fields`, `resolve-field`, `validate-calculated-field`, `author-calc`, `add-worksheet`, `rename-sheet`, `add-field`, `get-summary-data`, `get-sheets`, and `delete-sheet` (scratch-sheet cleanup, only after you confirm)
 - One expression per invocation. Multiple expressions run as separate cycles.
 
 ## Example walkthrough
@@ -60,12 +60,12 @@ Phase 0 - Intake and Setup
   Target datasource: Sales_Extract (auto-selected, only one connected)
   Parameter-referencing calcs on target: none. Standard write mode.
 
-Phase 1 - Parse and Route
-  Aggregation with a PARTITION BY dimensional context.
-  Per the Calc-Type Routing table, this routes to an LOD, not a
-  window/table calc.
+Phase 1 - Parse and Route (one combined confirmation)
+  Aggregation per PARTITION BY with no ORDER BY: routing rule R5,
+  a FIXED LOD on Region, not a window/table calc.
   Fields referenced: Amount, Region.
-  Proposed routing: FIXED LOD on Region. Confirm before I resolve?
+  Proposed name: T: Region Total (15 of 20 chars). I'll add this
+  calc and scratch sheet T-Verify-2026-09-11-1523. Go ahead?
 
   [user confirms]
 
@@ -77,20 +77,26 @@ Phase 3 - Translate and Write
     { FIXED [Region] : SUM([Amount]) }
     // Translated from SQL SUM(Amount) OVER (PARTITION BY Region).
 
-  Proposed name: T: Region Total (15 chars, under 20-char cap).
   Pre-write validation gate:
     - No parameter double-qualification: PASS
     - Name length: PASS (15/20)
     - Comment position: PASS (at end)
     - No collision: PASS
+    - Formula validates: PASS
   Writing via author-calc.
   Confirmed present in list-available-fields.
 
 Phase 4 - Verify
   Scratch sheet: T-Verify-2026-09-11-1523
-  Placed [T: Region Total] and [Region] on Detail.
-  get-summary-data returned per-region totals matching source.
-  Status: VERIFIED. No drift caveat needed.
+  Placed [Region] on Rows and SUM([T: Region Total]) on Text, with
+  SUM([Amount]) beside it as the comparison value.
+  get-summary-data: each region's total matches SUM(Amount).
+  Status: VERIFIED at the unfiltered level.
+  Filtered probe (one Category filter added by you): the FIXED
+  totals did not change.
+  Drift caveat (Drift #6): SQL's window sum respects the query's
+  WHERE clause, but a FIXED LOD ignores regular dimension and date
+  filters. To match, add those filters to context.
 
 Phase 5 - Handoff Offer
   This is an LOD. Want me to hand off to calc-optimizer for a
@@ -103,9 +109,10 @@ If you decline the handoff, the run closes with a delivery summary: "Handoff dec
 
 - **Deterministic calc-type routing.** Source pattern (aggregation, partition context, window function, lookup) maps to one Tableau calc type via the routing table, not by model judgment.
 - **Function mappings for three dialects.** Top 20 SQL functions (across Snowflake, BigQuery, SQL Server, Redshift, Postgres, ANSI), top 15 Excel functions, top 15 DAX functions. Each entry includes drift notes where the mapping is approximate.
-- **Semantic drift catalog** for the six most common approximate translations: SQL integer vs. float division, DAX context transition, Excel error semantics vs. Tableau nulls, timezone handling, rounding modes, and FIXED LODs ignoring dimension and date filters (fix: Add to Context). Caveat text is included verbatim in the output when the drift applies.
-- **Pre-write validation gate.** Every calc is checked for parameter double-qualification, name length (20-char cap), comment position (comments go at the end because `author-calc` collapses leading newlines), and name collision (`T:` prefix) before being written.
-- **Mandatory verification.** Every translated calc is placed on a scratch sheet and read via `get-summary-data`. Status is VERIFIED, DRIFT (delta reported), or UNVERIFIED (verification impossible, run does not close as complete).
+- **Semantic drift catalog** for the six most common approximate translations: SQL integer vs. float division, DAX context transition, Excel error semantics vs. Tableau nulls, timezone handling, rounding of exact .5 values (depends on the data source), and FIXED LODs ignoring dimension and date filters (fix: Add to Context). Caveat text is included verbatim in the output when the drift applies. Rules and catalog live in `skill-expertise/translation_rules.md`; the canonical run is in `skill-expertise/worked_example.md`.
+- **Pre-write validation gate.** Every calc is checked for parameter double-qualification, name length (20-char cap), comment position (comments go at the end because `author-calc` collapses leading newlines), name collision (`T:` prefix), and formula validity (`validate-calculated-field`) before being written.
+- **Mandatory verification.** Every translated calc is placed on a scratch sheet and read via `get-summary-data`, then compared with an expected, source or hand-calculated value. Status is VERIFIED (matches the comparison value), DRIFT (delta reported), or UNVERIFIED (no comparison value or verification impossible; the run does not close as complete). FIXED translations also get a filtered probe and always carry the Drift #6 caveat.
+- **Scratch-sheet cleanup.** At the end you're asked whether to delete the scratch sheet; it is deleted only on your yes, and the calc stays either way.
 - **Optional Calc Optimizer handoff.** After VERIFIED, offers a routing-based handoff to calc-optimizer (any calc type) for a performance pass. Declining is a valid completion state.
 - **Manual follow-ups called out.** Parameter creation, join setup where a VLOOKUP was refused, `T:` prefix cleanup once the translation is approved.
 
@@ -113,8 +120,8 @@ If you decline the handoff, the run closes with a delivery summary: "Handoff dec
 
 - **One expression per run.** Multiple expressions get sequential cycles, not a batch.
 - **Refuses lookup translations.** VLOOKUP, HLOOKUP, XLOOKUP, INDEX-MATCH, DAX RELATED are joins, not calcs. Calc Translator refuses and hands off to join-and-relationship-advisor.
-- **Does not create parameters.** If the source references a parameter, Calc Translator names it, describes its type/default, and gives manual creation instructions. `author-parameter` is documented as unreliable and Calc Translator will not use it.
-- **Does not create Sets or hierarchies.** Sets are invisible to `resolve-field`, `list-available-fields`, and shelf-placement tools regardless of how they're created. For a Top-N Set translation, Calc Translator proposes a `RANK()`-based table calc filter instead, and notes that placing it on the Filters shelf is a manual Desktop step (no Filters-shelf placement tool exists in this environment).
+- **Does not create parameters.** If the source references a parameter, Calc Translator names it, describes its type/default, and gives manual creation instructions. Parameter creation goes to the built-in authoring skill (`tableau-desktop-authoring`) or the manual steps; Calc Translator doesn't call `author-parameter` itself.
+- **Does not create Sets or hierarchies.** Sets are invisible to `resolve-field`, `list-available-fields`, and shelf-placement tools regardless of how they're created. For a Top-N Set translation, Calc Translator proposes a `RANK()`-based table calc filter instead, and hands the Filters-shelf placement to Worksheet Builder (worksheet XML route) or gives the manual step.
 - **DAX `EARLIER()` and full `CALCULATE` context transition have no exact Tableau equivalent.** The translation approximates the common case with a strong drift caveat. Verify against the source system for nested-filter scenarios.
 - **Small samples reduce verification confidence.** If the target datasource returns fewer than ~5 rows on the verification probe, Calc Translator notes lower confidence in the delivery summary. Drift that only appears at scale can be masked.
 - **Does not mutate the source artifact.** SQL query, Excel workbook, and DAX model are read-only. Calc Translator translates into Tableau, never modifies the origin.
@@ -124,7 +131,7 @@ If you decline the handoff, the run closes with a delivery summary: "Handoff dec
 
 - **"The translation returned wrong numbers."** Check the drift status in the delivery summary. If it says VERIFIED with no drift caveat, verify at scale (the verification sample may have been small). If it says DRIFT, the delta is reported and Calc Translator will offer to reformulate.
 - **"`author-calc` succeeded but the calc isn't in `list-available-fields`."** Check Tableau Studio for a blocking modal dialog. Calc Translator does not retry against a blocked Desktop. Dismiss the modal, then it retries once.
-- **"A freshly-created parameter isn't resolving by bare name."** Known platform reliability gap in new-parameter resolution, distinct from the `author-parameter` Windows bug. Reselect or refresh the Data pane in Desktop and retry. If still failing, Calc Translator gives manual instructions to create the calc in Desktop's editor directly.
+- **"A freshly-created parameter isn't resolving by bare name."** Known platform reliability gap in new-parameter resolution, distinct from the old `author-parameter` Windows bug. Reselect or refresh the Data pane in Desktop and retry. If still failing, Calc Translator gives manual instructions to create the calc in Desktop's editor directly.
 - **"`resolve-field` returned multiple matches for the same field name."** Same field name across tables or datasources. Calc Translator stops and asks you to pick — it will not guess based on position or first-match.
 - **"The source function has no Translation Rules entry."** Calc Translator reports the gap plainly, offers the closest analog with a strong drift caveat.
 - **"Verification says UNVERIFIED."** Datasource may have disconnected or the cloud query timed out. Calc Translator retries once, and on a second failure logs UNVERIFIED with manual verification instructions rather than declaring the run complete.

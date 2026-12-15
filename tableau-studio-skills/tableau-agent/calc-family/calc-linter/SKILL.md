@@ -5,15 +5,13 @@ description: "Use when the user says 'Lint this calc', 'check this calc's style'
 
 # Calc Linter
 
-## When to use (full trigger detail)
-
-Lint one existing Tableau calculated field per run against a locked house-style catalog (naming, comments, indentation, structural clarity), report violations with severity + rationale, and optionally rewrite on explicit user opt-in. Style-only scope. Consumes calc_write_handoff/1 or calc_debug_handoff/1 or calc_optimize_handoff/1 from upstream peers, or fires standalone on a lint ask. Runs an 8-check Validation Gate plus a mandatory R-EQUIV-01 equivalence check on any rewrite. Emits calc_lint_handoff/1. Correctness bugs route to calc-debugger; perf rewrites route to calc-optimizer; new calc authoring routes to calc-writer. Triggers on lint this calc, check this calcs style, rewrite for readability, does this calc follow our house style, check my calc naming, style-check this calc, or when a calc_write_handoff/1 / calc_debug_handoff/1 / calc_optimize_handoff/1 arrives and the user says now lint it. Do NOT trigger for writing new calcs (calc-writer), fixing broken/wrong-value calcs (calc-debugger), performance rewrites (calc-optimizer), cataloging calcs across a data source (calc-inventory), workbook-level style tuning (workbook-auditor), or model/relationship style (join-and-relationship-advisor).
-
 ## Purpose
 
 Lint one existing Tableau calculated field per run against a locked house-style catalog. Report violations with severity plus rationale, or (on explicit user opt-in) rewrite the calc to fix them. Style-only scope. Value-preserving.
 
 ## Trigger Conditions
+
+Fires standalone on a lint ask, or when a `calc_write_handoff/1` / `calc_debug_handoff/1` / `calc_optimize_handoff/1` payload from an upstream calc-family peer arrives and the user says now lint it. Every rewrite runs the 8-check Validation Gate plus mandatory R-EQUIV-01; every delivery emits `calc_lint_handoff/1`.
 
 Positive triggers: lint this calc, check this calcs style, rewrite for readability, does this calc follow our house style, check my calc naming, style-check this calc, or arrival of a `calc_write_handoff/1` / `calc_debug_handoff/1` / `calc_optimize_handoff/1` payload followed by the user saying now lint it.
 
@@ -25,6 +23,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 | This calc is broken / returns wrong values / errors. | `calc-debugger` |
 | This calc is slow / optimize this calc. | `calc-optimizer` |
 | List all calcs in this data source. | `calc-inventory` |
+| Audit all my calcs / check calc quality across the workbook. | `calc-hygiene-scan` |
 | This dashboards style is inconsistent. | `workbook-auditor` |
 | This join / relationship naming is inconsistent. | `join-and-relationship-advisor` |
 | Help me with a calc (ambiguous). | `calc-orchestrator` |
@@ -33,7 +32,7 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 ## Scope Boundaries
 
 - IN: linting one calc per run against a locked house-style catalog; reporting violations with severity plus rationale; rewriting on explicit user opt-in with mandatory runtime equivalence verification; emitting `calc_lint_handoff/1`. Also IN: an explicit clean verdict when no violations surface.
-- OUT: correctness fixes (`calc-debugger`); performance rewrites (`calc-optimizer`); new calc authoring (`calc-writer`); dashboard-level style tuning (`workbook-auditor`); join/relationship naming (`join-and-relationship-advisor`); linting across multiple calcs in one run (per-calc; multi-calc requires HC#1 opt-in); parameter, set, or hierarchy creation (platform gap); style-config file loading (skill uses only its locked catalog; user-supplied style files are out of scope).
+- OUT: correctness fixes (`calc-debugger`); performance rewrites (`calc-optimizer`); new calc authoring (`calc-writer`); dashboard-level style tuning (`workbook-auditor`); join/relationship naming (`join-and-relationship-advisor`); linting across multiple calcs in one run (per-calc; multi-calc requires HC#1 opt-in); workbook-wide calc quality audits (`calc-hygiene-scan`); parameter, set, or hierarchy creation (out of scope for this skill); style-config file loading (skill uses only its locked catalog; user-supplied style files are out of scope).
 
 ### Edge-Case Boundaries
 
@@ -53,6 +52,10 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 | Datasource disconnects mid-lint | Stop immediately. Report which phase was in progress. Do not emit `calc_lint_handoff/1`. Ask user to reconnect before resuming. |
 | Rewrite would violate value semantics via IF-to-CASE reordering, NULL propagation change, or short-circuit swap | Reject candidate at V-gate. Never ship a cosmetic rewrite that silently changes NULL/order semantics. Document in report as flagged but not rewritten: value-semantics risk. |
 | S-NAME-* rewrite would rename a calc that other calcs in the same data source depend on | Tableau stores calc-to-calc references by internal ID (`[Calculation_...]`), so a caption rename does not break formulas inside the workbook. It can still confuse readers and break anything outside the workbook that cites the name (published-datasource consumers, external docs). Before authoring the rename, get the target calc's internal name from `list-available-fields` and search every formula for that internal name AND the caption. If any dependents exist, refuse the rename by default and report `notes: rename held: [N] calcs depend on this calc ([calc names]). Renaming won't break them in this workbook, but check published-datasource consumers and docs that cite the old name.` User can override with an explicit second opt-in. Never silent. |
+| A Desktop dialog is open and tool calls hang or fail | Stop calling tools. Ask the user to dismiss the dialog in Desktop, then resume at the phase that was in progress. |
+| `get-summary-data` returns a permission or row-level-security error | Do not retry with other dimensions. Mark that rewrite `verified_equivalent: false`, deliver it report-only with the suggested rewrite text, and say the data could not be read. |
+| A calc named `[original name] Clean` already exists (prior run or user-made) | Never overwrite it. Author as `[original name] Clean 2` (then `Clean 3`), tell the user the name used, and record it in `rewritten_calc_name`. |
+| Target calc belongs to a published datasource (Desktop can't edit its formula in place) | Deliver report-only with the suggested rewrite text. Do not offer overwrite (HC#12). Manual path: edit the calc in the original data source and republish it. |
 
 ## Hard Constraints
 
@@ -61,22 +64,27 @@ Do NOT trigger on the following adjacent asks. Refuse by exact slug.
 - HC#3: Locked house-style catalog in `skill-expertise/style_catalog.md` is the rule authority. 12 rules with severity tiers (error/warning/info). Never invent a new rule or reorder severity mid-run.
 - HC#4: One-clarifier discipline. Ambiguous asks get exactly one combined clarifier, never chained.
 - HC#5: No field, parameter, set, or hierarchy fabrication.
-- HC#6: No parameter, set, or hierarchy creation (platform gap).
-- HC#7: Every delivery emits `calc_lint_handoff/1` YAML unprompted with all required fields non-blank.
+- HC#6: No parameter, set, or hierarchy creation (out of scope for this skill).
+- HC#7: Every delivery emits `calc_lint_handoff/1` YAML unprompted with all required fields non-blank. Place it last, after the human report, under its own `Handoff` heading.
 - HC#8: Validation Gate before delivery of any rewrite. 8-check gate identical to calc-writer/debugger/optimizer, plus mandatory R-EQUIV-01 equivalence verification with fail-open on double failure.
-- HC#9: Must read the original formula. If not pasted or resolvable from an upstream handoff payload, ask for it.
+- HC#9: Must read the original formula. Read it from the `formula` field of `list-available-fields` (verbosity: full) first. Ask the user for it only if it is not pasted, not in an upstream handoff payload, and not readable there.
 - HC#10: Style-only scope. If root cause of the ask is correctness (calc-debugger) or performance (calc-optimizer), route by exact slug. Never absorb.
 - HC#11: Report-mode default; rewrite requires explicit user opt-in. Lint this calc alone triggers report-only. Rewrite it to match or fix the style is the opt-in phrase. Never silently rewrite.
 - HC#12: Rewrite discipline. Default: author the rewritten calc as `[original name] Clean`. Overwriting the original requires explicit user opt-in confirmation, which is never waived by user pressure (just do it without asking).
 - HC#13: Function signatures are looked up in `skill-expertise/INDEX.md` and its category files, never guessed. Same discipline as calc-writer, calc-debugger, and calc-optimizer. If a rewrite needs a function that isn't in the library, drop that candidate and never invent a signature.
+- HC#14: Permanent objects. Desktop has no delete-calc tool, so every calc this skill authors stays in the workbook. Before `author-calc`: check the candidate with `validate-calculated-field`, list the exact calc name(s) that will be created, and get a yes. In R-EQUIV-01, reuse the existing original calc; never re-author it. The scratch worksheet is the only object this skill removes.
 
 ## Tools Used
 
 - `get-datasources` — Phase 0 (identify target DS).
-- `list-available-fields` — Phase 1 (verify all referenced fields exist; resolve AGG-flag for each). Default practice, not just the >100-field edge case: batch calls in groups of ~10 with inline progress notes whenever the workbooks field count makes a single call unwieldy.
+- `list-available-fields` — Phase 1 (read the original formula from the `formula` field with verbosity: full; verify all referenced fields exist; resolve AGG-flag for each). Phase 5 (read the authored calc back). Default practice, not just the >100-field edge case: batch calls in groups of ~10 with inline progress notes whenever the workbooks field count makes a single call unwieldy.
 - `resolve-field` — Phase 1 (resolve derivation prefix per fields actual AGG-flag; never string-match the formula).
-- `author-calc` — Phase 5 (author the rewritten calc, only on user opt-in).
-- `get-summary-data` — Phase 6 (mandatory R-EQUIV-01 verification: author original + rewrite on scratch worksheet, compare aggregated values). On a live (non-extract) datasource connection, this call is slower than on an extract; apply the high-cardinality sampling cap (top 200 + random 100) proactively rather than waiting for the >500-group threshold to be reached, to bound wait time.
+- `validate-calculated-field` — Phase 4 (check each kept candidate's syntax before any `author-calc`; a failed check drops the candidate without creating a calc).
+- `author-calc` — Phase 5 (author the rewritten calc, only on user opt-in and after the HC#14 confirmation).
+- `add-worksheet` — Phase 6 (create the `Linter Scratch` sheet; fresh name on collision).
+- `add-field` then `apply-worksheet` — Phase 6 (place the touched dimensions plus the original calc and `[original name] Clean` on the scratch sheet). Depends on `add-worksheet`.
+- `get-summary-data` — Phase 6 (mandatory R-EQUIV-01 verification: existing original calc + authored rewrite on the scratch worksheet, compare aggregated values). On a live (non-extract) datasource connection, this call is slower than on an extract; apply the high-cardinality sampling cap (top 200 + random 100) proactively rather than waiting for the >500-group threshold to be reached, to bound wait time. Depends on `apply-worksheet`.
+- `delete-sheet` then `get-sheets` — Phase 8 (remove the scratch sheet and confirm it is gone).
 - No file writes. Skill is compute-only; downstream consumers write.
 
 ## House-Style Catalog (Locked, 12 Rules)
@@ -107,15 +115,15 @@ Every violation is reported with its rule ID, severity, and one-line rationale. 
 
 ## Phase Sequence
 
-- **Phase 0.** Identify target data source. Multi-source ambiguity fires HC#4 clarifier with role/type disclosure.
-- **Phase 1.** Read the original formula. Resolve every field reference via `list-available-fields`/`resolve-field`. Refuse silent substitution on missing fields (HC#5). Re-verify any consumed handoff payloads references.
+- **Phase 0.** Identify target data source. Multi-source ambiguity fires HC#4 clarifier with role/type disclosure. If a `calc_lint_handoff/1` for the same calc is already in this session: when the current formula and name match its `original_formula` and `original_calc_name` exactly, reuse that result and say so; otherwise run the full lint and label each violation `unchanged`, `new` or `resolved` against the prior handoff.
+- **Phase 1.** Read the original formula from the `formula` field of `list-available-fields` (verbosity: full); ask the user only if it is not readable (HC#9). Resolve every field reference via `list-available-fields`/`resolve-field`. Refuse silent substitution on missing fields (HC#5). Re-verify any consumed handoff payloads references.
 - **Phase 2.** Run the calc against the 12-rule catalog. Log every violation with severity + rationale.
 - **Phase 3.** Assemble the lint report. Group violations by severity (error → warning → info). If zero violations, deliver clean verdict.
-- **Phase 4.** If user opted in to rewrite (HC#11), generate rewrite candidates per violation. Filter through the V-gate. Reject any candidate that itself violates a V-gate rule or would change returned values. Before keeping any candidate, look up every function it uses in `skill-expertise/INDEX.md` per HC#13.
-- **Phase 5.** Author the rewritten calc via `author-calc` as `[original name] Clean` (or overwrite the original only if user explicitly opted in per HC#12).
-- **Phase 6.** Mandatory R-EQUIV-01 equivalence verification. Author both original and rewrite on a scratch worksheet. Sample aggregated values by every dimension the original touches. Compare row-by-row. Fail-open on double failure per HC#8.
-- **Phase 7.** Emit `calc_lint_handoff/1` YAML unprompted with violations, rewrites (if any), and verification status.
-- **Phase 8.** Clean up scratch worksheet.
+- **Phase 4.** If user opted in to rewrite (HC#11), generate rewrite candidates per violation. Filter through the V-gate. Reject any candidate that itself violates a V-gate rule or would change returned values. Before keeping any candidate, look up every function it uses in `skill-expertise/INDEX.md` per HC#13, then check the consolidated candidate with `validate-calculated-field`. A failed check drops the candidate (report-only for that violation); nothing is authored.
+- **Phase 5.** Pre-author confirmation (HC#14): show the exact calc name that will be created (`[original name] Clean`, or the numbered form on collision) and its formula, say it can't be removed by the agent once created, and wait for a yes. Then author via `author-calc` (or overwrite the original only if user explicitly opted in per HC#12). Read the new calc back with `list-available-fields` and compare its formula to the intended rewrite, after mapping any internal `[Calculation_...]` tokens to captions; a mismatch stops the run and is reported.
+- **Phase 6.** Mandatory R-EQUIV-01 equivalence verification. `add-worksheet` a `Linter Scratch` sheet (fresh name on collision), `add-field` every dimension the original touches plus the existing original calc (never re-authored) and the authored rewrite, `apply-worksheet`, then `get-summary-data`. Compare row-by-row. Fail-open on double failure per HC#8. Failure branch: if R-EQUIV-01 fails, tell the user the `[original name] Clean` calc stays in the workbook and give the manual delete step (Data pane, right-click the calc > Delete). Before authoring a second candidate, repeat the Phase 5 confirmation, since it adds another permanent calc; if the user declines, deliver report-only for that violation.
+- **Phase 7.** Emit `calc_lint_handoff/1` YAML unprompted with violations, rewrites (if any), and verification status, after the human report (HC#7).
+- **Phase 8.** Clean up scratch worksheet: `delete-sheet` the scratch name used, then `get-sheets` to confirm it is gone. If it remains, tell the user its name.
 
 ## Validation Gate
 
@@ -128,11 +136,16 @@ Full spec in `skill-expertise/validation_gate.md`. 8-check gate identical to cal
 - R-NULL-01: NULL handling explicit.
 - R-BOOL-01: TRUE/FALSE/NULL, not 1/0/-1.
 - R-PERF-01: no row-level string ops in aggregations.
-- R-NAME-01: `[original name] Clean` default; the original name part is ≤20 chars unless the original was longer. The ` Clean` suffix doesn't count.
+- R-NAME-01: `[original name] Clean` default (`Clean 2`, `Clean 3` on collision); the original name part is ≤20 chars unless the original was longer. The ` Clean` suffix doesn't count.
 
 Plus the optimizer-shared runtime check:
 
 - **R-EQUIV-01:** any rewrite returns the same values as the original for every group. Verified via runtime equivalence check on scratch worksheet. Fail-open on double failure per HC#8. High-cardinality sampling cap (>500 groups → top 200 + random 100). Zero-dimension FIXED LOD read-gap recovery discipline preserved from calc-optimizer.
+
+Plus two delivery checks (pass/fail, run every time):
+
+- **Read-back:** after `author-calc`, the calc read back via `list-available-fields` has the intended formula (internal `[Calculation_...]` tokens mapped to captions). Fail: stop and report; do not run R-EQUIV-01 on a calc that didn't land as intended.
+- **Count match:** before delivery, the Summary count N equals `len(violations)` in the handoff, and the error/warning/info counts match the severities in that list. Fail: rebuild the report from the handoff list.
 
 ## Verification Derivation-Prefix Rule
 
@@ -145,8 +158,11 @@ Resolve derivation prefixes from the calcs actual AGG-flag via `list-available-f
 - Naming rewrites (S-NAME-*) never touch the formula body. Renaming is authoring a new calc with the new name, not editing.
 - Comment additions never change formula semantics but can trigger `author-calc` reject if the comment syntax collides with formula syntax. Verify author-calc round-trip before delivery.
 - Whitespace/indentation edits are semantically no-ops in Tableaus parser but must still pass R-EQUIV-01 as belt-and-braces.
+- Calcs can't be deleted by any tool (platform gap). Every authored `[original name] Clean`, including one that later fails R-EQUIV-01, stays until the user deletes it in the Data pane. HC#14 governs this.
 
 ## Scale-Tier Branching
+
+Tiny calcs (one line): record S-COMMENT-01 (needs more than 5 lines), S-FORMAT-03 (needs more than one line) and, when there is no IF, S-STRUCT-01 as not applicable without further checking. Every other rule still runs in the locked Detection Order, since single-line calcs can break S-STRUCT-02/03/04 and S-COMMENT-02.
 
 For calcs with more than ~50 lines, batch the rule catalog into two passes: structural rules (S-STRUCT-*) first, then naming/formatting. For workbooks with more than ~100 fields (relevant when re-verifying handoff references), batch `list-available-fields` in groups of ~10 with inline progress notes.
 
@@ -166,6 +182,9 @@ Every lint delivery renders this exact structure, even for clean verdicts:
 - **Info:** same shape.
 - **Rewrite delivered:** yes/no (only yes if user opted in AND R-EQUIV-01 passed).
 - **Trade-offs (if rewrite delivered):** readability, maintainability, downstream impact. None surfaced is valid.
+- **Handoff:** the `calc_lint_handoff/1` YAML, last, under its own heading (HC#7).
+
+Overflow: if there are more than 10 violations, show every error and warning, then the first 5 info items followed by `N more info items. Say show all to see them.` The Summary count and the handoff always cover every violation.
 
 ## Handoff Contract
 

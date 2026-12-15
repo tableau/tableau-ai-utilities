@@ -9,10 +9,10 @@ Locked catalog of Tableau Desktop 2026.2 (Beta) connectors grouped by source typ
 | Snowflake | Snowflake | ODBC generic | Snowflake ODBC/JDBC driver |
 | Databricks | Databricks | ODBC generic | Databricks ODBC driver |
 | Google BigQuery | Google BigQuery JDBC | Google BigQuery | Bundled |
-
-*Note: JDBC is listed as primary for BigQuery because it supports custom SQL and legacy project/dataset browsing patterns the native connector doesn't cover; the native "Google BigQuery" connector is the simpler alternate for standard OAuth-only, no-custom-SQL use.*
 | Amazon Redshift | Amazon Redshift | ODBC generic | Redshift ODBC driver |
 | Azure Synapse | Azure Synapse Analytics | ODBC generic | Bundled |
+
+*Note: JDBC is listed as primary for BigQuery because it supports custom SQL and legacy project/dataset browsing patterns the native connector doesn't cover; the native "Google BigQuery" connector is the simpler alternate for standard OAuth-only, no-custom-SQL use.*
 
 ## Relational Databases
 

@@ -12,6 +12,12 @@ Deterministic output shape. Every delivery renders these sections in this order.
 - **Findings by severity:** Critical {N_c}, Warning {N_w}, Note {N_n}, Info {N_i}
 - **Sample-size status:** {all_verified | mixed | all_unverified}
 
+## Field Overview (only when 10+ geographic fields)
+
+| Field | Role | Datatype | Used on sheets | Highest finding |
+|---|---|---|---|---|
+| {field_name} | {role} | {datatype} | {N} | {G_id severity or "none"} |
+
 ## Findings by Severity
 
 ### Critical ({N_c})
@@ -75,6 +81,12 @@ notes: {optional_free_text}
 - Sample-size status in Summary is `all_verified` (all findings ≥1000 rows), `mixed` (some verified, some not), or `all_unverified`.
 - Handoff section renders three routing options plus the "no handoff" fallback.
 - Handoff YAML renders only when downstream skill requested.
+- Field Overview renders only when the data source has 10+ geographic fields; otherwise omit it.
+- Several data sources audited (map sheets on different data sources): render the whole template once per data source, in the order the map sheets appear.
+
+## Overflow
+
+If a severity band has more than 15 findings, render the first 15 in the band's sort order, then one line per G-ID for the rest: "{G_id}: {N} more fields ({field_1}, {field_2}, ...)". The band header count and the Summary count include the grouped findings.
 
 ## What NOT to Render
 
@@ -85,10 +97,12 @@ notes: {optional_free_text}
 
 ## Refuse to Deliver on Validation Gate Failure
 
-If Phase 4 fails V1, V2, or V3, do NOT render this template as-is:
+If Phase 4 fails any of V1-V5, do NOT render this template as-is:
 
 - **V1 fail (finding without G-ID):** Drop the finding. Never render an unlabeled geographic finding.
 - **V2 fail (severity off-rubric):** Recompute severity from rubric. If ambiguous, pick higher severity.
 - **V3 fail (no sample size):** Flag the finding as "unverified" rather than dropping.
+- **V4 fail (Summary counts differ from rendered findings):** Recount each band and fix the Summary.
+- **V5 fail (G2/G3 rate without a source label):** Label it "estimated" unless a screenshot or user-supplied count backs it.
 
 The Validation Gate is a hard block, not a soft warning.

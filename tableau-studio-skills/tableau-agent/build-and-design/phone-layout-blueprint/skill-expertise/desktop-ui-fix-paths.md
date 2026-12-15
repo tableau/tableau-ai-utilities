@@ -4,12 +4,16 @@ Numbered Desktop UI instructions for each rule in the P-catalog. The skill's Aud
 
 All paths are for Tableau Studio. Paths assume the workbook is open and the phone layout is selected in the Layout pane.
 
+**Data app sheets.** Zone-level steps (size, Hidden on phone, container swaps) apply as written. Marks, text, colors and controls drawn inside a data app are changed in the app, not through these Desktop steps (`data_apps.md`).
+
 ## P1. Fixed sizing on the phone layout
 
 1. In the Dashboard pane on the left, click **Size**.
 2. In the Size dropdown, select **Fixed size**.
 3. If a size is not already chosen, pick a preset (typical phone: 375x812 or 414x896) or enter a custom width and height.
 4. Save the workbook.
+
+This stays a manual step. Setting a fixed size through the dashboard XML was confirmed on 2026-12-03 only for the default (desktop) layout, not for a phone device layout.
 
 ## P2. Vertical stack over horizontal containers
 
@@ -68,7 +72,7 @@ Show/hide floating containers with button-triggered visibility are not available
 2. Add the Filters worksheet to the phone layout as its own vertical container, placed at the top or bottom of the stack.
 3. On the desktop layout, right-click the Filters worksheet → **Hidden on phone**? No, reverse: on the phone layout keep it visible; on the desktop layout, right-click → **Hidden on desktop** if that variant exists in your version, otherwise leave the Filters worksheet visible on desktop too.
 4. Set the Filters worksheet's container size so it does not dominate the KPI band.
-5. Ask the user their Tableau version if you cannot determine which path applies. Never route them to the modern path without confirming the version supports it.
+5. Use this fallback only when the Desktop version is pre-2020.4 or the author says the show/hide option is missing. In Tableau Studio the Desktop is current; read the version with `get-app-info` if it matters rather than asking (SKILL.md HC-9).
 
 ## P8. Tap-target size 44x44px minimum
 

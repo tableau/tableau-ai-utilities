@@ -2,7 +2,7 @@
 
 Recommends join versus relationship, diagnoses cardinality mismatches, and predicts row-explosion or measure-doubling before it silently corrupts your dashboard. Advisory-only. Scoped to two-table pairs.
 
-**Example:** You point it at Orders and Returns. It samples uniqueness on both sides of Order ID, classifies the pair as many-to-many, recommends a relationship (not a join), and flags that SUM(Sales) will double because both tables are many-to-many via Order ID. Routes the fix to `calc-writer` with the LOD pattern name.
+**Example:** You point it at Orders and Returns. It samples uniqueness on both sides of Order ID, classifies the pair as many-to-many, and flags that SUM(Sales) doubles under the current join because both tables repeat Order ID. It recommends a relationship (not a join), which removes the doubling, and if the join must stay, routes the dedupe LOD fix to `calc-writer` with the pattern name.
 
 ## What it does
 

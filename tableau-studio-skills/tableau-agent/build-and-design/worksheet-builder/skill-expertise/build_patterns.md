@@ -251,7 +251,13 @@ COLOR: [Measure] | SUM
 TEXT: [Measure] | SUM (highlight-table variant only — omit for a pure color-only heatmap)
 ```
 
-**Build steps:** scaffold via any two-field template (e.g. `magnitude-simple-bar` with dimension A + measure), then hand-edit the worksheet XML — add dimension B's column def/column-instance, set `<mark class="Square">`, put each dimension on its own shelf (rows/cols), and encode the measure on `color` (+ `text` and `mark-labels-show`/`mark-labels-cull` format attrs for the highlight-table variant). Remove any stale title/axis-title text left over from the scaffold template. Verify cell count via `get-summary-data` — rows × cols members should equal the returned row count.
+**Build steps (same path as the SKILL.md Phase 4 heatmap early exit):**
+1. `add-worksheet` to create a blank sheet.
+2. `add-field`: dimension A → rows, dimension B → cols, measure → color, and (highlight-table variant only) the same measure → text.
+3. `get-xml` (`kind: worksheet`), set `<mark class="Square">` (plus the `mark-labels-show`/`mark-labels-cull` format attrs for the highlight-table variant), then `apply-worksheet` once.
+4. Verify cell count via `get-summary-data` — rows × cols members should equal the returned row count.
+
+**Fallback (older route), only if step 2 fails:** scaffold via any two-field template (e.g. `magnitude-simple-bar` with dimension A + measure), then hand-edit the worksheet XML — add dimension B's column def/column-instance, set `<mark class="Square">`, put each dimension on its own shelf (rows/cols), and encode the measure on `color` (+ `text` and `mark-labels-show`/`mark-labels-cull` format attrs for the highlight-table variant). Remove any stale title/axis-title text left over from the scaffold template. Then run step 4.
 
 ***
 
@@ -261,12 +267,19 @@ TEXT: [Measure] | SUM (highlight-table variant only — omit for a pure color-on
 
 ```
 MARK TYPE: Line
-COLUMNS: [Date field] | Month-Trunc, continuous   (small multiples across columns)
-ROWS: [Facet dimension] * [Measure]                (small multiples down rows — nest with add-field)
+
+Facet across columns (side-by-side panels):
+COLUMNS: ([Facet dimension] * [Date field])   | Date as Month-Trunc, continuous
+ROWS:    [Measure]                            | SUM
+
+Facet down rows (stacked panels, one per category):
+COLUMNS: [Date field]                         | Month-Trunc, continuous
+ROWS:    ([Facet dimension] / [Measure])      | SUM
 ```
 
-- **Facet across columns** (side-by-side panels): keep the date field on Columns, and place `([Facet dimension] * [Date field])` on... actually the working shape is Rows = `[Measure]`, Cols = `([Facet] * [Date field])` — the two different fields on the same shelf, joined by `*`, create separate panes per facet member, in facet-then-date column order.
-- **Facet down rows** (stacked vertically, one panel per category): swap the shelves — Cols = `[Date field]` only, Rows = `([Facet dimension] / [Measure])` (nesting a dimension then a measure on rows uses `/` — confirmed via `add-field`'s own generated XML, not `*`). Build the plain trend chart first, then use `add-field` to append the facet dimension to whichever shelf (rows or cols) should carry it — the tool generates the correct `*`/`/` operator; don't guess it by hand. Wrap the final expression in parentheses if hand-editing: `([DS].[none:Facet:nk] / [DS].[sum:Measure:qk])`.
+- **Facet across columns:** the facet dimension and the date field on the same Columns shelf, joined by `*`, create separate panes per facet member, in facet-then-date column order. The measure stays alone on Rows.
+- **Facet down rows:** the date field stays alone on Columns. Nesting a dimension then a measure on Rows uses `/` (confirmed via `add-field`'s own generated XML, not `*`).
+- **Both orientations:** build the plain trend chart first, then use `add-field` to append the facet dimension to whichever shelf (rows or cols) should carry it — the tool generates the correct `*`/`/` operator; don't guess it by hand. Wrap the final expression in parentheses if hand-editing: `([DS].[none:Facet:nk] / [DS].[sum:Measure:qk])`.
 - **Verify row/column orientation** via `get-summary-data` (facet member × time period count) before reporting done — an `add-field` or `bind-template` result claiming a field was "silently dropped" on this kind of shelf edit is not always accurate; confirm with real data either way.
 - A `bind-template` call using an optional `color_series`/`facet_col` slot can land the facet dimension on BOTH the color encoding AND the axis shelf (via `*`), producing small multiples when the ask actually wanted one overlaid chart with colored lines — check the readback and strip the dimension from rows/cols (keep only the color encoding) if that's not what was asked for.
 

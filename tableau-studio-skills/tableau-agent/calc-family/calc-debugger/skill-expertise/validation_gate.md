@@ -84,7 +84,7 @@ Identical to calc-writer's validation gate — every calc-family peer runs the s
 
 ### R-NAME-01 — Calc naming
 
-**Check:** fixed calc name ≤ 20 characters. Default: `[original name] Fixed` (may exceed 20 chars — allowed exception if original was long; otherwise abbreviate).
+**Check:** fixed calc name ≤ 20 characters. Default: `[original name] Fixed`, or `[original name] Fixed 2`, `Fixed 3` when that name is already taken (may exceed 20 chars — allowed exception if original was long; otherwise abbreviate).
 
 **Fail action:** rename per house-style; re-author with new name.
 

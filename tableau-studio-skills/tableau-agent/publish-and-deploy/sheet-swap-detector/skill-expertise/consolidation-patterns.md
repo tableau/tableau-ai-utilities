@@ -23,34 +23,35 @@ Named consolidation patterns referenced by the A-E cluster taxonomy. Each patter
 
 **Prerequisite.** The aggregations are commutative-enough that users can swap between them without re-interpreting the chart.
 
-**Note.** True aggregation-swap-via-parameter is blocked by the platform parameter-authoring weakness. This pattern uses dashboard-action-driven measure selection as a workaround.
+**Steps.** (The slug is kept for compatibility; the switch is a parameter, not a dashboard action.)
+1. Confirm with the author which aggregation is the default. Keep that sheet.
+2. Create a parameter "Aggregation" (data type String, allowable values List: "Sum", "Average", "Median", or whichever aggregations the variant sheets use), with the default aggregation as its current value.
+3. Create a calc, e.g. `CASE [Aggregation] WHEN "Sum" THEN SUM([Sales]) WHEN "Average" THEN AVG([Sales]) WHEN "Median" THEN MEDIAN([Sales]) END`, using the measure the variant sheets share.
+4. In the kept sheet, replace the measure pill with the calc. Right-click the parameter in the Data pane → Show Parameter, and add the parameter control to the dashboard.
+5. Test: changing the parameter control swaps the aggregation shown.
+6. Then delete the other variant sheets: right-click each in the Tabs strip → Delete.
 
-**Steps.**
-1. Confirm with the author which aggregation is the default. Keep that sheet. Delete the rest.
-2. Create a "Measure Selector" worksheet: a text list of aggregation labels (e.g., "Sum," "Average," "Median") placed as a floating zone.
-3. In the kept sheet, replace the measure with a CASE calc that selects the aggregation based on a parameter OR, if parameter authoring fails, keep both measures on the viz and use Measure Names on Filters to control which shows.
-4. Add a dashboard action per the Pattern: dashboard-action-filter-swap steps, with the Measure Selector driving the Measure Names filter on the kept sheet.
-5. Test: clicking a measure label in Measure Selector swaps the aggregation shown.
-
-**Fallback if parameter authoring fails.** Keep both sheets. Rename to clarify ("Sales SUM," "Sales AVG"). Document the choice in the sheet captions.
+**Fallback if the author prefers not to add a parameter.** Keep both sheets. Rename to clarify ("Sales SUM," "Sales AVG"). Document the choice in the sheet captions (`rename-to-clarify`).
 
 ## Pattern: dynamic-zone-visibility-swap
 
-**When.** Clusters A, B, D (any multi-variant cluster) where parameter authoring is weak but the author wants a toggleable swap.
+**When.** Clusters A, B, C, D (any multi-variant cluster) where the author wants to keep every variant but show one at a time in the same spot.
 
 **Prerequisite.** Tableau 2022.3+ (dynamic zone visibility is a modern feature).
 
 **Steps.**
-1. In the dashboard that will carry the swap, add all variant sheets as separate zones in the same spatial location.
-2. Create a toggle control (e.g., a Button or a parameter-less filter) that drives visibility.
-3. On each zone, set Visibility Control to the toggle field.
-4. Test: toggling the control switches which zone is visible.
+1. Create a parameter "Show View": Boolean for two variants, or String with a List of the variant names for more.
+2. Create one Boolean calc per variant that is TRUE when that variant should show, e.g. `[Show View] = "Bar"` (for a Boolean parameter, use `[Show View]` for one zone and `NOT [Show View]` for the other). Zone visibility needs a Boolean that does not vary by dimension, which a parameter-only calc satisfies.
+3. In the dashboard that will carry the swap, add all variant sheets as separate zones in the same container.
+4. Select each zone, and in the Layout pane check "Control visibility using value" and pick that variant's Boolean calc.
+5. Let users switch: right-click the parameter → Show Parameter and place the control on the dashboard. If a field in the data holds the variant names, a parameter action (Dashboard menu → Actions → Add Action → Change Parameter) from a selector sheet can set it instead.
+6. Test: changing the parameter switches which zone is visible.
 
 **Fallback for pre-2022.3.** Keep all variants on separate dashboard tabs. Add a navigation button on the main tab that routes to each variant.
 
 ## Pattern: delete-older-version
 
-**When.** Cluster E (deprecated version) or Cluster D (chart-type variant) where the author chose a type and wants to remove the other.
+**When.** Cluster E (deprecated version), Cluster D (chart-type variant) where the author chose a type and wants to remove the other, or Cluster C (sort variant) where the author chose the default sort.
 
 **Prerequisite.** Author confirmed the kept version has every feature the deleted version had.
 
@@ -76,7 +77,7 @@ Named consolidation patterns referenced by the A-E cluster taxonomy. Each patter
 
 ## Pattern selection logic
 
-Each cluster letter has a default pattern:
+This table is the single source of truth for cluster-to-pattern mapping; SKILL.md "Severity", `cluster-taxonomy.md` and README.md follow it. Each cluster letter has a default pattern:
 
 | Cluster | Default pattern | Fallback |
 |---|---|---|
@@ -86,7 +87,17 @@ Each cluster letter has a default pattern:
 | D | delete-older-version | rename-to-clarify |
 | E | delete-older-version | (no fallback; this is cleanup) |
 
-The skill emits the default pattern unless the author's declared constraints rule it out (parameter authoring blocked, Tableau version < 2022.3, etc.).
+The skill emits the default pattern unless the author's declared constraints rule it out (the author declines a parameter, Tableau version < 2022.3, etc.). No other pattern name may be recommended (SKILL.md V8).
+
+Plain-language names used in the chat reply (slugs stay in the saved file and the handoff):
+
+| Slug | Plain name |
+|---|---|
+| dashboard-action-filter-swap | Filter action swap |
+| measure-swap-via-dashboard-action | Measure swap |
+| dynamic-zone-visibility-swap | Show/hide swap |
+| delete-older-version | Delete the older copy |
+| rename-to-clarify | Rename to clarify |
 
 ## Non-mutation discipline
 

@@ -2,7 +2,7 @@
 
 Every rewrite passes all 8 checks plus R-EQUIV-01 before delivery. Any V-gate failure blocks the rewrite per HC#8; R-EQUIV-01 double failure fails-open with a warning per HC#8.
 
-Identical to calc-writer/debugger/optimizer for the 8 core rules; R-EQUIV-01 is shared with calc-optimizer.
+Identical to calc-writer/debugger/optimizer for the 8 core checks; the R-NULL-01 and R-BOOL-01 fail actions are linter-specific because a style rewrite must never change values. R-EQUIV-01 is shared with calc-optimizer.
 
 ## R-TYPE-01 — Calc-type classification
 
@@ -62,13 +62,13 @@ Identical to calc-writer/debugger/optimizer for the 8 core rules; R-EQUIV-01 is 
 
 **Check:** numeric aggregates on nullable fields have explicit NULL handling (ZN, IFNULL) or explicit acceptance of NULL propagation.
 
-**Fail action:** wrap with ZN/IFNULL or document acceptance in handoff.
+**Fail action (calc-linter):** never add ZN/IFNULL, which turns NULL results into 0 or a substitute and breaks HC#2. Document the original's NULL propagation in handoff `notes` and keep the candidate only if it leaves NULL handling exactly as the original has it. Reject any candidate that adds, removes or moves a ZN/IFNULL.
 
 ## R-BOOL-01 — Boolean return semantics
 
 **Check:** Boolean calcs return TRUE/FALSE/NULL, not 1/0/-1.
 
-**Fail action:** rewrite candidate to return proper Boolean.
+**Fail action (calc-linter):** never convert 1/0/-1 returns to TRUE/FALSE (or back); that changes return values and type (R-TYPE-02). Reject any candidate that changes the return form, and report the 1/0 return as a note in handoff `notes`, not a rewrite.
 
 ## R-PERF-01 — Row-level string ops in aggregations
 
@@ -78,7 +78,7 @@ Identical to calc-writer/debugger/optimizer for the 8 core rules; R-EQUIV-01 is 
 
 ## R-NAME-01 — Calc naming
 
-**Check:** rewritten calc name follows `[original name] Clean` default. The original name part is ≤20 characters unless the original was longer; the ` Clean` suffix doesn't count.
+**Check:** rewritten calc name follows `[original name] Clean` default (`[original name] Clean 2`, `Clean 3` when that name already exists). The original name part is ≤20 characters unless the original was longer; the ` Clean` suffix doesn't count.
 
 **Fail action:** rename per house-style; re-author with new name.
 
@@ -86,7 +86,7 @@ Identical to calc-writer/debugger/optimizer for the 8 core rules; R-EQUIV-01 is 
 
 **Check:** rewritten formula returns the same values as the original for every group. Verified via:
 
-1. Author both `[original name]` and `[original name] Clean` on a scratch worksheet.
+1. Place the existing `[original name]` calc (never re-authored; calcs can't be deleted) and the authored `[original name] Clean` on a scratch worksheet: `add-worksheet`, `add-field`, `apply-worksheet`.
 2. Sample aggregated values by every dimension the original touches.
 3. Compare row-by-row. Pass if all values match within Tableau's numeric precision.
 
@@ -94,7 +94,7 @@ Identical to calc-writer/debugger/optimizer for the 8 core rules; R-EQUIV-01 is 
 
 **Zero-dimension FIXED LOD read gap (preserved from calc-optimizer):** if the rewrite shape is `{ FIXED : SUM(...) }` (no grouping field inside the braces) and `get-summary-data` returns the field silently missing from the result set even though the shelf placement is correct, log as environment/tooling limitation, deliver with an explicit note, and do not count against the double-failure fail-open threshold the same way as a genuine value mismatch.
 
-**Fail action (single failure):** re-author with a different rewrite candidate for that violation; re-verify.
+**Fail action (single failure):** tell the user the failed `[original name] Clean` calc stays in the workbook (manual delete: Data pane, right-click the calc > Delete). Check a different rewrite candidate with `validate-calculated-field`, repeat the SKILL.md Phase 5 confirmation (it adds another permanent calc, named per R-NAME-01), then author and re-verify. If the user declines, deliver report-only for that violation.
 
 **Fail action (double failure):** per HC#8, fail-open. Mark `verified_equivalent: false, equivalence_sample_size: "verification_skipped"` for that specific rewrite. Deliver the report + unrewritten violation with an explicit warning: "Equivalence could not be verified for this rewrite. Report-only for this violation."
 
@@ -118,6 +118,11 @@ Linter must NEVER apply the following "cosmetic" rewrites without R-EQUIV-01:
 6. R-PERF-01 for performance (route out if triggered).
 7. R-NAME-01 (naming).
 8. R-EQUIV-01 last (runtime verification against original).
+
+## Delivery Checks (outside the 8-check gate)
+
+- **Read-back:** after `author-calc`, read the new calc with `list-available-fields` and compare its formula to the intended rewrite (internal `[Calculation_...]` tokens mapped to captions). Fail: stop and report; skip R-EQUIV-01 for that calc.
+- **Count match:** the report's Summary count equals `len(violations)` in `calc_lint_handoff/1`, and per-severity counts match. Fail: rebuild the report from the handoff list before delivery.
 
 ## Refuse to Fabricate
 

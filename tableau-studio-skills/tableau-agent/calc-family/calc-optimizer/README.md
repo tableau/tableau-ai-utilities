@@ -2,11 +2,11 @@
 
 Optimizes one existing Tableau calculated field per run for performance, without changing what it returns. Runs the calc against a locked 5-tier Performance Hierarchy, proposes a rewrite (or delivers an "already optimal" verdict), verifies the rewrite returns identical values on a scratch worksheet, and passes an 8-check Validation Gate plus a runtime equivalence check before delivery.
 
-**Example:** You have `SUM(IF CONTAINS([Product Name], 'Chair') THEN [Sales] ELSE 0 END)` (tier 5: row-level string op inside an aggregation). The skill ranks it as tier 5, proposes `{FIXED IF CONTAINS([Product Name], 'Chair') THEN 'Chair' ELSE 'Other' END : SUM([Sales])}` as a tier-3 rewrite, verifies both formulas return the same values grouped by relevant dimensions, passes the V-gate, and hands you back the optimized calc plus a `calc_optimize_handoff/1` YAML with the tier movement, trade-offs, and equivalence confirmation.
+**Example:** You have a first-order-date calc built as `{FIXED [Customer ID] : MIN({FIXED [Customer ID], [Order ID] : MIN([Order Date])})}` (tier 4: nested LOD). The earliest of each order's earliest date is the customer's earliest date, so the skill proposes `{FIXED [Customer ID] : MIN([Order Date])}` (tier 2: single-dimension FIXED LOD). Both are FIXED, so filter behavior does not change. After you approve, it creates `[original name] Fast`, checks that both return the same value per Customer ID on a scratch worksheet (sampled when there are more than ~500 customers), passes the V-gate, and reports the tier movement, trade-offs and the equivalence result.
 
 ## What it does
 
-Consumes a `calc_debug_handoff/1` payload from calc-debugger, or fires standalone on a perf ask. Reads the original formula, ranks it against the Performance Hierarchy, generates rewrite candidates in decreasing-tier order, filters candidates through the V-gate, authors the best surviving candidate via `author-calc`, verifies runtime equivalence on a scratch worksheet, and emits `calc_optimize_handoff/1`. Renders a locked Trade-offs block on every delivery.
+Consumes a `calc_debug_handoff/1` payload from calc-debugger, or fires standalone on a perf ask. Reads the original formula, ranks it against the Performance Hierarchy, generates rewrite candidates in decreasing-tier order, filters candidates through the V-gate, shows you the proposed rewrite, authors it via `author-calc` after you approve (or stops there if you only want the proposal), verifies runtime equivalence on a scratch worksheet, and builds `calc_optimize_handoff/1`. Authored calcs are permanent (there is no delete-calc), so the reply lists any that should be deleted by hand. Renders a locked Trade-offs block on every delivery.
 
 ## When to use it
 
@@ -25,7 +25,7 @@ Do NOT invoke for writing new calcs (`calc-writer`), fixing broken/wrong-value c
 
 ## Handoff contract
 
-Emits `calc_optimize_handoff/1` unprompted after every delivery, including "already optimal" verdicts. Required non-blank fields: `optimization_tier_movement`, `trade_offs` (all four subsections), `verified_equivalent`, `perf_advisory`, `overwrites_original`, `already_optimal`.
+Builds `calc_optimize_handoff/1` after every delivery, including "already optimal" verdicts, and shows it only when you chain to another calc skill or ask for it. Required non-blank fields (same list as SKILL.md "Handoff Contract"): `schema_version`, `datasource_name`, `original_calc_name`, `original_formula`, `optimized_calc_name`, `optimized_formula`, `optimization_tier_movement`, `trade_offs` (all four subsections), `verified_equivalent`, `equivalence_sample_size`, `perf_advisory`, `overwrites_original`, `already_optimal`.
 
 Downstream consumers: calc-linter (style pass after optimization), calc-inventory (catalog inclusion), workbook-auditor (dashboard-level perf rollup).
 

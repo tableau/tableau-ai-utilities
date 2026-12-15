@@ -1,13 +1,13 @@
 ---
 name: data-source-connector
-description: "Use when the user says 'How do I connect to Snowflake?', 'which connector for X?', 'OAuth, PAT, or password?' Recommends the right Desktop connector and sign-in method for a new data source, with prerequisites and numbered setup steps. Advisory only."
+description: "Use when the user says 'How do I connect to Snowflake?', 'which connector for X?', 'OAuth, PAT, or password?' Recommends the right Desktop connector and sign-in method for a new data source, with prerequisites and numbered setup steps. Advisory only. Not for modeling (join-and-relationship-advisor), data quality (data-quality-review) or first-run help (onboarding-concierge)."
 ---
 
 # Data Source Connector
 
 ## When to use (full trigger detail)
 
-Guide a Tableau Studio user through choosing the right connector and auth pattern for a new data source. Advisory-only. Reads a natural-language source description (Snowflake with SSO, Postgres on RDS), recommends the correct Desktop connector, walks through auth setup (OAuth, PAT, password, key-pair) with prerequisites (drivers, service accounts, network), and produces numbered Desktop UI steps. Triggers on connect to X, how do I connect to X, which connector for X, start a new data source, auth for X, OAuth or PAT or password. Do NOT trigger for first-run where do I start (use the built-in Studio onboarding skill, onboarding-concierge), data-modeling questions once connected (use join-and-relationship-advisor), or data-quality profiling (use data-quality-review).
+Guide a Tableau Studio user through choosing the right connector and auth pattern for a new data source. Advisory-only. Reads a natural-language source description (Snowflake with SSO, Postgres on RDS), recommends the correct Desktop connector, walks through auth setup (OAuth, PAT, password, key-pair) with prerequisites (drivers, service accounts, network), and produces numbered Desktop UI steps. Trigger phrases and exclusions are in Trigger Conditions below.
 
 ## Purpose
 
@@ -33,6 +33,7 @@ Do NOT trigger on: first-run where do I start (defer to the built-in Studio onbo
 | SharePoint list | Refuse. Not in catalog. Recommend export to Excel/CSV or a Power Automate flow to a Tableau-compatible target. |
 | Salesforce SOQL custom query | Route to Salesforce connector; custom SOQL is a post-connection concern (Initial SQL dialog). |
 | Multi-file union across a folder | Route to Text file connector with the Union option; not a separate connector. |
+| Several sources in one ask (e.g., connect Snowflake and Excel) | Render one full template block per source, in the order the user named them. One clarifier total across all sources (HC#4): ask about the source missing the most detail, apply the Ambiguity Resolution defaults in `connector_catalog.md` to the others, and state each assumption in that source's block. |
 | Cross-Server federation | Out of scope, Server/Cloud concern. Refuse. |
 | Preview-tier connector not yet in catalog | Refuse. Catalog covers Desktop 2026.2 GA connectors. |
 | Custom SQL / connection-string override needed after connection | Route to the connectors official Tableau documentation (Initial SQL dialog); out of scope for this skills recommendation. |
@@ -40,17 +41,26 @@ Do NOT trigger on: first-run where do I start (defer to the built-in Studio onbo
 
 ## Hard Constraints
 
-- HC#1: Advisory-only. Zero mutating tool calls. No `connect-datasource` tool exists in the Desktop tool surface. Every action is a Desktop UI instruction.
+- HC#1: Advisory-only. Zero mutating tool calls; only the read-only checks in Tools Used. No `connect-datasource` tool exists in the Desktop tool surface. Every action is a Desktop UI instruction.
 - HC#2: Never fabricate a connector. If the source isnt in `skill-expertise/connector_catalog.md`, report no matching Desktop connector, try ODBC generic rather than inventing one.
 - HC#3: Never fabricate an auth pattern. Use the locked rubric in `skill-expertise/auth_patterns.md`.
 - HC#4: One clarifying question maximum. If the source is ambiguous, ask exactly one clarifier. Never chain three.
 - HC#5: Refuse out-of-scope questions by exact slug (`join-and-relationship-advisor`, `data-quality-review`, `onboarding-concierge`).
-- HC#6: Validation Gate before delivery. Every recommendation must pass V1 (catalog membership), V2 (rubric membership), V3 (UI-path currency). Failing any gate blocks delivery.
-- HC#7: User-disagreement branch is scoped. Offer at most one alternate connector plus one alternate auth. Never chain a third alternate; route to official docs instead.
+- HC#6: Validation Gate before delivery. Every recommendation must pass V1 (catalog membership), V2 (rubric membership), V3 (listed menu paths only). Failing any gate blocks delivery.
+- HC#7: User-disagreement branch is scoped. Offer at most one alternate connector plus one alternate auth. Never propose a third alternate yourself; route to official docs instead. If the user names a specific connector or auth method (e.g., what about ODBC?), answer that one from the catalog and rubric, with V1 and V2 still applying.
 
 ## Tools Used
 
-**None.** Advisory-only skill. Zero Desktop tool calls, zero MCP tool calls, zero file writes. Every action is a Desktop UI instruction the user executes manually.
+Read-only checks only. Zero mutating calls, zero file writes. Every connection action is a Desktop UI instruction the user executes manually.
+
+| Phase | Tool | Purpose |
+|---|---|---|
+| 0 | `get-sheets` or equivalent workbook inventory | Whether a workbook is open and what it already uses |
+| 0 | `get-datasources` | Data sources already connected in this workbook, and their connector (and auth, if shown), for reuse and defaults |
+| 0 | `list-saved-datasources` | Saved data sources on this machine the user could reuse instead of a new connection |
+| 6 | `get-datasources` | After the user says it connected: confirm the new data source is present and get its name |
+
+If no workbook is open, skip any Phase 0 check that needs one and say so in one line; the recommendation still works without them (this overrides the Graceful Degradation stop rule for this skill).
 
 ## Source-Description Classification (Locked)
 
@@ -58,7 +68,7 @@ Every intake description falls into exactly one of three classes. Never interpre
 
 | Class | Signature | Action |
 |---|---|---|
-| **CLEAR** | User names a specific product AND a specific hosting mode AND a specific auth environment (e.g., Snowflake, SSO through Okta). | Proceed directly to Phase 1 Connector Match. No clarifier. |
+| **CLEAR** | User names a specific product AND a specific hosting mode AND a specific auth environment (e.g., Snowflake, SSO through Okta). | Proceed directly to Phase 2 Connector Match. No clarifier. |
 | **AMBIGUOUS** | User names the product but omits hosting mode OR omits auth environment (e.g., Postgres with no host, MySQL for a dashboard). | Ask exactly one clarifier targeting the missing dimension. See Clarifier Rules below. |
 | **OUT-OF-CATALOG** | User names a source not in `skill-expertise/connector_catalog.md` (e.g., custom REST API, proprietary sensor data). | Report no matching Desktop connector, try ODBC generic per HC#2. Do not run clarifier. |
 
@@ -68,25 +78,28 @@ Every intake description falls into exactly one of three classes. Never interpre
 - If auth environment is missing, ask in plain language: When you log into this normally, do you sign in with your company account (like Okta), a shared login your team uses, or your own personal username/password? (technical framing for reference: SSO/Okta, service account, or personal credentials)
 - If both are missing: pick the one that most narrows the catalog+rubric intersection. Usually hosting mode.
 - After the single clarifier, proceed with the closest-match row even if the answer is partial. Never chain a second clarifier.
+- **Closest-match row (locked):** take every dimension the answer states from the Clarifier-Answer to Row Mapping in `connector_catalog.md`. For any dimension still missing or unclear, use the Ambiguity Resolution defaults there (hosting: self-hosted; auth: service account). State each assumed value in the recommendation in one line so the user can correct it.
 
 ## Workflow Phases
 
-0. **Phase -1 Existing-Datasource Check.** If workbook inventory is available (`get-sheets` or equivalent), check whether a similarly-named or same-source datasource is already connected before recommending a new one. If a likely match exists, surface it first (It looks like {existing_datasource_name} may already connect to this source — want to reuse it instead of adding a new connection?) and only proceed to Phase 0 if the user confirms a new connection is wanted.
-1. **Phase 0 Intake.** If the user hasnt already named a source, open with a plain-language question a novice can answer without jargon: What data do you want to connect — and where does it live (like a file on your computer, a database, or an online app like Salesforce)? Then classify the answer as CLEAR, AMBIGUOUS, or OUT-OF-CATALOG per the table above. Fire the one clarifier (in the same plain-language style, not the technical hosting/auth wording) if AMBIGUOUS.
-2. **Phase 1 Connector Match.** Match the source description against `skill-expertise/connector_catalog.md`. Return primary connector plus one alternate if applicable.
-3. **Phase 2 Auth Recommendation.** Match the environment description (SSO, service account, personal credentials) against `skill-expertise/auth_patterns.md`. Recommend the auth type with a one-line why this.
-4. **Phase 3 Prerequisites.** Enumerate any driver installs, service account setup, or network requirements needed before the Desktop UI will succeed.
-5. **Phase 4 Desktop UI Walkthrough.** Produce numbered Desktop UI steps (Data menu → New Data Source → connector name → dialog fields → auth choice → test connection).
-6. **Phase 4.5 Validation Gate.** Before delivery, confirm all three:
-   - **V1 Catalog membership.** The recommended connector name appears in `skill-expertise/connector_catalog.md`. If not, drop the recommendation and fall back to ODBC generic.
-   - **V2 Rubric membership.** The recommended auth pattern appears in `skill-expertise/auth_patterns.md` at a row whose Source Type + Environment matches the intake. If not, ask the one clarifier or report the mismatch honestly.
-   - **V3 UI-path currency.** The Desktop UI walkthrough targets the current Desktop 2026.2 menu paths (Data → New Data Source → connector). Never invent menu paths.
-   If any of V1/V2/V3 fails, do NOT deliver the recommendation as-is. State the failure explicitly and either re-scope or refuse.
-7. **Phase 4.6 User-Disagreement Branch (conditional).** If the user disputes the recommendation after Phase 4.5 delivery:
-   - Offer one alternate connector (from the same catalog rows Alternate column, if present, otherwise ODBC generic).
-   - Offer one alternate auth pattern (from the same source-type rows next-most-common auth, per the rubric).
-   - If the user rejects both alternates, refuse further alternatives and route to the connectors official Tableau documentation. Never chain a third alternate.
-8. **Phase 5 Handoff.** Modeling questions → `join-and-relationship-advisor`. Quality questions → `data-quality-review`. Never invoke; hand the trigger phrase back.
+- **Phase 0 Existing-Datasource Check.** If workbook inventory is available (`get-sheets` or equivalent), check whether a similarly-named or same-source datasource is already connected before recommending a new one: call `get-datasources` for this workbook's connections and `list-saved-datasources` for saved ones on this machine. If a likely match exists, surface it first (It looks like {existing_datasource_name} may already connect to this source — want to reuse it instead of adding a new connection?) and only proceed to Phase 1 if the user confirms a new connection is wanted. **Reuse as default:** if an existing connection uses the same platform (e.g., another Snowflake database), make its connector the default recommendation, and its auth method too if `get-datasources` shows it; say in one line that the default comes from the existing connection. The catalog and rubric still apply (V1, V2).
+- **Phase 1 Intake.** If the user hasnt already named a source, open with a plain-language question a novice can answer without jargon: What data do you want to connect — and where does it live (like a file on your computer, a database, or an online app like Salesforce)? Then classify the answer as CLEAR, AMBIGUOUS, or OUT-OF-CATALOG per the table above. Fire the one clarifier (in the same plain-language style, not the technical hosting/auth wording) if AMBIGUOUS.
+- **Phase 2 Connector Match.** Match the source description against `skill-expertise/connector_catalog.md`. Return primary connector plus one alternate if applicable.
+- **Phase 3 Auth Recommendation.** Match the environment description (SSO, service account, personal credentials) against `skill-expertise/auth_patterns.md`. Recommend the auth type with a one-line why this.
+- **Phase 4 Prerequisites.** Enumerate any driver installs, service account setup, or network requirements needed before the Desktop UI will succeed.
+- **Phase 5 Desktop UI Walkthrough.** Produce numbered Desktop UI steps (Data menu → New Data Source → connector name → dialog fields → auth choice → test connection).
+- **Phase 5.5 Validation Gate.** Before delivery, confirm all three:
+  - **V1 Catalog membership.** The recommended connector name appears in `skill-expertise/connector_catalog.md`. If not, drop the recommendation and fall back to ODBC generic.
+  - **V2 Rubric membership.** The recommended auth pattern appears in `skill-expertise/auth_patterns.md` at a row whose Source Type + Environment matches the intake. If not, ask the one clarifier or report the mismatch honestly.
+  - **V3 Listed menu paths only.** Every menu path or Desktop control named in the walkthrough appears in the Desktop UI Walkthrough of `skill-expertise/output_template.md`, in `connector_catalog.md`, or in this file's Error Handling rows. Anything else is removed before delivery; never invent menu paths.
+  If any of V1/V2/V3 fails, do NOT deliver the recommendation as-is. State the failure explicitly and either re-scope or refuse.
+- **Phase 5.6 User-Disagreement Branch (conditional).** If the user disputes the recommendation after Phase 5.5 delivery:
+  - Offer one alternate connector (from the same catalog rows Alternate column, if present, otherwise ODBC generic).
+  - Offer one alternate auth pattern (from the same source-type rows next-most-common auth, per the rubric).
+  - If the user rejects both alternates, refuse further alternatives and route to the connectors official Tableau documentation. Never chain a third alternate of your own.
+  - If the user names a specific connector or auth method (e.g., what about ODBC?), answer that named option from the catalog and rubric, with V1 and V2 applied. This does not count as a proposed alternate.
+- **Phase 6 Confirm Connection.** When the user says it connected, call `get-datasources` once. If the new data source is listed, report its name and use it as `datasource_name` in any handoff. If it isn't listed, say so, ask the user to check Desktop for an open dialog or an unfinished sign-in, and offer to check again once.
+- **Phase 7 Handoff.** Modeling questions → `join-and-relationship-advisor`. Quality questions → `data-quality-review`. Never invoke; hand the trigger phrase back.
 
 ## Error Handling
 
@@ -100,9 +113,11 @@ Every intake description falls into exactly one of three classes. Never interpre
 | Driver install fails (ODBC connector rejects no driver found) | Report the failing driver, link to vendor download page name, note that Desktop must be restarted after driver install for the connector to appear. |
 | Network unreachable (Desktop test-connection returns cannot resolve host or timeout) | Report the specific failure mode. Ask user to confirm VPN status, DNS resolution of the source host, and any firewall allow-list requirements. Never guess the cause. |
 | Credential refresh expired (OAuth token or PAT rejected after prior success) | Report credential refresh failed; token or PAT expired. For OAuth, direct to re-authenticate via Data → Data Source → Edit Connection. For PAT, direct to sources admin console for token rotation. |
-| Validation Gate fails V1 (connector not in catalog) | Do NOT deliver the recommendation. Fall back to ODBC generic and state the fallback explicitly. |
-| Validation Gate fails V2 (auth not in rubric) | Do NOT deliver the recommendation. Ask the one clarifier or report the mismatch honestly. |
-| Validation Gate fails V3 (UI path not current) | Do NOT deliver the recommendation. Report the specific menu path uncertainty and defer to the current Desktop help. |
+| SSL or certificate error on sign-in (certificate not trusted, SSL handshake failed) | Report the error in plain words. Ask the user to confirm with their DBA or IT team that the server's certificate (or the company root certificate) is trusted on this machine, and whether the connection dialog's SSL option, if it has one, should be on. Never suggest turning certificate checks off. |
+| Permission denied at the source (sign-in works, but the database, schema or table is missing or access is refused) | Report it as an account permission issue, not a connector issue. Ask the user to request read access from the source's admin for the specific database, schema and tables they need (for cloud warehouses, also a role and compute the account may use). |
+| Recommended connector is missing from the user's connector list | Ask the user to check the full list (Connect pane, To a Server, More...). If it is still missing, the cause is usually a driver not installed yet (install it, then restart Desktop) or a Desktop edition or license that doesn't include it. Offer the catalog row's Alternate, or ODBC generic. |
+| `get-datasources` or `list-saved-datasources` fails or no workbook is open | Skip that check, say so in one line, and continue with the recommendation. In Phase 6, give the manual check instead: the new data source should appear in the Data pane. |
+| Validation Gate fails (V1, V2 or V3) | Do NOT deliver the recommendation. Follow the Phase 5.5 rule for that gate and the matching fallback in `output_template.md` (Refuse to Deliver on Validation Gate Failure). |
 
 ## Known Limitations
 

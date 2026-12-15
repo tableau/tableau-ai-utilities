@@ -1,5 +1,7 @@
 Full output skeleton for the generated metric dictionary. Fill every bracketed slot; omit a whole section if that category has zero members (e.g. no Sets exist).
 
+**Locked order and wording.** Within every section, fields are listed alphabetically by caption (case-insensitive), except Calculated Fields, which follow dependency order with alphabetical order among calcs at the same level (SKILL.md Output Convention #8). Update mode keeps existing entries in place and appends new fields at the end of their section. A Description is either the author's own text, ending with `(author)`, or uses the fixed inferred pattern `[Inferred from name, samples and usage: <one sentence>. Verify with data owner.]`, naming only the sources actually used, in that order. A field on no shelf that a data app may use shows `Used In: usage not confirmed (may be used by data app "[sheet]")`, never an empty list (data_apps.md).
+
 ```markdown
 # Metric Dictionary: [Datasource Name]
 Generated: [date]
@@ -16,11 +18,11 @@ Total Fields: [count] (Dimensions: X | Measures: Y | Calcs: Z | Parameters: P)
 - **Cardinality:** [Low/Medium/High] ([count] distinct values)
 - **Sample Values:** value1, value2, value3, value4, value5
 - **Used In:** Sheet1, Sheet3, Dashboard1
-- **Description:** [Plain-English description inferred from name, values, and context]
+- **Description:** [Author description (author), or the fixed inferred pattern above]
 
 [repeat for each dimension]
 
-For a multi-table or blended datasource, add a **Source Table** property to each field entry (see Multi-table rule #7 in SKILL.md) and, where a relationship/blend introduces fanout risk, a `[Note: appears at [grain] in [table] — joins may duplicate rows at finer grain.]` line. For an empirically-confirmed blend link (a field verified via a manually-built worksheet to be the active link between two separate datasources), use `[Blend note — EMPIRICALLY CONFIRMED: ...]`; for behavior inferred from standard Tableau mechanics but not independently re-verified this run, use `[Blend note — NOT empirically tested this session, standard Tableau behavior: ...]`. Never present the two as equally certain.
+For a multi-table or blended datasource, add a **Source Table** property to each field entry (see Multi-table rule #10 in SKILL.md) and, where a relationship/blend introduces fanout risk, a `[Note: appears at [grain] in [table] — joins may duplicate rows at finer grain.]` line. For an empirically-confirmed blend link (a field verified via a manually-built worksheet to be the active link between two separate datasources), use `[Blend note — EMPIRICALLY CONFIRMED: ...]`; for behavior inferred from standard Tableau mechanics but not independently re-verified this run, use `[Blend note — NOT empirically tested this session, standard Tableau behavior: ...]`. Never present the two as equally certain.
 
 ***
 
@@ -29,7 +31,7 @@ For a multi-table or blended datasource, add a **Source Table** property to each
 ### [Field Name]
 - **Type:** Decimal / Integer
 - **Default Aggregation:** SUM / AVG / COUNT / etc.
-- **Range:** [min] to [max] (avg: [avg])
+- **Range:** [min] to [max] (avg: [avg]), [per-mark range at [dimensions] grain | grand total]
 - **Used In:** Sheet1, Sheet2
 - **Description:** [Plain-English description]
 
@@ -80,7 +82,7 @@ Use this block INSTEAD OF individual Dimension/Measure entries for a group of fi
 
 [repeat for each calc, ordered by dependency chain — leaf calcs first, compound calcs after their dependencies]
 
-If a circular reference is detected (see SKILL.md Phase 2 rule #6), list the involved calcs together at the end of this section instead of forcing them into the dependency order:
+If a circular reference is detected (see SKILL.md Phase 2 rule #6; defensive only, since Tableau rejects circular calcs), list the involved calcs together at the end of this section instead of forcing them into the dependency order:
 
 ### Circular Reference: [Calc A] <-> [Calc B]
 - **Note:** Circular reference detected — dependency order not determinable. [Calc A]'s formula references [Calc B]; [Calc B]'s formula (directly or transitively) references [Calc A] back.
@@ -101,7 +103,7 @@ If a circular reference is detected (see SKILL.md Phase 2 rule #6), list the inv
 
 ## Sets
 
-Per Hard Constraint #3b, Sets have no reliable automated discovery tool in this environment. Omit this section entirely only if Phase 1's inventory turned up zero Set-shaped fields; otherwise include the line: "Sets not scanned this run — no reliable discovery tool for this environment; check Desktop's Data pane manually." Never fabricate a Set entry from inference.
+Per Hard Constraint #4, Sets have no reliable automated discovery tool in this environment. Omit this section entirely only if Phase 1's inventory turned up zero Set-shaped fields; otherwise include the line: "Sets not scanned this run — no reliable discovery tool for this environment; check Desktop's Data pane manually." Never fabricate a Set entry from inference.
 
 ### [Set Name] (only if genuinely discoverable from inventory)
 - **Based On:** [dimension field]
@@ -121,7 +123,7 @@ Per Hard Constraint #3b, Sets have no reliable automated discovery tool in this 
 
 ## Hierarchies
 
-Per Hard Constraint #3b, custom Hierarchies have no reliable automated discovery tool in this environment (standard date hierarchies that Tableau creates implicitly for date fields don't need this caveat — note those inline on the date field's own entry instead). Omit this section only if Phase 1's inventory turned up zero custom-hierarchy fields; otherwise include: "Custom hierarchies not scanned this run — no reliable discovery tool for this environment; check Desktop's Data pane manually."
+Per Hard Constraint #4, custom Hierarchies have no reliable automated discovery tool in this environment (standard date hierarchies that Tableau creates implicitly for date fields don't need this caveat — note those inline on the date field's own entry instead). Omit this section only if Phase 1's inventory turned up zero custom-hierarchy fields; otherwise include: "Custom hierarchies not scanned this run — no reliable discovery tool for this environment; check Desktop's Data pane manually."
 
 ### [Hierarchy Name] (only if genuinely discoverable from inventory)
 - **Levels:** Level1 > Level2 > Level3
@@ -137,11 +139,27 @@ Per Hard Constraint #3b, custom Hierarchies have no reliable automated discovery
 ### Unused Fields (defined but never placed)
 - [Field] ([type]) — [note]
 
-[These may be candidates for cleanup — see data-quality-review for hygiene analysis]
+[These may be candidates for cleanup — see data-quality-review for hygiene analysis. Never list a field a data app may use here.]
+
+### Usage Not Confirmed (only when data apps or content-not-readable sheets were found)
+- [Field] ([type]) — usage not confirmed (may be used by data app "[sheet]"); check the app before removing it
+
+[A data app has no shelf fields, so the usage map can't see what it reads. See data_apps.md.]
 
 ***
 
 ## Notes
 - [Any anomalies discovered during documentation]
 - [Fields where the purpose was unclear from name/values alone — flagged for manual review]
+- [Only when found: the Data apps line (SKILL.md Phase 6 step 8), e.g. Data apps: "[sheet]" (from the workbook's extension list). [N] fields with no shelf use are listed as usage not confirmed (may be used by data app "[sheet]"), not unused. Check the app before removing any of them.]
+
+***
+
+## Field Index (machine-readable)
+
+| field | type | role | category | depends_on |
+|---|---|---|---|---|
+| [exact caption] | [data type] | [dimension / measure] | [dimension / measure / date / calc / parameter / group / bin] | [comma-separated fields and calcs the formula references; blank if not a calc] |
+
+[one row per documented field, same order as the sections above; omit this section only if the user said no machine block]
 ```

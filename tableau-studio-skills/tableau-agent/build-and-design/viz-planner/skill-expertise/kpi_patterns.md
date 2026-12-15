@@ -34,7 +34,7 @@ Each KPI tile follows this structure:
 +------------------------+
 | METRIC LABEL           |  <- 10-11px, uppercase or title case, #666666
 | $1.24M                 |  <- 28-48px, bold, #333333 (the number)
-| ^ 12.3% vs. LY        |  <- 11-12px, color-coded (green up / red down)
+| ^ 12.3% vs. LY        |  <- 11-12px, color-coded (blue good / orange bad, see Comparison formatting)
 | Target: $1.30M         |  <- 10px, #999999 (optional benchmark)
 +------------------------+
 ```
@@ -58,11 +58,12 @@ The comparison line (delta) is what makes a KPI actionable. A number without con
 | vs. Target/Goal | "92% of target" or "-$80K vs. goal" | Target-driven KPIs |
 | vs. Baseline | "+24% since launch" | Campaign or initiative tracking |
 
-**Comparison formatting:**
-- Up/positive: green (#59A14F) with up arrow (^) or triangle
-- Down/negative: red (#E15759) with down arrow (v) or triangle
+**Comparison formatting (Default Status Palette, see `color_accessibility.md`):**
+- Good direction: blue (#4E79A7) or teal (#76B7B2) with up arrow (^) or triangle
+- Bad direction: orange (#F28E2B) or magenta (#B07AA1) with down arrow (v) or triangle
 - Flat/neutral: gray (#9C9C9C) with dash (-)
-- **Reverse for cost metrics:** Lower is better, so down = green, up = red
+- **Reverse for cost metrics:** Lower is better, so down = blue, up = orange (the arrow still shows the direction)
+- Use green/red only if the user explicitly asks for it, and keep the arrow and sign as the non-color encodings
 
 ***
 
@@ -139,7 +140,7 @@ OR (compact variant):
 |---|---|---|
 | Light gray card | Default. Subtle container differentiation. | #F8F9FA |
 | White card (no background) | When dashboard background is already gray | #FFFFFF |
-| Status-colored card | Operations dashboards with health status | Green/Yellow/Red at 10% opacity |
+| Status-colored card | Operations dashboards with health status | Default Status Palette at 10% opacity: blue #4E79A7 (good), orange #F28E2B (alert), gray #9C9C9C (neutral); keep the status text on the card |
 
 ### Borders and Spacing
 

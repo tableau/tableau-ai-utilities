@@ -13,7 +13,7 @@ A sheet's signature is composed of:
 - **Pages shelf:** fields present.
 - **Sort configuration on each discrete pill.**
 
-Two sheets match on a signature component when the component is identical. A cluster is defined by which components must match and which may differ.
+Two sheets match on a signature component when the component is identical. A cluster is defined by which components must match and which may differ. For cluster assignment, SKILL.md Workflow step 3 compares these as an ordered tuple in which aggregation and sort are their own components, and exactly one component may differ (none for Cluster E).
 
 ## Cluster A: Filter variant
 
@@ -39,7 +39,7 @@ Two sheets match on a signature component when the component is identical. A clu
 
 **Severity.** Often intentional for small-multiples. Default recommendation: verify intent.
 
-**Consolidation pattern.** `measure-swap-via-dashboard-action`: one sheet with the aggregation driven by a dashboard-action-selected measure, when parameter authoring is weak. Alternatively, keep both if the aggregations serve different audiences.
+**Consolidation pattern.** `measure-swap-via-dashboard-action`: one sheet whose aggregation is chosen by a parameter and a CASE calc. Alternatively, keep both if the aggregations serve different audiences (`rename-to-clarify`).
 
 **Desktop steps summary.** If keeping both: rename to clarify the aggregation in the sheet name ("Sales SUM," "Sales AVG"). If consolidating: use a Measure Names + Measure Values pattern on one sheet showing both aggregations side-by-side.
 
@@ -53,7 +53,7 @@ Two sheets match on a signature component when the component is identical. A clu
 
 **Severity.** Usually unintentional. Default recommendation: consolidate.
 
-**Consolidation pattern.** `interactive-sort-via-parameter-action`: one sheet whose sort is user-togglable. Blocked by parameter weakness in current platform; fallback is `dynamic-zone-visibility-swap` or `delete-older-version`.
+**Consolidation pattern.** `delete-older-version` (the default in `consolidation-patterns.md` "Pattern selection logic"): keep the sort users want by default. Fallback: `dynamic-zone-visibility-swap` when both sorts must stay on one dashboard.
 
 **Desktop steps summary.** Confirm which sort is the one users want by default. Delete the other version. If both are needed, keep both and rename clearly ("Top 10 Products," "Bottom 10 Products").
 
@@ -73,7 +73,7 @@ Two sheets match on a signature component when the component is identical. A clu
 
 ## Cluster E: Deprecated version
 
-**Match requirements.** Rows pills, Columns pills, Marks card, Filters, aggregations, sort, mark type all identical OR nearly identical.
+**Match requirements.** Rows pills, Columns pills, Marks card, Filters, aggregations, sort, mark type all identical (V7 full match).
 
 **Difference allowed.** None functionally. Difference is in naming or captioning:
 - Sheet name contains "v1," "v2," "old," "backup," "copy," "deprecated," "DO NOT USE," "archived."
@@ -93,6 +93,7 @@ If two sheets match on some signature components but not enough for any single c
 
 - 2-3 matching components: not a cluster. Do not flag.
 - Full match on Rows + Columns + Marks but filters, aggregation, sort, and mark type all differ: not a cluster. Do not flag.
+- A data app sheet, or a sheet whose content isn't readable, has no field signature: never a match and never a cluster member, in any cluster including E. Two empty signatures are not a match (`data_apps.md`).
 
 The clusters are defined to catch high-confidence duplicates. Partial matches surface noise.
 

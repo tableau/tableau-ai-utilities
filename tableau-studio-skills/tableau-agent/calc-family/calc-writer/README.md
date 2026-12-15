@@ -2,11 +2,11 @@
 
 Authors one new Tableau calculated field per run from a natural-language ask. Every authored calc passes an 8-check Validation Gate before delivery. If you ask for several calcs in one message, it asks whether you'd like them one-at-a-time (default) or handled sequentially in this same run before starting.
 
-**Example:** You ask "write me a calc that flags orders above $500." The skill classifies the ask as a Boolean row-level calc, looks up the comparison operator in the function library, authors `[Sales] > 500`, runs the Validation Gate (R-TYPE, R-AGG, R-BOOL all check out), verifies on a scratch worksheet, and hands you back the calc name plus a `calc_write_handoff/1` YAML payload for downstream peers.
+**Example:** You ask "write me a calc that flags orders above $500." The skill classifies the ask as a Boolean row-level calc, composes `[Sales] > 500`, runs the Validation Gate before writing (R-TYPE, R-AGG, R-BOOL all check out), shows you the proposed name and formula, and authors it. Because it is a simple row-level calc, the reply says "Not checked in a view yet. Say 'check it' to verify on your data." A `calc_write_handoff/1` YAML is produced only if you chain to another calc skill ("now lint it") or ask for it.
 
 ## What it does
 
-Takes a natural-language ask, classifies the calc type (row-level, aggregate, LOD, table calc), looks up function signatures from a locked reference library (never guessed), authors via `author-calc`, verifies via `get-summary-data`, and passes an 8-check Validation Gate before delivery.
+Takes a natural-language ask, classifies the calc type (row-level, aggregate, LOD, table calc), looks up function signatures from a locked reference library (never guessed), runs an 8-check Validation Gate on the formula before writing, authors via `author-calc`, and, for LOD, table-calc, date, type-conversion, REGEXP and other risky calcs, verifies via `get-summary-data` against expected values on a scratch worksheet. Authored calcs are permanent (no tool can delete one), so any rejected attempt is listed for manual deletion.
 
 ## When to use it
 
@@ -31,6 +31,6 @@ Takes a natural-language ask, classifies the calc type (row-level, aggregate, LO
 
 - The authored calc's name and formula.
 - Classification (row-level, aggregate, LOD FIXED/INCLUDE/EXCLUDE, table calc).
-- Verification result from a scratch worksheet (or a sample-size caveat if under 1,000 rows).
+- Verification status: "Checked on N rows" from a scratch worksheet (with a sample-size caveat if under 1,000 rows), or "Not checked in a view yet" for simple row-level calcs.
 - Validation Gate summary (all 8 checks passed).
-- `calc_write_handoff/1` YAML for downstream calc-family peers.
+- `calc_write_handoff/1` YAML only when you chain to another calc-family skill or ask for it.

@@ -74,7 +74,7 @@ These cannot be verified pre-publish from Desktop. Include as a reminder checkli
 | Actions work as designed and filter appropriately | No | Cannot simulate mark selection or trigger filter actions (platform limitation: no mark-selection command). Advise manual testing. |
 | Parameters and Sets function as designed | No | Cannot change existing parameter values (author-parameter is create-only, caption collision on existing). Advise manual testing. |
 | Logical model not excluding data unintentionally | No | Requires domain knowledge of expected results. |
-| Context filters used where needed with LOD calcs | Partial | Can detect LOD calcs from formula text. Cannot verify context filter placement (no Filters shelf access). Advise user. |
+| Context filters used where needed with LOD calcs | Partial | Detect FIXED LOD calcs from formula text, then read each using sheet's filters and their `context` attribute with `get-xml` (`kind: worksheet`). Flag a dimension filter that isn't in context on a sheet that uses a FIXED LOD, and ask the user whether the LOD should respect it (it may be intentional). |
 | Filters function as designed | No | Cannot trigger filters. Advise manual testing. |
 | Filters apply to all applicable sheets | Partial | Can see filter-related fields across sheets but cannot confirm filter scope configuration. |
 | Filter options customized (All option, Apply button, Relevant Values, selection type) | No | Filter UI configuration not exposed via tools. Advise user to verify each filter's settings. |
@@ -87,9 +87,10 @@ These cannot be verified pre-publish from Desktop. Include as a reminder checkli
 |-------|-------------|---------------------|
 | Views render in <5 seconds | No | Cannot time rendering. Advise Performance Recorder. |
 | Instructions/definitions easily found | No | Visual layout judgment. |
-| Filters, legends, labels appropriately placed | No | Cannot inspect dashboard zone layout. |
+| Filters, legends, labels appropriately placed | No | Not checked here; Dashboard Preflight reads zone layout. |
 | Export formatting (PDF, PPT, Excel) works | No | Cannot test export. Advise manual verification. |
-| Dashboard sizing compatible with common screens | Partial | Can note if dashboard exists (from inventory) but cannot read its size setting. Recommend fixed 1400x900 or similar. |
+| Dashboard sizing compatible with common screens | Partial | Can note if dashboard exists (from inventory) but doesn't read its size setting (Dashboard Preflight's P-CANVAS-06 does). Recommend fixed 1400x900 or similar. |
+| Data apps and extensions render after publish | Partial | Can find data app sheets and dashboard extensions (`get-workbook-extensions`, then sheet contents; see `data_apps.md`). Cannot see how they render on Cloud. Give the manual publish checks. |
 
 ***
 

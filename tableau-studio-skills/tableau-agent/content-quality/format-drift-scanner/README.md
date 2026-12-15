@@ -12,26 +12,14 @@
 
 - **Text-copy correctness.** Use `desktop-spellcheck` for spelling, capitalization, typography.
 - **Localization fragility.** Use `i18n-scanner` for hard-coded currency, regional date collisions, region-specific vocabulary.
-- **Color palette compliance.** Not supported (pixel-visibility gap).
+- **Colors, borders, shading or palette compliance.** Not in scope (palette checks were dropped by choice).
 - **Dashboard assembly hygiene.** Use `dashboard-preflight` for zone alignment, canvas size, container nesting.
 - **Chart-type selection.** Use `chart-swap-advisor` for is-this-the-right-chart-type questions.
 - **Applying format changes.** All fixes are Desktop-manual per HC#1.
 
 ## The 7-Drift Catalog
 
-Every run evaluates the workbook against a locked catalog. Each finding cites a specific rule ID:
-
-| ID | Drift Type | Baseline Severity |
-|---|---|---|
-| F-CURRENCY-01 | Currency-Symbol Mismatch | Warning |
-| F-DECIMAL-02 | Decimal-Places Mismatch | Warning |
-| F-DATE-03 | Date-Format Mismatch | Warning |
-| F-SEPARATOR-04 | Thousands-Separator Mismatch | Warning |
-| F-FONT-FAMILY-05 | Font-Family Drift | Info |
-| F-FONT-SIZE-06 | Font-Size Drift | Info |
-| F-NEGATIVE-07 | Negative-Number-Treatment Drift | Warning |
-
-Cross-DS drift is Info-by-default per HC#12; multi-currency reporting is legitimate.
+Every run evaluates the workbook against a locked catalog. Each finding cites a specific rule ID: F-CURRENCY-01 Currency-Symbol Mismatch, F-DECIMAL-02 Decimal-Places Mismatch, F-DATE-03 Date-Format Mismatch, F-SEPARATOR-04 Thousands-Separator Mismatch, F-FONT-FAMILY-05 Font-Family Drift, F-FONT-SIZE-06 Font-Size Drift, F-NEGATIVE-07 Negative-Number-Treatment Drift. Severities (Warning or Info) and the cross-data-source rule live in `skill-expertise/drift_catalog.md`.
 
 ## What You Get
 
@@ -57,6 +45,11 @@ Emits `format_drift_report/1` per the locked schema. Consumed by publish-readine
 - `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets. Fallback to `list-available-fields` metadata.
 - Cannot detect font drift on chart marks when the underlying mark type doesn't expose font attributes in XML.
 - Cannot detect rendered visual differences that aren't encoded in the format string.
+- Can't see inside data apps. It finds data app and extension sheets, skips the number and date checks for them (formats inside an app live in the app), still checks their title fonts, and says what wasn't scanned.
+
+## Troubleshooting
+
+- **"It said my data app sheet has no formats, or that there's nothing to format."** A data app draws its own numbers, dates and fonts, so they aren't in the workbook. Format Drift Scanner now finds data apps first, leaves them out of the number and date comparisons, still checks their title fonts, and adds a "Not scanned: formats inside data app X" line. It doesn't make the run Partial.
 
 ## Distribution
 

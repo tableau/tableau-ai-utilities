@@ -63,7 +63,8 @@ Testing matrix for desktop-spellcheck. Run each prompt against a workbook with k
 | 23 | Text contains "2026-Q3" | Not flagged (date-like) |
 | 24 | Text contains "$1.2M" | Not flagged (currency) |
 | 25 | Text contains "recieve" | Flagged Critical, suggestion "receive" |
-| 26 | Text contains "revenue" and "Revenue" in same workbook | Flagged High (cap drift), most common form is the baseline |
+| 26 | Text contains "revenue" and "Revenue" mid-string in two worksheet titles | Flagged High (cap drift), most common form is the baseline |
+| 26b | Caption "Revenue grew 5%." and tooltip "Total revenue" | Not flagged (sentence-initial capital is exempt) |
 
 ## 6. Error recovery
 
@@ -89,4 +90,4 @@ Track prompt-by-prompt whether output required correction. Target < 20% change r
 
 ## Composability notes
 
-This skill delegates to none of the other 8 skills. It does not receive delegated work either. It sits adjacent to Publish Readiness in the pipeline (both are read-only pre-publish passes) but they do not overlap in scope: Publish Readiness catches hygiene (naming, scratch sheets, performance patterns); this skill catches text errors.
+This skill never invokes another skill. It can follow dashboard-caption-audit: when that skill's `caption_audit_report/1` sets `routing.desktop_spellcheck: true`, the user adds the missing captions and then runs this skill on the new text (the report is reused per SKILL.md Step 2.5). It sits adjacent to Publish Readiness in the pipeline (both are read-only pre-publish passes) but they do not overlap in scope: Publish Readiness catches hygiene (naming, scratch sheets, performance patterns); this skill catches text errors. See SKILL.md "Relationship to other skills".

@@ -50,7 +50,7 @@ Detectable performance concerns to flag before publish. These are derived from t
 
 **Why it matters:** "Strings and dates are slow, numbers and Booleans are fast." String comparisons generate more expensive queries than numeric or Boolean checks.
 
-**Threshold:** Flag calcs that produce a string result via IF/CASE logic where a Boolean (True/False) would convey the same information. This is a judgment call, not an automatic flag.
+**Threshold:** Flag (Note) IF/CASE calcs whose results are exactly 2 distinct string literals, where a Boolean (True/False) would convey the same information. Calcs with 3+ distinct string results are not flagged. This matches SKILL.md Category 5.
 
 **What to report:** "[Calc X] returns string values via IF/CASE logic. If the output is binary (two categories), a Boolean calc would perform better."
 
@@ -58,14 +58,15 @@ Detectable performance concerns to flag before publish. These are derived from t
 
 ### Filter Configuration Concerns
 
-**Signal:** From `get-sheets` or `get-xml` (`kind: worksheet`), detect:
-- Filters applied to "All Using This Data Source" (applies to multiple worksheets, creating multiple queries)
-- Filters set to "Only Relevant Values" (creates a query each time other filters change)
-- Cross-database filters without "Show Apply Button"
+**Signal:** What the tools can read:
+- Filter count per dashboard: count the filter cards (filter zones) in `get-xml` (`kind: dashboard`).
+- Context status per filter: the filter's `context` attribute in `get-xml` (`kind: worksheet`), used for the FIXED LOD check in SKILL.md Category 6.
+
+Filter scope ("All Using This Data Source"), "Only Relevant Values" and "Show Apply Button" are not readable from the tools. Never report them as detected; ask about them in the report and keep them on the manual checklist.
 
 **Why it matters:** "Filtering is one of the most common causes of poorly performing workbooks." Each filter configuration choice has query multiplier effects.
 
-**Threshold:** Flag any dashboard with 5+ active filters (not just filter actions). Note: cannot always detect filter configuration details from available tools; report what's observable and note limitations.
+**Threshold:** Flag (Note) any dashboard with 5+ filter cards (not filter actions).
 
 **What to report:** "[Dashboard X] has [N] filters. Consider: Are 'Only Relevant Values' filters creating redundant queries? Would filter actions reduce query load? Is 'Show Apply Button' enabled on multi-select filters?"
 

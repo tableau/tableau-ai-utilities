@@ -16,7 +16,7 @@ Pairs with dashboard-caption-audit (presence check), spellcheck (typo check), vi
 
 - "I built this dashboard and the tooltips show `SUM(Sales)` instead of a real label."
 - "My dashboard title is still 'Insert title here' and I need to fix it before the review."
-- "The tooltip template on this chart has raw `[Field]` references the viewer sees."
+- "The tooltip on this chart shows database names like `cust_nm` that the viewer sees."
 - "I want to rewrite the captions for an executive audience, not an analyst audience."
 - "I want just the rewrites grouped by sheet, not a full severity report."
 
@@ -43,15 +43,15 @@ Pairs with dashboard-caption-audit (presence check), spellcheck (typo check), vi
 - Tableau Studio open with the agent connected
 - A workbook with at least one dashboard (if no workbook is open, the skill offers to walk through the T-catalog and audience-voice-rules as reading reference instead of refusing)
 - Your audience: Executive, Analyst, Operations, or External (the skill maps non-standard phrasings like "the readout" to the closest profile with announcement so you can correct)
-- Each contained sheet made active in Desktop one at a time during the scan (the skill asks before each one; this reduces the chance of stale-read failures on dashboard-placed sheets)
+- Nothing to click during the scan: the skill makes each contained sheet active itself before reading it, and asks you to do it only if that fails
 
 ## The 6-rule catalog (T1-T6)
 
 - **T1 Uninformative measure labels.** `SUM(Sales)` left as an axis label or tooltip row. Severity NEEDS ATTENTION.
-- **T2 Raw field names in tooltips.** `[Order Date]` sitting in a tooltip template with no plain-language context. Severity NEEDS ATTENTION.
-- **T3 Missing dashboard-level context caption.** Dashboard has no caption describing what it answers. Severity FAIL for External and C-suite audiences, NEEDS ATTENTION otherwise.
+- **T2 Raw field names in tooltips.** Tooltip label text that is a technical field name (`cust_nm:`) or a default auto-label (`Number of Records`). Inserted field values are not flagged. Severity NEEDS ATTENTION.
+- **T3 Missing dashboard-level context caption.** Dashboard has no caption describing what it answers. Severity FAIL for External and Executive (C-suite) audiences, NEEDS ATTENTION otherwise.
 - **T4 Missing worksheet caption on complex views.** Worksheet has 3 or more pills on Rows and Columns with no caption. Severity NEEDS ATTENTION.
-- **T5 Tooltip-field mismatch.** Tooltip references a field the viz does not visually encode (ghost field). Severity NEEDS ATTENTION.
+- **T5 Tooltip-field mismatch.** Tooltip references a field that is no longer anywhere in the view (stale reference). Fields on the Tooltip shelf are fine. Severity NEEDS ATTENTION.
 - **T6 Placeholder text.** "Insert title here," "Double-click to edit," default sheet names like "Sheet 1." Severity FAIL.
 
 Full catalog with regex-level detection signals and per-audience rewrite examples in `skill-expertise/tooltip-catalog.md`.
@@ -108,18 +108,20 @@ Save goes to your Downloads folder by default.
 
 - Read-only. The skill does not modify the workbook. All output is text.
 - Proposed text names what the chart shows structurally, not what it means. "Monthly sales by segment" is in scope. "Northeast is winning" is not; that is interpretation the author owns.
-- Author declares the audience. If declined ("just pick one"), the skill defaults to Analyst voice (safest voice-mixing fallback) and announces it.
+- The skill reads the dashboard first, proposes an audience inferred from its title and text, and asks you to confirm once. If you decline ("just pick one"), it uses the inferred profile (Analyst when nothing points elsewhere) and announces it.
 - One dashboard per run. Switching dashboards mid-run triggers fresh reads against the new target.
 - Dashboards with zero customized tooltips and no captions trigger a design-reference mode rather than a false "Reads well" verdict. The skill offers the T1-T6 rules as design guidance to apply before building the text.
 - Placeholder-only dashboards (every text surface is "Sheet 1" / "Insert title here" / default) trigger a single consolidated recommendation instead of a 15-finding T6 cascade.
-- Tooltip and caption text lives in per-worksheet XML. The skill reads it via `get-xml` (`kind: worksheet`) on each contained sheet (with the author directed to make each sheet active first), not via a single dashboard-level call.
+- Can't see inside data apps. It finds data app and extension sheets, still reviews their titles and captions, skips the rules that read shelves (T4, T5), and says the text inside the app wasn't scanned.
+- Tooltip and caption text lives in per-worksheet XML. The skill reads it via `get-xml` (`kind: worksheet`) on each contained sheet (making each sheet active first with `activate-sheet`), not via a single dashboard-level call.
 
 ## Troubleshooting
 
 - **"No workbook open."** The skill does not refuse. It offers to walk through the T-catalog and audience-voice-rules as reading reference until a workbook is open.
 - **"The dashboard already reads in plain language."** The skill detects this (titles and captions use everyday terms with no `SUM()` or raw field references) and emits the honest verdict with only the real findings (if any).
-- **"The skill asked me to make a sheet active."** During the audit, the skill asks you to activate each contained sheet one at a time before it reads that sheet's XML. This reduces the chance of a stale or dashboard-bound-sheet read failure.
+- **"The skill asked me to make a sheet active."** The skill activates each contained sheet itself before reading it. It asks you only when it could not switch to a sheet; click that sheet's tab and it retries once.
 - **"I want a different voice now that I have seen the output."** Say "use operations voice" (or any other profile) mid-run. The skill re-emits only the proposed rewrites in the new voice. The findings list and Desktop steps stay unchanged.
+- **"It said my data app's tooltip fields are stale, or that my dashboard has no tooltips yet."** A data app has no fields on its shelves and draws its own hover text, so the shelf-based rules can't judge it. The skill now finds data apps first, skips T4 and T5 for them, still reviews their titles and captions (T1, T6), and says the text inside the app wasn't scanned.
 - **"The file save failed."** The skill emits the full rewrite set inline anyway and names the save error. Copy from chat into your notes.
 - **"The skill refused to write a caption I asked for."** It should refuse if the caption would state an interpretation the dashboard does not structurally show (e.g., "Northeast is winning"). It delivers a structural rewrite in place.
 

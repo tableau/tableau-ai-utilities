@@ -10,6 +10,7 @@ Deterministic markdown template. Fill sections in order. Never reorder. Two runs
 **Data source:** {datasource_name}
 **Generated:** {YYYY-MM-DD} by data-model-documenter
 **Workbook:** {workbook_filename}
+**Previous export:** {previous_file_name} generated {YYYY-MM-DD}, or "none found"
 
 ## 1. Data Source Metadata
 
@@ -21,22 +22,22 @@ Deterministic markdown template. Fill sections in order. Never reorder. Two runs
 
 ## 2. Table Inventory
 
-| Table | Row Count (est.) | Field Count |
+| Table | Row Count | Field Count |
 |---|---|---|
 | {table_1} | {row_count_1} | {field_count_1} |
 | {table_2} | {row_count_2} | {field_count_2} |
 | ... | ... | ... |
 
-Row counts are estimates from get-summary-data samples. On live connections, actual source counts may differ.
+Row counts are Tableau's own counts of the data. "At least N" means only part of the table could be read; "filtered sheet count" means the count came from a filtered view. On live connections, actual source counts may differ.
 
 ## 3. Relationship Map
 
-| Left Table | Right Table | Cardinality | Join Condition | RI |
-|---|---|---|---|---|
-| {left_1} | {right_1} | {cardinality_1 (sampled) or "unverified: sample size below reliable threshold" or "not extractable: no candidate key identified"} | {left_1}.{key} = {right_1}.{key}, or "not applicable" if no key} | {Unknown, unless connector explicitly asserts RI} |
-| ... | ... | ... | ... | ... |
+| Left Table | Right Table | Type | Join Condition | Cardinality (measured) | Cardinality (model setting) | RI (model setting) |
+|---|---|---|---|---|---|---|
+| {left_1} | {right_1} | {relationship, or inner / left / right / full outer join} | {every clause as {left_1}.{field} {operator} {right_1}.{field}, joined by AND; or "not applicable" if no clause} | {one-to-one, one-to-many, many-to-one or many-to-many; or "unverified: sample size below reliable threshold (1,000 rows)"; or "not extractable: {reason}"} | {as recorded in the model; "Unknown" if not recorded; "not applicable (join)" for joins} | {as recorded in the model, or "Unknown"} |
+| ... | ... | ... | ... | ... | ... | ... |
 
-Cardinality is sampled via COUNTD/COUNT per candidate key pair, not read from connector metadata. RI defaults to Unknown; this skill does not verify orphan keys. This section reports facts only — for a join-vs-relationship recommendation or fanning-risk diagnosis, see `join-and-relationship-advisor`.
+Measured cardinality compares distinct key values with total rows on each side, in the data as Tableau sees it. Model settings are the options the model's author set in Tableau, shown only where the workbook records them. Referential integrity (whether every key on one side has a match on the other) is not checked against the data. This section reports facts only — for a join-vs-relationship recommendation or fanning-risk diagnosis, see `join-and-relationship-advisor`.
 
 ## 4. Calc-Dependency Graph
 
@@ -64,11 +65,11 @@ Calcs with no field references (constants, parameter-only) are listed with "Refe
 
 ## 6. Not Extractable
 
-- Sets: {list any sets that surfaced, or "none surfaced via list-available-fields"}.
+- Sets: {list any sets that surfaced, or "none visible to the agent's tools"}.
 - Hierarchies: {same}.
 - Parameters: {same}.
 
-Sets, hierarchies, and parameters may exist in the workbook but not surface via list-available-fields. Absence here means invisible-to-tool, not absent-from-workbook.
+Sets, hierarchies, and parameters may exist in the workbook but not be visible to the tools the agent uses to read it. Absence here means not visible, not absent from the workbook.
 
 ***
 
@@ -79,10 +80,22 @@ Sets, hierarchies, and parameters may exist in the workbook but not surface via 
 
 - Every `{placeholder}` must be filled or replaced with an explicit "unknown" or "not applicable."
 - Row counts must include the caveat line under the table.
-- Relationship map cardinality uses one-to-one, one-to-many, many-to-many. Never abbreviations.
-- Calc formulas are wrapped in backticks. Multi-line formulas preserved with newlines inside the backtick block.
-- Appendix sorts tables by table_1 order in the model, then fields alphabetically within each table.
+- Relationship map cardinality uses one-to-one, one-to-many, many-to-one, many-to-many. Never abbreviations.
+- **Relationship row order (locked):** rows follow the order the relationships and joins appear in the workbook XML. If that order isn't available, sort by Left Table, then Right Table, alphabetically.
+- **Single-table source:** the Relationship Map is one row reading "single table: no relationships or joins" in place of the table.
+- Calc formulas are wrapped in backticks. Multi-line formulas preserved with newlines inside the backtick block. **Concise rendering:** omit the Formula line and keep References.
+- Appendix sorts tables by table_1 order in the model, then fields alphabetically within each table. **Appendix skipped at the user's request:** section 5 renders one line, "Skipped at the user's request."
+- **Appendix overflow:** a table with more than 100 fields keeps its heading, then wraps its field table in `<details><summary>{table} ({N} fields)</summary>` ... `</details>` so the file stays scannable. Rows inside are unchanged.
 - The "Not Extractable" section always renders, even if all three categories are empty.
+
+## What NOT to Render
+
+The file is for people who don't use Tableau or the agent. Never put these in it:
+
+- Tool names (such as `get-summary-data`, `list-available-fields`, `get-xml`, `get-datasource-underlying-data`) or skill hard-constraint numbers (HC#N).
+- Internal field references and ids (for example `[none:Region:nk]`, `Calculation_1234567890`, `federated.0abc...` data source ids). Use captions.
+- Raw XML, JSON, error text or stack traces. Describe a failure in plain words in the "not extractable: {reason}" label.
+- Guessed values of any kind (see Refuse to Fabricate).
 
 ## Refuse to Fabricate
 

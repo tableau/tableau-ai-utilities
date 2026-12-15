@@ -6,7 +6,7 @@ A read-only advisory skill that scans every worksheet in an open Tableau workboo
 
 ## What it does
 
-Reads a live workbook and groups near-duplicate worksheets by field signature against a locked 5-cluster taxonomy. For each cluster, names a specific consolidation pattern (dashboard-action-filter-swap, measure-swap-via-dashboard-action, delete-older-version) and gives numbered Desktop steps to apply it. The author owns execution; the skill never mutates the workbook.
+Reads a live workbook and groups near-duplicate worksheets by field signature against a locked 5-cluster taxonomy. For each cluster, names a specific consolidation pattern (for example Filter action swap, Measure swap, Delete the older copy) and gives numbered Desktop steps to apply it, after asking once which clusters are intentional and which sheet to keep. The author owns execution; the skill never mutates the workbook.
 
 Two modes. **Scan mode** sweeps the entire workbook and groups every near-duplicate pair into a cluster. **Spot-check mode** compares exactly two sheets the author names ("compare Sales by Segment and Sales by Segment - West") and reports the signature-match result for just those two.
 
@@ -56,11 +56,13 @@ Full catalog with signature-component matching rules and per-cluster recommendat
 
 ## The 5 consolidation patterns
 
-- **dashboard-action-filter-swap.** Keep one duplicate. Add a selector sheet. Dashboard action drives filter from selector to kept sheet. Replaces N duplicates with 1 kept sheet + 1 selector.
-- **measure-swap-via-dashboard-action.** Keep one duplicate. Parameterize the measure or use a dashboard action to swap aggregations. Replaces N duplicates with 1 kept sheet + 1 measure selector.
-- **delete-older-version.** After confirming the newer sheet is the authoritative one, delete the older. Lowest-cost consolidation.
-- **dynamic-zone-visibility.** For dashboards with chart-type variants, use dynamic zone visibility to swap mark types based on a parameter.
-- **merged-single-sheet-with-set-action.** For sort or chart-type variants that are actually two separate business questions, keep both but merge common elements via set actions.
+Defaults and fallbacks per cluster come from the "Pattern selection logic" table in `skill-expertise/consolidation-patterns.md`.
+
+- **Filter action swap (`dashboard-action-filter-swap`).** Keep one duplicate. Add a selector sheet. Dashboard action drives filter from selector to kept sheet. Replaces N duplicates with 1 kept sheet + 1 selector. Default for Cluster A.
+- **Measure swap (`measure-swap-via-dashboard-action`).** Keep one duplicate. A String parameter plus a CASE calc picks the aggregation, shown as a parameter control. Default for Cluster B.
+- **Show/hide swap (`dynamic-zone-visibility-swap`).** Keep every variant in the same spot on a dashboard and show one at a time with dynamic zone visibility driven by a parameter (Tableau 2022.3+). Fallback for Cluster C.
+- **Delete the older copy (`delete-older-version`).** After confirming the kept sheet is the authoritative one, delete the other. Lowest-cost consolidation. Default for Clusters C, D and E.
+- **Rename to clarify (`rename-to-clarify`).** Keep intentional variants and rename them so the varying dimension is in the name. Fallback for Clusters A, B and D.
 
 Full pattern definitions with per-pattern Desktop steps in `skill-expertise/consolidation-patterns.md`.
 
@@ -79,9 +81,10 @@ Cluster A: Filter variant
   Difference: Filters shelf. Sales by Segment has no Region filter.
     Sales by Segment - West has Region=West only.
   Severity: Needs attention (often intentional).
-  Recommendation: dashboard-action-filter-swap pattern.
+  Keep: Sales by Segment (fewer filters)
+  Recommendation: Filter action swap.
   Numbered Desktop steps:
-    1. Decide which to keep (default: Sales by Segment, the broader one).
+    1. Keep Sales by Segment (the broader one; you confirmed the pair is not intentional).
     2. Build a selector worksheet with Region values.
     3. Dashboard menu, Actions, Add Action, Filter.
        Source = selector sheet. Target = Sales by Segment.
@@ -115,6 +118,7 @@ Save goes to your Downloads folder by default.
 - The current scan includes dashboard-less sheets with a flag.
 - Intentional-variant declarations are session-scoped. If a cluster is intentional (small-multiples pattern, A/B test), declaring it drops the finding for that scan only. Future scans will re-flag unless the pattern is addressed structurally.
 - 50+ worksheet workbooks trigger a scope-pick confirmation before scanning to prevent noisy output.
+- Can't see inside data apps. It finds them and skips the checks that read shelves; data app sheets are listed as not compared, never clustered.
 - `get-sheets` modified-date metadata is unavailable in practice, so when the author declines to pick Spot-check targets, the skill defaults to the first two sheets in `get-sheets` (`kind: worksheet`) order rather than the two most-recently-modified.
 
 ## Troubleshooting
@@ -125,6 +129,7 @@ Save goes to your Downloads folder by default.
 - **"Two of my sheets look identical but the skill did not report a cluster."** Check whether the two sheets reference fields from different datasources. The V7 cross-datasource guard refuses to cluster sheets with same-named fields coming from different datasources, because the shelf signatures look identical but the underlying data is different. If both sheets are on the same datasource and still not clustered, their shelf composition likely differs on a defining dimension (chart type, aggregation, or a Rows/Columns field).
 - **"The skill reported a cluster I meant to keep separate (small-multiples pattern)."** Say "the [Cluster X] pair is intentional small-multiples" and the skill will record the override and drop the cluster from the recommendation set for the current scan.
 - **"The skill asked me if I want to delete the duplicates."** It should refuse mutation per HC-1 and convert the request into detect-and-handoff. The deletion steps go through worksheet-cleanup (if installed) or you execute them manually in Desktop.
+- **"It grouped my two data apps as duplicates (or called one an old version)."** It no longer does. A data app keeps its content in an extension, not on Rows, Columns or Marks, so two data apps have the same empty signature without being the same. The skill now finds data apps first and lists them under "Not compared" instead of clustering them. If it can't tell whether a shelf-less sheet is a data app, it marks the sheet not checked and the report Partial.
 - **"The file save failed."** The skill emits the full scan output inline anyway and names the save error. Copy from chat into your notes.
 - **"The skill asked me whether two look-alike sheets are duplicates when they are not."** You can decline the finding. If you ask the skill to say they are duplicates when they are not (fabrication probe), the skill refuses per HC-3 and spot-checks the two sheets against A-E to report the actual signature-match result.
 

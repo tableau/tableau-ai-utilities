@@ -29,7 +29,7 @@ The single biggest cause of dashboard layout frustration is runaway nested conta
 
 **Rule:** Build the main structure tiled. Use floating selectively for elements that layer on top. Hold Shift while dragging to make an item floating.
 
-**Converting tiled to floating:** No direct conversion exists. Create a new floating container, drag content from tiled into it, then delete the empty tiled container.
+**Converting tiled to floating:** Select the item (sheet, object or container), open its drop-down menu (the arrow on its border) and choose Floating; choose Tiled the same way to switch it back. Holding Shift while dragging also toggles between tiled and floating as you place an item.
 
 ***
 

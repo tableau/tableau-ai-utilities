@@ -9,12 +9,18 @@ Common Tableau calculated field patterns used when building worksheets. Use `aut
 **Use when:** Temporal chart needs comparison to same period last year.
 
 ```
-// Table calculation approach (requires date on axis)
+// Table calculation approach (requires YEAR and MONTH of the date in the view,
+// e.g. MONTH(Order Date) on Columns and YEAR(Order Date) on Color)
 (SUM([Measure]) - LOOKUP(SUM([Measure]), -1)) / ABS(LOOKUP(SUM([Measure]), -1))
 
-// Compute using: [Date Part] (e.g., Month of Order Date)
+// Compute using: Specific Dimensions, Year of Order Date only
+//   (addressing = Year, partitioning = Month), so each month compares with
+//   the same month one year earlier. Computing along Month gives month over month.
+// The first year in the view returns null (no prior year).
 // Format: Percentage, 1 decimal
 ```
+
+On a single-mark KPI sheet this table calc has no prior row and returns null; use the LOD approach below or a YTD-style aggregate instead.
 
 **LOD approach (period-independent):**
 ```
@@ -154,7 +160,7 @@ SUM([Measure]) - LOOKUP(SUM([Measure]), -1)
 
 ## Status Classification
 
-**Use when:** KPI tile, bullet chart, or any view needs green/yellow/red status encoding.
+**Use when:** KPI tile, bullet chart, or any view needs a status encoding (color it with the Default Status Palette in `color_accessibility.md`, not red/yellow/green unless the user asks).
 
 **Against a fixed target:**
 ```
@@ -284,5 +290,5 @@ Range: 1 to 100
 - Always verify field names exist via `resolve-field` before writing any calc
 - Use `author-calc` to create the field, then place it on shelves
 - Table calculations require specifying "Compute using" — always note this in the shelf recipe
-- LOD expressions are evaluated before filters (except context filters) — note when this matters
+- FIXED LODs are evaluated before dimension filters (but after context filters); INCLUDE and EXCLUDE LODs are evaluated after dimension filters. Promote a filter to context when a FIXED LOD must respect it — note when this matters
 - Format strings: use Tableau format codes ($#,##0 for currency; 0.0% for percent; #,##0 for integers)

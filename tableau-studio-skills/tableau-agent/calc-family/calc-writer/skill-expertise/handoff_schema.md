@@ -38,7 +38,7 @@ notes: {optional_free_text}
 - **references.parameters:** parameter references, cited only (never resolved by calc-writer per HC#6).
 - **references.sets:** set references, cited only.
 - **references.nested_calcs:** other calculated fields this calc depends on.
-- **verified:** `true` if `get-summary-data` returned expected output on a scratch worksheet; `false` if verification failed or was skipped.
+- **verified:** `true` if the SKILL.md Phase 4 grouped check matched the independently computed expected values (first 3 rows, numeric tolerance 0.000001 x max(1, |expected|)) on a scratch worksheet; `false` if verification failed, was skipped, or no expected value could be computed.
 - **sample_size:** integer if verified, `"below_threshold"` if <1,000 rows, `"verification_skipped"` if scratch worksheet couldn't be created.
 - **integrity_gate_passed:** `true` if all 8 Validation Gate checks passed; `false` blocks delivery (this field will not appear in delivered handoff — failed handoffs are not emitted).
 - **perf_advisory:** written at write time, advisory-only. Never blocks delivery. Structured as:

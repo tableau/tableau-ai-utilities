@@ -138,7 +138,7 @@ Every dashboard follows this zone hierarchy:
 ```
 
 - 1-2 filters max (time window, scope)
-- Status-driven color (green/yellow/red, triple-encoded)
+- Status-driven color (Default Status Palette: blue/teal good, orange/magenta alert, gray neutral; triple-encoded with shape and text)
 - Exception-focused: normal state = minimal info
 
 ***

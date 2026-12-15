@@ -152,7 +152,7 @@ When audience is known, apply these modifications to chart selection:
 
 ### Operations (5-30 seconds, alert-driven)
 - **Suppress:** Complex analytics, historical deep dives
-- **Prefer:** Real-time KPIs, status dashboards (green/red), simple trends, gauges (if naturally bounded)
+- **Prefer:** Real-time KPIs, status dashboards (Default Status Palette, triple-encoded), simple trends, gauges (if naturally bounded)
 
 ### External/Public (30-90 seconds)
 - **Suppress:** Statistical charts, jargon-heavy labels, box plots

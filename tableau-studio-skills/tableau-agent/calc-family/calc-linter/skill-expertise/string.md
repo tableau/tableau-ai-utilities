@@ -23,7 +23,7 @@ Row-level string functions. Signatures cite help.tableau.com. All available in D
 | LOWER | `LOWER(string)` | String | Lowercase. |
 | UPPER | `UPPER(string)` | String | Uppercase. |
 | PROPER | `PROPER(string)` | String | Title case. |
-| REPLACE | `REPLACE(string, substring, replacement)` | String | First occurrence only? Check docs; behavior is all-occurrences in most versions. |
+| REPLACE | `REPLACE(string, substring, replacement)` | String | Replaces every occurrence of substring. If substring is not found, the string is returned unchanged. |
 | TRIM | `TRIM(string)` | String | Strip leading and trailing whitespace. |
 | LTRIM | `LTRIM(string)` | String | Strip leading whitespace. |
 | RTRIM | `RTRIM(string)` | String | Strip trailing whitespace. |
@@ -41,7 +41,7 @@ Row-level string functions. Signatures cite help.tableau.com. All available in D
 
 | Function | Signature | Return | Notes |
 |---|---|---|---|
-| REGEXP_MATCH | `REGEXP_MATCH(string, pattern)` | Boolean | Full pattern match. |
+| REGEXP_MATCH | `REGEXP_MATCH(string, pattern)` | Boolean | TRUE if any substring matches the pattern; anchor with ^ and $ for a whole-string match. |
 | REGEXP_EXTRACT | `REGEXP_EXTRACT(string, pattern)` | String | First capture group. |
 | REGEXP_EXTRACT_NTH | `REGEXP_EXTRACT_NTH(string, pattern, N)` | String | Nth capture group. |
 | REGEXP_REPLACE | `REGEXP_REPLACE(string, pattern, replacement)` | String | Global replace. |

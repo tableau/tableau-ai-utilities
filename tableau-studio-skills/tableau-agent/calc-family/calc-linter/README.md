@@ -12,7 +12,7 @@ Consumes a `calc_write_handoff/1` / `calc_debug_handoff/1` / `calc_optimize_hand
 
 Fires on "lint this calc," "check this calc's style," "rewrite for readability," "does this calc follow our house style," "check my calc naming," "style-check this calc," or when an upstream handoff arrives and the user says "now lint it."
 
-Do NOT invoke for writing new calcs (`calc-writer`), fixing broken/wrong-value calcs (`calc-debugger`), performance rewrites (`calc-optimizer`), cataloging calcs across a data source (`calc-inventory`), dashboard-level style tuning (`workbook-auditor`), or model/relationship naming (`join-and-relationship-advisor`).
+Do NOT invoke for writing new calcs (`calc-writer`), fixing broken/wrong-value calcs (`calc-debugger`), performance rewrites (`calc-optimizer`), cataloging calcs across a data source (`calc-inventory`), auditing all calcs or checking calc quality across the workbook (`calc-hygiene-scan`), dashboard-level style tuning (`workbook-auditor`), or model/relationship naming (`join-and-relationship-advisor`).
 
 ## What makes this skill distinctive
 

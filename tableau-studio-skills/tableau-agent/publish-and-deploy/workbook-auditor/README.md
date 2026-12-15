@@ -12,7 +12,7 @@ Turns "did anyone change this workbook" into a specific answer. Snapshot files a
 
 Formula diffing is textual, not semantic. A calc that's been reformatted (whitespace, reordered branches) shows as "changed" — Workbook Auditor reports it plainly rather than editorializing about whether behavior actually changed.
 
-Renames are inferred carefully. A rename looks identical to "field removed" + "field added" to the tools. Workbook Auditor infers a rename only when a removed field and an added field share the same `dataType`, `role`, and (for calcs) formula text that's identical after whitespace normalization (comments stripped, all whitespace runs collapsed to single spaces, comparison is case-sensitive). Otherwise, they're reported separately.
+Renames are inferred carefully. A rename looks identical to "field removed" + "field added" to the tools. Workbook Auditor infers a rename only when a removed field and an added field share the same `dataType`, `role`, and (for calcs) formula text that's identical after whitespace normalization (comments stripped and whitespace runs collapsed to single spaces outside string literals and [field names], which are kept exactly; comparison is case-sensitive). Otherwise, they're reported separately. A worksheet rename is inferred only when the removed and added sheets use the same datasource and sit in the same position on a dashboard.
 
 Compares against exactly one baseline. Multi-snapshot history ("show me changes across 5 snapshots") is out of scope. Each run diffs current vs. one prior baseline, then optionally overwrites that baseline with your explicit confirmation.
 
@@ -50,7 +50,7 @@ Compares against exactly one baseline. Multi-snapshot history ("show me changes 
 ## What you'll need
 
 - Tableau Studio with the workbook open and the datasource connected
-- The MCP tools Workbook Auditor uses: `get-sheets`, `get-datasources`, `list-available-fields` (verbosity: full), `get-sheets` (`kind: worksheet` or `kind: dashboard`), `get-xml` (`kind: worksheet`; fallback for missing formulas, capped at 5 calcs per run), `Read`, `Write`
+- The MCP tools Workbook Auditor uses: `get-sheets`, `get-datasources`, `list-available-fields` (verbosity: full), `get-sheets` (`kind: worksheet` or `kind: dashboard`), `get-xml` (`kind: worksheet`; fallback for missing formulas, capped at 5 calcs per run), `get-xml` (`kind: none`; whole-workbook mode, for parameters and sets), `Read`, `Write`
 - A saved workbook so the snapshot writes next to it. If the workbook path resolves inside a temp directory (matched against a locked list of temp-path substrings: `\Temp\`, `/Temp/`, `AppData\Local\Temp`, `TableauTemp`, `AppData\Local\Tableau\Tableau\Caches`, `%TMP%`, `%TEMP%`), Workbook Auditor asks where to save instead.
 - On the first run against a workbook, no prior snapshot exists. Workbook Auditor tells you plainly, writes the baseline, and stops there. Future runs diff against it.
 
@@ -61,62 +61,63 @@ Compares against exactly one baseline. Multi-snapshot history ("show me changes 
 **Output (Mode B, whole-workbook digest):**
 
 ```
-Workbook: Q3 Sales Health.twbx
-Comparing current state to snapshot from 2026-08-28.
+## Workbook Change Digest: Q3 Sales Health
+Compared against snapshot from 2026-08-28.
 
-Datasources
-  No datasource changes.
+Summary: 0 datasource(s) changed, 1 worksheet(s) changed, 1 dashboard(s) changed, 0 parameter/set changes, 12 field/calc changes across all datasources.
 
-Dashboards
-  Executive Summary gained 1 member sheet:
-    + "Segment Health Bar" (worksheet exists in both snapshots;
-      dashboard membership is new).
+**Dashboards**
+- Dashboard membership changed: "Executive Summary" — added "Segment Health Bar"
 
-Worksheets
-  New: "Segment Health Bar" (created since baseline).
+**Worksheets**
+- Worksheet added: "Segment Health Bar"
 
-Fields & Calcs
-  Sales_Clean datasource (12 changes total):
+**Fields & Calcs**
+[Datasource: "Sales_Clean"] — 12 changes:
 
-  New (3):
-    + [Segment Health Score] = IF SUM([Sales]) > [Target] THEN
-      "On Track" ELSE "At Risk" END
-      -- documented as: "Binary status flag for KPI cards"
-    + [Target Delta %] = (SUM([Sales]) - [Target]) / [Target]
-    + [Rolling 4-Week Avg]  (formula extracted from list-available-
-      fields at full verbosity)
+**Inferred Renames**
+- [Inferred rename: "Cust ID" → "Customer Key" — same formula/type, name changed]
 
-  Removed (1):
-    - [Legacy Region Code]
-      -- documented as: "Deprecated 2024 regional bucket, safe to drop"
+**New Fields**
+- New: "Segment Health Score" (STRING, measure) — calculated — documented as: "Binary status flag for KPI cards"
+  - Formula: IF SUM([Sales]) > [Target] THEN "On Track" ELSE "At Risk" END
+- New: "Target Delta %" (REAL, measure) — calculated
+  - Formula: (SUM([Sales]) - [Target]) / [Target]
+- New: "Rolling 4-Week Avg" (REAL, measure) — calculated
+  - Formula: WINDOW_AVG(SUM([Sales]), -3, 0)
 
-  Inferred renames (1):
-    ~ [Cust ID] -> [Customer Key]
-      Same formula (whitespace-normalized), same dataType (string),
-      same role (dimension). Reported as inferred rename per Hard
-      Constraint #4.
+**Removed Fields**
+- Removed: "Legacy Region Code" (STRING, dimension) — native — documented as: "Deprecated 2024 regional bucket, safe to drop"
 
-  Formula edits (4):
-    ~ [Adjusted Margin]: formula text changed. Reformatting or logic
-      edit -- diff is textual, not semantic. Compare in Desktop's calc
-      editor to confirm intent.
-    ~ [Q3 Cutoff Date]: formula text changed.
-    ~ [Metric Selector Result]: formula text changed.
-    ~ [Growth Threshold Check]: formula text changed.
+**Formula Changes**
+- Formula edit: "Adjusted Margin"
+  - Was: SUM([Profit]) / SUM([Sales])
+  - Now: (SUM([Profit]) - SUM([Discount])) / SUM([Sales])
+  - (Textual diff only — behavioral equivalence not confirmed)
+- Formula edit: "Q3 Cutoff Date"
+  - Was: #2026-09-30#
+  - Now: #2026-10-01#
+  - (Textual diff only — behavioral equivalence not confirmed)
+- Formula edit: "Metric Selector Result"
+  - Was: CASE [Metric Selector] WHEN "Sales" THEN SUM([Sales]) END
+  - Now: CASE [Metric Selector] WHEN "Sales" THEN SUM([Sales]) WHEN "Profit" THEN SUM([Profit]) END
+  - (Textual diff only — behavioral equivalence not confirmed)
+- Formula edit: "Growth Threshold Check"
+  - Was: [Growth %] > 0.1
+  - Now: [Growth %] > [Growth Threshold %]
+  - (Textual diff only — behavioral equivalence not confirmed)
 
-  Type/role changes (3):
-    ~ [Order Date]: dataType changed from string to date.
-    ~ [Discount Bucket]: role changed from dimension to measure.
-    ~ [Segment Tier]: role changed from measure to dimension.
+**Type/Role Changes**
+- Type change: "Order Date" — STRING/dimension → DATE/dimension
+- Type change: "Discount Bucket" — INTEGER/dimension → INTEGER/measure
+- Type change: "Segment Tier" — INTEGER/measure → INTEGER/dimension
 
-Summary
-  0 datasource changes, 1 dashboard change, 1 new worksheet, 12 field/
-  calc changes on 1 datasource.
+14 total changes across 3 dimensions.
 
 Save this as the new baseline snapshot?
 ```
 
-The `-- documented as: "..."` lines come from the context enrichment step: Workbook Auditor checks whether a `data-scribe` metric dictionary exists next to the workbook and appends each changed field's documented description if found. Silently skipped if no dictionary exists.
+The `— documented as: "..."` text comes from the context enrichment step: Workbook Auditor checks whether a `data-scribe` metric dictionary exists next to the workbook and appends each changed field's documented description if found. Silently skipped if no dictionary exists.
 
 ## What you get back
 
@@ -135,15 +136,16 @@ The `-- documented as: "..."` lines come from the context enrichment step: Workb
 - **One baseline per snapshot.** No multi-point history. Each run diffs current vs. one prior baseline, then optionally overwrites that baseline. If you need change history across three or more baselines, save named copies of snapshot files manually between runs.
 - **Formula diffing is textual, not semantic.** A reformatted calc with identical logic shows as "changed." Workbook Auditor never claims a formula edit changed behavior; it reports the diff.
 - **Renames are inferred, never confirmed.** A rename looks identical to "removed + added" to the tools. Workbook Auditor states rename inferences plainly and reports separately if the criteria don't match.
-- **Parameters, Sets, and Hierarchies may be invisible.** `list-available-fields` doesn't reliably surface parameters (unless referenced in a calc formula), sets, or hierarchies. Workbook Auditor states this rather than reporting "no changes" with false confidence when the user asks about them specifically.
+- **Parameters, Sets, and Hierarchies are invisible to the field list.** `list-available-fields` doesn't reliably surface parameters (unless referenced in a calc formula), sets, or hierarchies. Whole-workbook mode reads parameters and sets from the workbook XML and reports added or removed ones (and parameter type changes); hierarchies aren't tracked, and calc/field mode tracks none of the three. Workbook Auditor states this rather than reporting "no changes" with false confidence when you ask about them specifically.
 - **`hidden` flag and `connection_type` are best-effort.** Not empirically verified as returned by any tool in this session. Recorded as `null`/`"unknown"` if missing, and never reported as a change on a null-vs-value flip alone.
-- **Whole-workbook mode compares four top-level counts plus per-dashboard membership lists.** If all counts match and all membership lists match, Workbook Auditor reports "No changes detected" and stops (unless you specifically asked about a rename — counts alone can't rule out a rename, so rename-detection runs even on unchanged counts).
+- **Whole-workbook mode always runs the full diff.** Matching counts and dashboard membership can hide formula edits, type or role changes, renames and a same-count add-and-remove, so "No changes detected" appears only when the full diff finds nothing in any dimension.
 - **`get-xml` (`kind: worksheet`) 500s on dashboard-bound sheets.** Known platform gap. Workbook Auditor caps its use of `get-xml` (`kind: worksheet`) at 5 calcs per run and reports the excess as "formula not extractable this run."
 - **No workbook mutations.** Every run writes only a snapshot file. Never touches a calc, field, sheet, or dashboard.
 
 ## Troubleshooting
 
-- **"It said this is the first run but I know I ran it before."** Snapshot files live next to the workbook. If the workbook was moved or renamed, or if the snapshot was written into a temp directory, the baseline is elsewhere. Point Workbook Auditor at the snapshot path explicitly if you know where it went.
+- **"It said this is the first run but I know I ran it before."** Snapshot files live next to the workbook and are named after the workbook or datasource. If either was renamed or moved, or if the snapshot was written into a temp directory, the baseline is elsewhere. When no snapshot is found, Workbook Auditor asks for the old name or the snapshot path before starting a new baseline; give it the path if you know where it went.
+- **"It said my snapshot format isn't recognized."** The snapshot's `schema_version` is missing or not one this version reads. The run becomes a fresh baseline, and the old file is overwritten only if you confirm.
 - **"It flagged a formula change but I didn't touch the logic."** Textual diff. Whitespace, reordered branches, or reformatting all show as "changed." Compare in Desktop's calc editor to confirm intent — Workbook Auditor doesn't claim behavior changed.
 - **"It missed a rename."** The rename inference requires same `dataType`, `role`, AND whitespace-normalized formula text match. If any of those differ, Workbook Auditor reports separate removal and addition rather than guessing. Rename a field AND change its type or logic and Workbook Auditor can't distinguish that from a coincidental drop + create.
 - **"A dashboard-bound worksheet is missing from the diff."** `get-xml` (`kind: worksheet`) returned an error (documented reliability gap on dashboard-bound sheets). Workbook Auditor notes "not checked (tool reliability gap)" for those sheets rather than assuming they're unchanged.

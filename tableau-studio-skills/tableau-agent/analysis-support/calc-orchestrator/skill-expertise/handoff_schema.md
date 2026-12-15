@@ -9,8 +9,8 @@ Orchestrator does NOT emit any of the five peer schemas (`calc_write_handoff/1`,
 ```yaml
 schema_version: calc_orchestrator_route/1
 user_ask: {verbatim_string}
-routing_decision: {routed_to_peer | clarifier_fired | refused_non_calc_family | refused_no_match | refused_peer_unavailable}
-target_peer: {calc-writer | calc-debugger | calc-optimizer | calc-linter | calc-inventory | null}
+routing_decision: {routed_to_peer | clarifier_fired | refused_non_calc_family | named_other_calc_skill | refused_no_match | refused_peer_unavailable}
+target_peer: {calc-writer | calc-debugger | calc-optimizer | calc-linter | calc-inventory | calc-translator | null}
 candidate_peers:
   - {peer_slug}
   # list of peers considered during classification; may be empty for clarifier fires
@@ -21,7 +21,8 @@ peer_refusal_reason: {short_string | null}
 alternative_peers_named_in_clarifier:
   - {peer_slug}
   # only populated when routing_decision == clarifier_fired
-non_calc_family_target: {data-model-documenter | workbook-auditor | join-and-relationship-advisor | data-source-connector | null}
+non_calc_family_target: {data-model-documenter | workbook-auditor | join-and-relationship-advisor | data-source-connector | extract-optimizer | null}
+named_skill_target: {calc-documenter | calc-explainer | calc-hygiene-scan | calc-migrator | calc-migrator-diff-report | null}
 alignment_drift_detected: {true | false}
 alignment_drift_notes: {short_string | null}
 run_metadata:
@@ -34,21 +35,23 @@ notes: {optional_free_text}
 
 - **schema_version:** always exactly `calc_orchestrator_route/1`.
 - **user_ask:** the user's ask verbatim, no paraphrase. Audit-critical.
-- **routing_decision:** one of five outcomes:
+- **routing_decision:** one of six outcomes:
   - `routed_to_peer` — successfully routed to a calc-family peer.
   - `clarifier_fired` — ambiguous ask; HC#2 clarifier fired; awaiting user response.
   - `refused_non_calc_family` — routed to a non-calc-family peer per HC#3.
+  - `named_other_calc_skill` — the ask belongs to a calc skill outside the routing table; the skill was named with its trigger phrase, not invoked.
   - `refused_no_match` — no peer (calc-family or otherwise) matched; user asked to clarify intent.
   - `refused_peer_unavailable` — target peer's SKILL.md not found at expected path per HC#9.
 - **target_peer:** the calc-family peer routed to (only when `routing_decision == routed_to_peer`). Else `null`.
 - **candidate_peers:** list of peers considered during Phase 2 classification. Even single-match routes populate this (with one entry) for auditability. Empty list only when `refused_no_match` and no candidates were even considered.
-- **routing_rationale:** short string explaining the decision. Examples: "matched calc-debugger's 'this calc is broken' trigger verbatim"; "user named calc-writer explicitly per HC#5"; "ambiguous between calc-debugger and calc-optimizer; clarifier fired"; "no calc-family signal; routing to workbook-auditor for dashboard-level ask."
+- **routing_rationale:** short string explaining the decision. It must quote the matched trigger phrase(s) or the slug the user named (V2). Examples: "matched calc-debugger's 'this calc is broken' trigger verbatim"; "user named calc-writer explicitly per HC#5"; "ambiguous between calc-debugger and calc-optimizer; clarifier fired"; "no calc-family signal; routing to workbook-auditor for dashboard-level ask."
 - **peer_response_relayed:** `true` if orchestrator ran the peer and relayed its response. `false` if clarifier fired, refusal delivered, or peer unavailable.
 - **peer_outcome:** `succeeded` if peer ran and delivered its handoff cleanly. `refused` if peer refused per its own HC. `error` if peer errored during its own execution. `not_applicable` for clarifier fires and refusals.
 - **peer_refusal_reason:** short string capturing the peer's refusal reason (only when `peer_outcome == refused`). Verbatim from the peer's own refusal message where possible.
 - **alternative_peers_named_in_clarifier:** list of peer slugs named in the HC#2 clarifier (only when `routing_decision == clarifier_fired`). Empty list otherwise.
 - **non_calc_family_target:** which non-calc-family peer was routed to (only when `routing_decision == refused_non_calc_family`). Else `null`.
-- **alignment_drift_detected:** `true` if orchestrator noticed a mismatch between its `skill-expertise/peer_routing.md` trigger list and a peer's actual SKILL.md `Trigger Conditions` section during Phase 1 verification.
+- **named_skill_target:** which calc skill outside the routing table was named (only when `routing_decision == named_other_calc_skill`). Else `null`.
+- **alignment_drift_detected:** `true` if orchestrator noticed a mismatch between its `skill-expertise/peer_routing.md` trigger list and a peer's actual SKILL.md `Trigger Conditions` section during V3 (run only when a route fails). `false` when V3 was skipped or found no drift.
 - **alignment_drift_notes:** short string describing the drift (only when `alignment_drift_detected: true`).
 - **run_metadata:** operational metadata. `timestamp` when routing was delivered. `peer_availability_checks` for how many HC#9 Read calls were made this run.
 - **notes:** optional free-text. Common uses: multi-peer match ambiguity notes, unusual clarifier patterns, follow-up peer suggestions.
@@ -75,6 +78,12 @@ When `routing_decision: clarifier_fired`:
 - `target_peer: null`.
 - `non_calc_family_target` names the routed-to peer (e.g., `workbook-auditor`).
 - `routing_rationale` explains why the ask was non-calc-family.
+- `peer_response_relayed: false`, `peer_outcome: not_applicable`.
+
+**`named_other_calc_skill`:**
+- `target_peer: null`, `non_calc_family_target: null`.
+- `named_skill_target` names the skill (e.g., `calc-hygiene-scan`).
+- `routing_rationale` quotes the phrase that matched that skill.
 - `peer_response_relayed: false`, `peer_outcome: not_applicable`.
 
 **`refused_no_match`:**

@@ -16,7 +16,9 @@ Locked reference file for calc-hygiene-scan's 8-rule hygiene catalog. Cited by H
 **Severity:** Info
 **Signal source:** workbook XML (calc name list)
 **Autofixable:** Yes (routes to calc-linter)
-**Detection:** Workbook calc names mix casing conventions or separators. Fires when 2 or more casing patterns coexist across calcs, or 2 or more separator styles (spaces / hyphens / underscores).
+**Detection:** Workbook calc names mix casing conventions or separators. Evaluated only when 2 or more casing patterns, or 2 or more separator styles (spaces / hyphens / underscores), coexist across calcs. Fires only on calc names whose casing pattern (or separator style) no other calc shares.
+
+**House convention override:** If the user states a house convention (for example "we use Title Case"), use it as the reference pattern instead: fire on every calc name that does not follow it, and cite the stated convention in the evidence.
 
 **Casing patterns:** Title Case, Sentence case, lowercase, UPPERCASE, snake_case, kebab-case.
 
@@ -57,18 +59,21 @@ Calc `Profit Ratio` = `SUM([Profit]) / SUM([Sales])` with no caption and no `//`
 
 **Severity:** Warning
 **Signal source:** reference graph from `calc_documentation/1` handoff, or local-extract usage scan across worksheets and other calcs
-**Autofixable:** No (removal is destructive; routes to calc-linter for delete workflow with user consent)
+**Autofixable:** No (removal is destructive, and no tool can delete a calc; the fix is always the manual Data pane delete, with no routing to another skill)
 **Detection:** Calc has zero references anywhere in the workbook: not used on any worksheet shelf, not referenced in any other calc, not used in any dashboard filter/parameter binding.
+
+**Local usage scan (handoff missing or stale for the calc):** use the one `get-xml` (kind: none) read for the run. Search every worksheet, every dashboard and every other calc's formula for the calc's internal name (for example `[Calculation_123...]`) and for its caption. A match inside the calc's own definition, or in data-source metadata such as folders, does not count. Zero matches fires the rule; if the read failed, emit the `"unable to determine"` sentinel per HC#5.
 
 **Evidence pattern:** `calc_name: "Legacy Discount Rate"; used_by_worksheets: []; used_by_calcs: []; used_by_dashboards: []; total_reference_count: 0`.
 
 **Edge cases:**
 - Calc used only as a parameter default → still fires (parameter usage doesn't count as "in-use" for this rule).
 - Calc used on a hidden worksheet → does not fire (hidden ≠ unused).
-- Handoff missing/stale for this calc → local-extract fallback scans worksheets manually.
+- Handoff missing/stale for this calc → local usage scan above (one `get-xml` kind: none read).
+- Calc in a data source a data app reads, with zero references → does not fire; "usage not confirmed (may be used by data app "X")". If a shelf-less sheet's content isn't readable, emit the `"unable to determine"` sentinel instead (`data_apps.md`).
 
 **Worked example:**
-Workbook has calc `Legacy Discount Rate` last used in Q2 2025, now on no worksheet, no other calc, no dashboard. Fires CH-UNUSED-03. Severity Warning. Desktop fix: "Verify `Legacy Discount Rate` is genuinely unused, then delete via right-click → Delete in the Data pane. Removal routes to calc-linter for delete workflow with user consent."
+Workbook has calc `Legacy Discount Rate` last used in Q2 2025, now on no worksheet, no other calc, no dashboard. Fires CH-UNUSED-03. Severity Warning. Desktop fix: "Verify `Legacy Discount Rate` is genuinely unused, then delete via right-click → Delete in the Data pane. No tool can delete a calc, so this step is manual."
 
 ***
 
@@ -79,17 +84,18 @@ Workbook has calc `Legacy Discount Rate` last used in Q2 2025, now on no workshe
 **Autofixable:** No (rewrite is out of scope for this skill; routes to calc-optimizer)
 **Detection:** Formula parse depth exceeds 5 levels of nested function calls. Threshold empirically grounded: Tableau's own performance documentation and community benchmarking (e.g., InterWorks, The Information Lab) cite 4-5 levels as the readability/performance boundary; beyond 5, calc becomes hard to debug and slow to render.
 
-**Nesting depth definition:** count of unmatched-open-parenthesis at the deepest point of the formula, minus one for the outer function's own parenthesis. `IIF(SUM([X]) > 0, [Y], [Z])` has depth 2. `IIF(SUM(IIF([A], [B], [C])) > 0, [Y], [Z])` has depth 4.
+**Nesting depth definition:** the maximum count of nested function calls along any path through the formula, where a top-level function call is depth 1 and each function called inside another function's arguments adds 1. Grouping parentheses such as `(A + B)` and IF/CASE blocks are not function calls and do not add a level. `IIF(SUM([X]) > 0, [Y], [Z])` has depth 2 (IIF > SUM). `IIF(SUM(IIF([A], [B], [C])) > 0, [Y], [Z])` has depth 3 (IIF > SUM > IIF).
 
-**Evidence pattern:** `calc_name: "Complex Nested Logic"; nesting_depth: 7; threshold: 5; excess: 2`.
+**Evidence pattern:** `calc_name: "Segment Sales (k)"; nesting_depth: 7; deepest_path: "ROUND > ZN > SUM > IIF > CONTAINS > UPPER > TRIM"; threshold: 5; excess: 2`.
 
 **Edge cases:**
 - Depth exactly 5 → does not fire (at threshold, considered acceptable).
-- LOD expressions counted as one level of nesting each. `{FIXED [X]: SUM({FIXED [Y]: SUM([Z])})}` has depth 2 at the LOD level plus 2 at the aggregate level.
+- LOD expressions counted as one level of nesting each. `{FIXED [X]: SUM({FIXED [Y]: SUM([Z])})}` has depth 4 (FIXED > SUM > FIXED > SUM): 2 at the LOD level plus 2 at the aggregate level.
 - Formula unparseable (malformed). Emit `"unable to determine"` sentinel per HC#5.
 
 **Worked example:**
-Calc `Complex Nested Logic` = `IIF(SUM(IIF([A], IIF([B], [C], [D]), [E])) > IIF([F] > 0, [G], [H]), [I], [J])`. Depth 7. Fires CH-NESTING-04. Severity Warning. Desktop fix: "Refactor `Complex Nested Logic` into 2 or 3 intermediate calcs (e.g., `Inner Check`, `Outer Threshold`) to reduce nesting to at most 5 levels. Route to calc-optimizer for structured rewrite."
+Calc `Segment Sales (k)` = `ROUND(ZN(SUM(IIF(CONTAINS(UPPER(TRIM([Segment])), "CORP"), [Sales], 0))) / 1000, 1)`. Depth 7 (ROUND > ZN > SUM > IIF > CONTAINS > UPPER > TRIM). Fires CH-NESTING-04. Severity Warning. Desktop fix: "Move the string test `CONTAINS(UPPER(TRIM([Segment])), "CORP")` into its own calc (e.g., `Is Corporate`) to reduce nesting to at most 5 levels. Route to calc-optimizer for structured rewrite."
+By contrast, `IIF(SUM(IIF([A], IIF([B], [C], [D]), [E])) > IIF([F] > 0, [G], [H]), [I], [J])` has depth 4 (IIF > SUM > IIF > IIF) and does not fire.
 
 ***
 
@@ -112,8 +118,10 @@ Calc `Complex Nested Logic` = `IIF(SUM(IIF([A], IIF([B], [C], [D]), [E])) > IIF(
 - Literal is a mathematical constant (0, 1, -1, 100 for percentage conversion) → does not fire (mathematical constants are legitimate hardcoded values).
 - Literal appears in a calc name (e.g., `[Sales Q1 2025]`) rather than the formula → does not count against this rule (naming is CH-NAMING-01's concern).
 
+**Existing parameters:** before writing the Desktop fix, check the Parameters data source in the run's `get-xml` (kind: none) read. If an existing parameter's current value equals the literal, the fix says to replace the literal with that parameter instead of creating a new one, and the evidence names it.
+
 **Worked example:**
-Calcs `Discount Threshold Check`, `Volume Discount`, `Enterprise Discount` all use `0.15` as a hardcoded discount rate. Fires CH-HARDCODED-05 on all three. Severity Warning. Desktop fix: "Create a `Discount Rate` parameter set to 0.15, then replace the hardcoded `0.15` in all three calcs. Autofixable via calc-linter."
+Calcs `Discount Threshold Check`, `Volume Discount`, `Enterprise Discount` all use `0.15` as a hardcoded discount rate. Fires CH-HARDCODED-05 on all three. Severity Warning. Desktop fix: "Create a `Discount Rate` parameter set to 0.15, then replace the hardcoded `0.15` in all three calcs. Autofixable via calc-linter." If the workbook already has a parameter whose value is 0.15, the fix is instead "Replace `0.15` with the existing `[Discount Rate]` parameter in all three calcs."
 
 ***
 
@@ -125,12 +133,13 @@ Calcs `Discount Threshold Check`, `Volume Discount`, `Enterprise Discount` all u
 **Detection:** Formula contains a function from the locked deprecated-function list.
 
 **Locked deprecated-function list (Tableau 2024.3+):**
-- `SCRIPT_REAL`, `SCRIPT_INT`, `SCRIPT_STR`, `SCRIPT_BOOL` — R/Python integration functions deprecated in favor of Analytics Extensions. Not autofixable (external system dependency); flag only.
+- No entry currently fires. The rule clears on every calc until a maintainer adds an entry with a cited Tableau source (HC#4: no invented deprecation timelines).
+- `SCRIPT_REAL`, `SCRIPT_INT`, `SCRIPT_STR`, `SCRIPT_BOOL` → not deprecated; these are the Analytics Extensions functions. Not fired.
 - `INDEX()` when used without partition specification → not deprecated but often misused; not fired by this rule (out of scope).
 - Legacy date parsing patterns like `DATEPARSE("yyyy-MM-dd HH:mm:ss", ...)` when `DATETIME()` cast would work — flagged but not deprecated; out of scope.
-- `WINDOW_SUM([Sales], -SIZE()+1, 0)` running-total pattern → superseded by `RUNNING_SUM([Sales])` since Tableau 10.5. Fires and autofixable.
+- `WINDOW_SUM(SUM([Sales]), FIRST(), 0)` running-total pattern → not deprecated; `RUNNING_SUM(SUM([Sales]))` is a clearer equivalent. Not fired by this rule (readability is calc-linter's concern).
 
-**Evidence pattern:** `calc_name: "Legacy Running Total"; deprecated_function: "WINDOW_SUM([Sales], -SIZE()+1, 0)"; recommended_replacement: "RUNNING_SUM([Sales])"; deprecation_since: "Tableau 10.5"`.
+**Evidence pattern:** `calc_name: "{calc}"; deprecated_function: "{function from the list}"; recommended_replacement: "{replacement from the list}"; source: "{cited Tableau source}"`.
 
 **Edge cases:**
 - Function used correctly and non-deprecated → clears.
@@ -138,7 +147,7 @@ Calcs `Discount Threshold Check`, `Volume Discount`, `Enterprise Discount` all u
 - Deprecated-function list snapshot.
 
 **Worked example:**
-Calc `Legacy Running Total` = `WINDOW_SUM([Sales], -SIZE()+1, 0)`. Fires CH-DEPRECATED-06. Severity Warning. Desktop fix: "Replace `WINDOW_SUM([Sales], -SIZE()+1, 0)` with `RUNNING_SUM([Sales])`. Same behavior, clearer intent, no deprecation risk. Autofixable via calc-linter."
+None until the list has a sourced entry. With the list empty, every calc clears CH-DEPRECATED-06; report it as cleared, never as not checked.
 
 ***
 
@@ -164,24 +173,23 @@ Calc `Cross-DS Sales Ratio` on Orders references `[Returns].[Return Rate]` with 
 ## CH-LOD-OVERUSE-08: Over-Reliance on LOD When a Simpler Pattern Works
 
 **Severity:** Info
-**Signal source:** formula pattern-match against `skill-expertise/explanation_patterns.md` precedence rules
+**Signal source:** formula pattern-match against the pattern list below (this file only)
 **Autofixable:** No (rewrite is out of scope for this skill; routes to calc-optimizer)
-**Detection:** Formula uses LOD-fixed, LOD-include, or LOD-exclude when a simpler aggregate or table-calc pattern would produce the same result. Uses locked pattern-match rules from calc-explainer's `skill-expertise/explanation_patterns.md` (12-pattern catalog).
+**Detection:** Formula uses LOD-fixed, LOD-include, or LOD-exclude when a simpler aggregate or table-calc pattern would produce the same result. Only the patterns listed below fire this rule; do not infer others.
 
 **Pattern matches that fire this rule:**
-- `{FIXED : SUM([X])}` with no dimensions declared → equivalent to `SUM([X])` at row level; LOD adds no value.
 - `{FIXED [D]: SUM([X])} / SUM([X])` computing percent-of-total on a single dimension → often achievable via table calc `SUM([X]) / TOTAL(SUM([X]))`.
-- `{INCLUDE [D]: AVG([X])}` when the workbook only ever aggregates at `[D]` grain → LOD adds no value over row-level `[X]`.
 
-**Evidence pattern:** `calc_name: "Total Sales"; formula: "{FIXED : SUM([Sales])}"; equivalent_pattern: "SUM([Sales])"; lod_adds_value: false`.
+**Evidence pattern:** `calc_name: "{calc}"; formula: "{formula}"; matched_pattern: "{pattern from the list above}"; simpler_equivalent: "{equivalent}"; lod_adds_value: false`.
 
 **Edge cases:**
 - LOD adds real value (e.g., cross-partition aggregation in a table-calc context) → clears; not fired.
-- Formula uses LOD nested inside another aggregate → skill defers to calc-explainer's precedence rules (Rule 1: LOD wins) and does not fire this rule.
+- `{FIXED : SUM([X])}` with no dimensions → clears. It returns the table-wide total on every row (dimension filters do not change it unless added to context), which `SUM([X])` does not; it is a valid grand-total pattern.
+- Formula uses LOD nested inside another aggregate (for example `AVG({FIXED [Customer]: SUM([Sales])})`) → does not fire; the LOD sets the grain the outer aggregate needs.
 - User declares LOD is intentional (via annotation) → skill respects; does not fire.
 
 **Worked example:**
-Calc `Total Sales` = `{FIXED : SUM([Sales])}` (no dimensions declared). Fires CH-LOD-OVERUSE-08. Severity Info. Desktop fix: "Replace `{FIXED : SUM([Sales])}` with `SUM([Sales])` — LOD adds no value at the row level. Route to calc-optimizer for structured rewrite."
+Calc `Total Sales` = `{FIXED : SUM([Sales])}` (no dimensions declared). Does not fire CH-LOD-OVERUSE-08: it returns the table-wide total, not the same result as `SUM([Sales])`, so replacing it would change every view that uses it.
 
 ***
 
@@ -192,6 +200,6 @@ Calc `Total Sales` = `{FIXED : SUM([Sales])}` (no dimensions declared). Fires CH
 - **Silent CH-UNUSED-03 rendering with stale handoff.** V5 formula-hash per-calc check per HC#13 forces local-extract fallback if handoff is stale for that specific calc.
 - **Fabricated deprecation timelines.** CH-DEPRECATED-06 uses the locked list only; no inferred deprecation.
 - **CH-HARDCODED-05 false positive on mathematical constants.** 0, 1, -1, 100 excluded.
-- **CH-LOD-OVERUSE-08 fabrication.** Uses `skill-expertise/explanation_patterns.md` precedence rules; does not invent patterns.
+- **CH-LOD-OVERUSE-08 fabrication.** Uses only the pattern list in this file; does not invent patterns.
 - **Fuzzy case-matching on `resolve-field`.** Exact-case per HC#16.
 - **Skipping a rule on a specific calc when unresolvable.** Sentinel per HC#5, not silent skip.

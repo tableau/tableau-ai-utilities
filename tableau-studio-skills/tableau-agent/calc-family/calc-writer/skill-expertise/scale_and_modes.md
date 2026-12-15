@@ -16,13 +16,15 @@ calc-writer adapts Phase 1 field-inventory strategy and Phase 4 verification beh
 
 ## Row-Count Tiers (Verification Confidence)
 
+Row counts here are the rows the Phase 4 scratch worksheet returns, the same measure as the SKILL.md "Sample-Size Reliability Threshold".
+
 | Tier | Row Count | Verification Behavior |
 |---|---|---|
-| Tiny | <100 rows | Verification runs; mark `verified: true, sample_size: N` but note "very small dataset; verification is directional." |
-| Small | 100-999 rows | Verification runs; mark `sample_size: "below_threshold"` per Sample-Size Reliability rule. |
-| Standard | 1,000-999,999 rows | Verification runs; mark `verified: true, sample_size: N`. |
-| Large | 1M-100M rows | Verification runs on a sample; sample_size is the actual rows returned. Note in handoff that this is a sample, not the full extract. |
-| Very Large | 100M+ rows | Verification samples per default; `get-summary-data` may return a truncated result. Note the truncation explicitly in handoff `notes`. |
+| Tiny | <100 rows | Verification runs; mark `sample_size: "below_threshold"` per Sample-Size Reliability rule, label "unverified: sample size below reliable threshold (1,000 rows)", and note "very small result; verification is directional." |
+| Small | 100-999 rows | Verification runs; mark `sample_size: "below_threshold"` per Sample-Size Reliability rule, with the same "unverified" label. |
+| Standard | 1,000+ rows | Verification runs; mark `verified: true, sample_size: N`. |
+
+Large sources (1M+ source rows): `get-summary-data` returns the aggregated rows of the scratch view, not a sample of the source, so `sample_size` is the number of rows returned and the tiers above still apply. On very large sources (100M+ rows) the read can be slow or come back truncated; if fewer rows return than the grouping should produce, note the truncation in handoff `notes` and in the reply.
 
 ## Multi-Calc Sequential Mode
 
@@ -40,6 +42,6 @@ Multi-calc mode (HC#1 opt-in) runs the full pipeline per calc, one at a time, in
 |---|---|
 | Extract (.hyper) | Full verification supported. Preferred for verified-tier confidence. |
 | Live connection | Verification runs but sample may reflect connection latency; note in handoff. |
-| Cross-DS blend | Refuse per Edge-Case Boundary (blended sources use query-time joins; calc semantics differ). |
-| Federated multi-source | Refuse per Edge-Case Boundary; route to `calc-translator` if source-dialect port required. |
+| Cross-DS blend | Author the calc on the primary data source. Fields from the secondary source must be aggregated in the formula (for example `SUM([Secondary].[Target])`, `ATTR` for a secondary dimension), and the result depends on the blend's linking fields in each view, so say so in the reply and handoff `notes` and flag PA-CROSS-DS-BLEND. If `author-calc` rejects the cross-source reference, refuse with manual Create Calculated Field steps on the primary source. |
+| Federated multi-source (cross-database join) | Treat it as one data source: author and verify as usual. If `author-calc` rejects a function on this source, refuse per HC#2 with the reason. Do not route to `calc-translator`, which ports formulas from SQL, Excel or DAX and does not handle federation. |
 | Multi-table (relationships) | Confirm which logical table before authoring; document grain in handoff notes.

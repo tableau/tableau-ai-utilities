@@ -108,7 +108,7 @@ SIZE: [Third measure] (optional; creates bubble chart)
 - For 4-quadrant analysis: add reference lines at averages on both axes
 - Mark size: small enough to see density, large enough to hover
 
-**Answering "is there a relationship" specifically:** a scatter needs one point per detail-grain member (order, customer, transaction) to show a real relationship — aggregating to a handful of category totals collapses the pattern to a few dots and answers nothing (see Phase 5 question-answered check in `SKILL.md`). Add the trend line (no tool path — give the user the manual Analytics pane → Trend Line step) as the default strengthening move for this question type; offer an R²/correlation annotation as the next step up.
+**Answering "is there a relationship" specifically:** a scatter needs one point per detail-grain member (order, customer, transaction) to show a real relationship — aggregating to a handful of category totals collapses the pattern to a few dots and answers nothing. Add the trend line (no tool path — give the user the manual Analytics pane → Trend Line step) as the default strengthening move for this question type; offer an R²/correlation annotation as the next step up.
 
 **Formatting:**
 - Show both axes, labeled clearly
@@ -134,7 +134,7 @@ Sheet 1 (Value):
 Sheet 2 (Comparison):
 - Mark: Text
 - Text: [Change %] calc, formatted with arrow (up/down) and color
-- Color: by status (green = good, red = bad)
+- Color: by status, Default Status Palette (blue #4E79A7 = good, orange #F28E2B = bad, gray #9C9C9C = flat), with the arrow and a text label
 
 Sheet 3 (Sparkline):
 - Mark: Line
@@ -228,7 +228,7 @@ REFERENCE LINE: [Target value] | per cell | short marker line
 **Alternative (single-mark approach):**
 - Gantt bar from 0 to actual
 - Reference line at target
-- Color by: above/below target (green/red with icon)
+- Color by: above/below target, Default Status Palette (blue #4E79A7 = above, orange #F28E2B = below) with icon and label
 
 **Key settings:**
 - Bar width: narrow (30-40% of row)
@@ -265,7 +265,7 @@ COLUMNS: [Date field] | Month-Trunc, continuous   (small multiples across column
 ROWS: [Facet dimension] * [Measure]                (small multiples down rows — nest with add-field)
 ```
 
-- **Facet across columns** (side-by-side panels): keep the date field on Columns, and place `([Facet dimension] * [Date field])` on... actually the working shape is Rows = `[Measure]`, Cols = `([Facet] * [Date field])` — the two different fields on the same shelf, joined by `*`, create separate panes per facet member, in facet-then-date column order.
+- **Facet across columns** (side-by-side panels): Rows = `[Measure]`, Cols = `([Facet] * [Date field])` — the two different fields on the same shelf, joined by `*`, create separate panes per facet member, in facet-then-date column order.
 - **Facet down rows** (stacked vertically, one panel per category): swap the shelves — Cols = `[Date field]` only, Rows = `([Facet dimension] / [Measure])` (nesting a dimension then a measure on rows uses `/` — confirmed via `add-field`'s own generated XML, not `*`). Build the plain trend chart first, then use `add-field` to append the facet dimension to whichever shelf (rows or cols) should carry it — the tool generates the correct `*`/`/` operator; don't guess it by hand. Wrap the final expression in parentheses if hand-editing: `([DS].[none:Facet:nk] / [DS].[sum:Measure:qk])`.
 - **Verify row/column orientation** via `get-summary-data` (facet member × time period count) before reporting done — an `add-field` or `bind-template` result claiming a field was "silently dropped" on this kind of shelf edit is not always accurate; confirm with real data either way.
 - A `bind-template` call using an optional `color_series`/`facet_col` slot can land the facet dimension on BOTH the color encoding AND the axis shelf (via `*`), producing small multiples when the ask actually wanted one overlaid chart with colored lines — check the readback and strip the dimension from rows/cols (keep only the color encoding) if that's not what was asked for.

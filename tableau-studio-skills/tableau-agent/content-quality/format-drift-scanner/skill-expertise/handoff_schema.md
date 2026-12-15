@@ -24,12 +24,12 @@ findings_by_drift_type:
   font_size: {N}
   negative_treatment: {N}
 findings_count_by_severity:
-  blocking: {N}
+  blocking: 0   # always 0: no catalog rule produces Blocking; key kept for schema compatibility
   warning: {N}
   info: {N}
 findings:
   - rule_id: {F-CURRENCY-01 | F-DECIMAL-02 | F-DATE-03 | F-SEPARATOR-04 | F-FONT-FAMILY-05 | F-FONT-SIZE-06 | F-NEGATIVE-07}
-    severity: {Blocking | Warning | Info}
+    severity: {Warning | Info}
     scope: {within_ds | cross_ds | workbook}
     data_source_name: {ds_name_or_null}
     element_category: {measure | date_pill | text_object}
@@ -45,16 +45,20 @@ baselines_by_drift_type_per_ds:
   - drift_type: {currency | decimal | date | separator | negative_treatment}
     data_source_name: {ds_name}
     element_name: {field_name}
+    date_level: {year | quarter | month | exact_date | other | null}   # date only
     baseline_format_string: {format_string}
+    baseline_rule: {user_named | most_frequent | tie_reading_order}
   - drift_type: {font_family | font_size}
     scope: workbook
     element_category: {title | axis | tooltip | dashboard_text}
     baseline: {font_or_size_value}
+    baseline_rule: {user_named | most_frequent | tie_reading_order}
 unscanned_placements:
   - placement_id: {id}
     element_type: {measure_placement | date_pill | text_object}
     worksheet_name: {name_or_null}
-    reason: {tool_failure | user_skip | fallback_unavailable}
+    reason: {tool_failure | user_skip | fallback_unavailable | unparsed_format}
+    raw_value: {raw_format_string_or_null}   # set when reason is unparsed_format
     notes: {short_string}
 run_metadata:
   timestamp: {ISO-8601}
@@ -71,12 +75,12 @@ notes: {optional_free_text}
 - **placement_counts.** Total count of measure placements, date pills, and text objects inventoried.
 - **data_sources.** All data sources in the workbook. Used for scoping drift detection.
 - **findings_by_drift_type.** Count of findings per drift type. Empty categories render as `0` (not omitted).
-- **findings_count_by_severity.** Same counts grouped by severity.
-- **findings.** Every drift finding with rule ID, severity, scope, differing format strings, and Desktop-fix instruction.
-- **baselines_by_drift_type_per_ds.** First-seen format string per drift type per DS (or workbook-scoped for fonts). Records reproducibility signal per HC#11.
-- **unscanned_placements.** Placements the run could not evaluate. Empty list `[]` if all placements were successfully scanned.
+- **findings_count_by_severity.** Same counts grouped by severity. `blocking` is always `0` (no catalog rule produces Blocking).
+- **findings.** Every drift finding with rule ID, severity, scope, differing format strings, and Desktop-fix instruction. `baseline_format_string` is the format to standardize to.
+- **baselines_by_drift_type_per_ds.** Baseline per drift type per DS (per field and date level for dates; workbook-scoped for fonts), chosen per HC#11, with `baseline_rule` recording how. Records reproducibility signal per HC#11.
+- **unscanned_placements.** Placements the run could not evaluate, including `unparsed_format` placements with their `raw_value`. Empty list `[]` if all placements were successfully scanned.
 - **run_metadata.** Operational metadata. `diff_mode: true` when the report was reused verbatim from a prior report.
-- **notes.** Optional free-text for edge cases.
+- **notes.** Optional free-text for edge cases. When data apps or extensions were found, carries the Data apps line from `data_apps.md`, including any "content not readable" sheets. Data app sheets never appear in `unscanned_placements`, and no placement is invented for them.
 
 ## Downstream Consumer Expectations
 
@@ -91,6 +95,7 @@ When all `findings_by_drift_type` counters are `0`:
 - `findings: []`.
 - `unscanned_placements: []` (or non-empty with UNSCANNED explanations).
 - `findings_count_by_severity: {blocking: 0, warning: 0, info: 0}`.
+- If `unscanned_placements` is non-empty, the run is Partial, not clean (report_template.md verdict logic).
 - `baselines_by_drift_type_per_ds` still populated (records the workbook's baseline format strings for future diff-mode runs).
 - `notes` optionally explains scope: "All format strings within each drift category align. Workbook is format-drift clean across N measure placements and M data sources."
 

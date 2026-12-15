@@ -8,6 +8,8 @@ Every `chart-swap-advisor` delivery follows this shape. Chat-first compact summa
 
 **Mode B: Full report file (opt-in).** Written to Downloads folder only when user confirms. Uses the full section-by-section shape.
 
+**Data app note.** When the target is a data app sheet (SKILL.md Phase 0a), neither mode renders a verdict; the short note in `data_apps.md` replaces them.
+
 ## Mode A: Compact Chat Summary Format
 
 ```markdown
@@ -26,7 +28,7 @@ Rebuild path: hand off to worksheet-builder with the payload, or apply manually 
 Rationale: {short_reason_current_chart_fits}
 
 {If anti-patterns fired, one line per pattern:}
-Anti-pattern: {AB-X or W-X} · {short rationale}
+Anti-pattern: {plain anti-pattern name, e.g. "Pie with more than 5 slices"} · {short rationale}
 
 Want the full report? I can save it to your Downloads folder as `.md` (default) or `.txt`. Say the word.
 ```
@@ -37,6 +39,7 @@ Want the full report? I can save it to your Downloads folder as `.md` (default) 
 - Classification confidence always shown.
 - Verdict is exactly one of `Keep`, `Swap Recommended`, `Anti-Pattern Block`.
 - Anti-pattern lines only render when at least one fired.
+- Anti-patterns are named in plain words (the catalog heading, e.g. "Dual-axis when single-axis suffices"), never by catalog ID (AB-, W-, I-). Never cite hard-constraint numbers (HC#) in chat or in the Mode B file. Catalog IDs appear only in the `chart_swap_recommendation/1` handoff.
 - If verdict is Keep, do not show a "Recommended" line.
 - Offer line is exactly: `` Want the full report? I can save it to your Downloads folder as `.md` (default) or `.txt`. Say the word. ``
 
@@ -75,7 +78,7 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 {Rendered as a list. Empty list renders as "_None._" Never omit this section.}
 
-- **[{Anti-Pattern-ID}]** {rationale}
+- **{Anti-pattern name}** {rationale}
   - **Severity:** {Auto-Block | Warning | Info}
 
 ## Recommendation

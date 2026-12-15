@@ -21,7 +21,7 @@ Computes at the specified grain regardless of any dimensions in the view. Ignore
 
 **Example:** `{FIXED [Region] : SUM([Sales])}` returns total sales per region, even when Segment is on Rows.
 
-**Use for:** grain-specific totals, deduplication (`{FIXED [Order ID] : SUM([Sales])}` to fix fanning), percent-of-total against a fixed grain.
+**Use for:** grain-specific totals, deduplication (`{FIXED [Order ID] : MIN([Order Amount])}` returns one copy of an order-level value that a join repeated; SUM it in the view), percent-of-total against a fixed grain.
 
 ## INCLUDE
 
@@ -70,12 +70,12 @@ Tableau's order of operations:
 
 **Implication:** FIXED LODs are computed BEFORE dimension filters. If a user applies a filter on Region and the calc uses `{FIXED [Region] : SUM([Sales])}`, the LOD returns unfiltered totals per region, not the filtered subset.
 
-To make a FIXED LOD respect a filter, promote the filter to a context filter.
+To make a FIXED LOD respect a filter, promote the filter to a context filter. In Tableau Studio, Worksheet Builder can apply the promotion through the worksheet XML and confirm it with a read-back; otherwise right-click the filter → Add to Context.
 
 ## Common Patterns
 
-- Fanning fix (many-to-many join): `{FIXED [Order ID] : SUM([Sales])}` deduplicates.
-- Percent of total by category: `SUM([Sales]) / SUM({FIXED : SUM([Sales])})` (empty FIXED = grand total).
+- Fanning fix (a join repeats values): prefer a relationship. If the join stays, `SUM({FIXED [Order ID] : MIN([Order Amount])})` counts an order-level value once; for a line-level value, fix on the fields that make a row unique, e.g. `SUM({FIXED [Order ID], [Line ID] : MIN([Sales])})`. `{FIXED [Order ID] : SUM([Sales])}` does not dedupe: its inner SUM still adds every repeated row. ([Order Amount] and [Line ID] are illustrative.)
+- Percent of total by category: `SUM([Sales]) / MIN({FIXED : SUM([Sales])})` (empty FIXED = grand total; wrap it in MIN or MAX, because SUM adds the repeated grand total once per row and inflates the denominator).
 - First order date per customer: `{FIXED [Customer ID] : MIN([Order Date])}`.
 - Cohort analysis: `{FIXED [Customer ID] : MIN(YEAR([Order Date]))}`.
 - Difference from customer average: `SUM([Sales]) - {INCLUDE [Customer] : AVG([Sales])}`.

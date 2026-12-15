@@ -103,7 +103,7 @@ The instruction sequence to give the user is:
 
 ## Instructions for Hiding Elements on Device Layouts
 
-Dashboard Assembler is advisory-only — give the user these exact Desktop steps rather than attempting to perform them:
+Viz Planner does not create device layouts itself — give the user these exact Desktop steps:
 
 1. "Dashboard menu → Device Layouts → Add Layout → [Tablet or Phone]."
 2. "Elements from the desktop layout appear automatically on the new device layout."
@@ -111,12 +111,6 @@ Dashboard Assembler is advisory-only — give the user these exact Desktop steps
 4. "Rearrange remaining elements for the new dimensions by dragging within the device layout view."
 
 **What "hiding" means (relay this to the user):**
-- The element still exists on the desktop dashboard
-- It simply doesn't appear on the device-specific layout
-- No data is lost; users can access the desktop version for full details
-- Filters that are hidden still apply if they have defaults set
-
-**What "hiding" means:**
 - The element still exists on the desktop dashboard
 - It simply doesn't appear on the device-specific layout
 - No data is lost; users can access the desktop version for full details

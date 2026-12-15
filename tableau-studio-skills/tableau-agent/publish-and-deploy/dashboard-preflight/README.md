@@ -24,7 +24,7 @@ Every run evaluates the dashboard against a locked catalog of 8 checks. Each fin
 
 | ID | Check | What It Catches |
 |---|---|---|
-| P-ZONE-01 | Zone Alignment | Zones extending past canvas bounds, misaligned grid placement |
+| P-ZONE-01 | Zone Alignment | Zones extending past canvas bounds, sub-pixel gaps, near-miss alignment |
 | P-SHEET-02 | Sheet-to-Zone Mapping | Dead references to deleted sheets |
 | P-FILTER-03 | Filter-Action Wiring | Filter actions with invalid sources, targets, or fields |
 | P-PARAM-04 | Parameter Linkage | Parameters referenced but not connected to any calc, filter, or dynamic zone |
@@ -52,9 +52,14 @@ Emits `dashboard_preflight_report/1` per the locked schema in `skill-expertise/h
 ## Known Limitations
 
 - One dashboard per run. Batching is refused.
-- `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets can cause partial UNSCANNED findings. Fallback to `list-available-fields` + dashboard-XML hints.
+- If a sheet's `get-xml` (`kind: worksheet`) call fails after one retry, the affected checks are partial UNSCANNED findings. Fallback to `list-available-fields` + dashboard-XML hints. (The older 500 on dashboard-bound sheets did not recur on 2026-12-03.)
 - Cannot verify visual pixel-level alignment. Sees coordinates, not rendered output.
 - Cannot simulate interaction firing (use interaction-validator for that).
+- Can't see inside data apps or dashboard extensions. It finds them and skips the check that reads marks (P-FIT-07); the other checks still run.
+
+## Troubleshooting
+
+- **"It called my data app zone empty or a dead reference, or flagged its view fit."** It no longer does. Data app sheets and dashboard extensions are found first (from the workbook's extension list, or from sheet contents if that list isn't available). Their zones are valid; P-FIT-07 is listed as not applicable, and a parameter the app may read is "linkage not confirmed" instead of orphaned. How the app renders after publish isn't checked here; open the published workbook in a browser.
 
 ## Distribution
 

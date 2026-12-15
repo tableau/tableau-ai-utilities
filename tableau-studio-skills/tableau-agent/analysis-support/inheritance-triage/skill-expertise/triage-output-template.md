@@ -9,7 +9,7 @@ One-page template for inheritance-triage Orient-mode output. Word count hard-cap
 
 **Pattern.** "This workbook is [name or inferred-purpose]. Last modified [date] by [author if available]."
 
-**If modified-date not available.** "This workbook is [name]. Modified date not available in the file metadata (HC-6)."
+**If modified-date not available (HC-6).** "This workbook is [name]. Modified date not available in the file metadata."
 
 **Example.** "This workbook is a 2026 sales performance dashboard. Last modified 2026-08-14 by jsmith."
 
@@ -20,7 +20,7 @@ One-page template for inheritance-triage Orient-mode output. Word count hard-cap
 
 **Pattern.** Each bullet: "- **[Dashboard name]** ([N sheets]). Answers [structural question]."
 
-**"Answers X" guidance.** Structural, not interpretive. "Shows revenue by region over time" is fine. "Shows that revenue is strong" is not (HC-8-adjacent discipline from phone-layout-blueprint).
+**"Answers X" guidance.** Structural, not interpretive. "Shows revenue by region over time" is fine. "Shows that revenue is strong" is not (HC-8-adjacent discipline).
 
 **Example.**
 - **Executive Overview** (4 sheets). Shows total revenue by region, by month, and by segment, with a KPI tile.
@@ -52,6 +52,8 @@ Calcs: N total.
 - Nested (calc references another calc): P
 ```
 
+A calc that is both LOD and nested counts once, as LOD-heavy, so M + O + P = N.
+
 **Example.**
 ```
 Calcs: 23 total.
@@ -62,24 +64,24 @@ Calcs: 23 total.
 
 ## Section 5: Sheet complexity top-10
 
-**Target.** Compact table.
+**Target.** Compact nested bullet list (not a markdown table; the chat surface does not render tables).
 **Word budget.** 120.
 
-**Pattern.** Markdown table with columns: Sheet, Score, Tier.
+**Pattern.** One bullet per sheet, fixed format: "- [Sheet name], score [N], [Tier]". Hidden sheets get ", hidden" appended.
 
 **Example.**
 ```
-| Sheet | Score | Tier |
-|---|---|---|
-| Customer Cohort Retention | 10 | Complex |
-| Revenue Trend FY26 | 8 | Complex |
-| Product Profit by Segment | 7 | Complex |
-| Regional Breakdown | 5 | Moderate |
-| Monthly Sales | 4 | Moderate |
-| ... | | |
+- Customer Cohort Retention, score 10, Complex
+- Revenue Trend FY26, score 8, Complex
+- Product Profit by Segment, score 7, Complex
+- Regional Breakdown, score 5, Moderate
+- Monthly Sales, score 4, Moderate
+- ...
 ```
 
 **If workbook has under 10 sheets.** Show all sheets. If over 10, show top-10 and note count omitted: "15 additional sheets not shown; run Complexity-score mode for the full list."
+
+**Data apps.** Data app sheets are never in the list. When any were found, add one line after it: `Not scored: "[sheet]" (from the workbook's extension list). Each is a data app (custom extension); its content isn't readable from the workbook.` Add `"[dashboard]" has a dashboard extension.` the same way (data_apps.md).
 
 ## Section 6: Where to start reading
 
@@ -116,6 +118,7 @@ Calcs: 23 total.
 - **calc-documenter**: full per-calc dictionary. If not installed, read calcs individually from the Data pane.
 - **workbook-summary-onepager**: stakeholder-handoff onepager. If not installed, combine this orient summary with a one-paragraph headline manually.
 - **workbook-auditor**: change tracking going forward. If not installed, snapshot the workbook manually and diff against future versions.
+- **logic-explainer**: how the where-to-start dashboard works. If not installed, read its actions in Dashboard > Actions and each sheet's Filters shelf.
 
 ## Total word budget
 
@@ -141,4 +144,25 @@ For workbooks under 5 sheets AND under 10 calcs:
 This workbook is small: [N] sheets, [M] calcs, [K] data source(s). No full triage needed. Start with [the one or two dashboards]; everything else is a worksheet feeding them.
 ```
 
-2 sentences. ~40 words. Done.
+2 sentences. ~40 words. Done. If the workbook's extension list named data apps, add the Section 5 Not scored line after it.
+
+## Complexity-score mode skeleton
+
+No word cap; no Orient sections. Sort order per `complexity-rubric.md` (score descending, then named-field-count descending, then alphabetical; hidden sheets last as a block).
+
+```
+Complexity ranking: [N] worksheets ([M] scored, [U] unscored, [E] empty/N/A{, [D] data apps, when found}).
+[Degrade notes, if any, e.g. "C1 unverified, defaulted to 1 for all sheets."]
+[Not scored line, if data apps were found (data_apps.md)]
+
+- [Sheet name], score [N], [Tier]
+  - C1 [n] (mark count from summary rows), C2 [n], C3 [n], C4 [n], C5 [n], C6 [n]
+- [Sheet name], score [N], [Tier], hidden
+  - C1 [n], C2 [n], C3 [n], C4 [n], C5 [n], C6 [n]
+- [Sheet name], unscored (XML did not load)
+- [Sheet name], not scored: a data app (custom extension); its content isn't readable from the workbook
+
+Buckets: Simple [a], Moderate [b], Complex [c].
+```
+
+The bucket counts plus unscored, N/A and data app sheets equal the worksheet count (V10).

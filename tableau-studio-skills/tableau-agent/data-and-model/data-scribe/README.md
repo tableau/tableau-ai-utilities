@@ -10,7 +10,7 @@ Generates a field-level metric dictionary (Markdown or plain-text file) from a c
 
 Automates the tedious "open someone else's workbook and reverse-engineer every field by hand" loop. Reads the full field inventory, extracts calc formulas from `list-available-fields` (verified as the primary source, not XML parsing), samples real values via a temporary scratch sheet, maps field usage across worksheets, and assembles it all into a durable artifact you can share.
 
-Descriptions inferred from field names, sample values, and usage context are flagged inline as `[Inferred: ... Verify with data owner]`. Nothing is presented as fact that isn't confirmed by the tools.
+Descriptions you already wrote in Desktop (field Comments) are used as is. Descriptions inferred from field names, sample values, and usage context are flagged inline as `[Inferred from ...: ... Verify with data owner.]`. Nothing is presented as fact that isn't confirmed by the tools.
 
 Calculated fields output in dependency order (leaf calcs first, compound calcs after) so the file reads top-to-bottom without forward references. Circular references get flagged rather than silently dropped or arbitrarily ordered.
 
@@ -25,7 +25,8 @@ Calculated fields output in dependency order (leaf calcs first, compound calcs a
 ## When NOT to use it
 
 - Not for data quality issues like nulls, dupes, or outliers (use data-quality-review — same fields, different question)
-- Not for building or editing charts, dashboards, or calcs (use a calc-authoring or dashboard-building skill)
+- Not for writing or editing calcs (use calc-writer) or building charts (use worksheet-builder)
+- Not for a calc reference graph or every calc across the workbook (use calc-documenter), tables and relationships (use data-model-documenter), a stakeholder handoff summary (use workbook-summary-onepager), or how one sheet works (use logic-explainer)
 - Not for describing what a worksheet visually shows (that's the wiring/logic story, not the field glossary)
 - Not for multiple datasources in one run. Multi-datasource asks run as sequential single-datasource cycles.
 - Not for Server or Cloud published datasources. Desktop live connections only.
@@ -47,7 +48,7 @@ Calculated fields output in dependency order (leaf calcs first, compound calcs a
 
 - Tableau Studio with the workbook open and the datasource actively connected
 - A saved workbook so Data Scribe can write the dictionary next to it. If the workbook path resolves inside a temp directory (e.g. `AppData\Local\Temp`), you'll be asked where to save instead of defaulting there.
-- The MCP tools Data Scribe uses: `get-sheets`, `list-available-fields` (verbosity: full), `get-xml` (`kind: worksheet`), `add-worksheet`, `delete-sheet`, `add-field`, `get-summary-data`, `resolve-field`, `Write`
+- The MCP tools Data Scribe uses: `get-sheets`, `get-datasources`, `get-workbook-extensions`, `list-available-fields` (verbosity: full), `get-xml` (`kind: none` and `kind: worksheet`), `add-worksheet`, `delete-sheet`, `add-field`, `apply-worksheet`, `get-summary-data`, `resolve-field`, `Write`
 - File format preference: plain text (`.txt`) or Markdown (`.md`). Data Scribe asks; no silent default.
 
 ## Example walkthrough
@@ -101,8 +102,8 @@ The file itself follows the template in `skill-expertise/output_template.md`: a 
 - **Every calc explained in plain English** with its formula, referenced fields/calcs, calc type (Basic / LOD / Table Calc / String / Date / Conditional), and any `[Parameters].` references.
 - **Dependency-ordered calc list.** Leaf calcs first, compound calcs after. Circular references flagged rather than silently reordered.
 - **Sample values for dimensions and dates.** Low-cardinality (<10 members) gets a full member list. Medium (10-50) gets top 10 by row count plus total count. High (>50) gets 3-5 representative values plus the count.
-- **Measure statistics.** Min, max, avg from summary data. Grand-total SUM at minimum for every measure, even when full stats aren't feasible.
-- **Parameter documentation** via formula scanning. Since parameters aren't directly enumerable, Data Scribe scans every calc formula for `[Parameters].[...]` references and documents the ones it finds. If a parameter isn't wired into any calc, it won't appear.
+- **Measure statistics.** Min, max, avg from summary data, labeled with their grain (per-mark range at the sheet's dimensions, or grand total), since summary data is aggregated per mark rather than per row. Grand-total SUM at minimum for every measure, even when full stats aren't feasible.
+- **Parameter documentation** from the workbook's Parameters datasource (read via `get-xml`), with data type, current value and allowable values, plus calc formula scanning for which calcs use each one. Parameters no calc uses are still listed.
 - **Usage map.** Field → sheets using it. Fields on 0 sheets flagged (defined but never placed). Fields on 5+ sheets flagged (core metrics).
 - **Update mode.** If a dictionary already exists, Data Scribe offers to update it (preserving user-edited descriptions, appending new fields, flagging removed ones) rather than regenerating from scratch.
 - **Family-level summary for repetitive fields.** For 300+ field datasources with numbered patterns (e.g. `Cost M01`..`Cost M24`), Data Scribe groups them as a family, samples 2-3 representative members, and lists all names so nothing gets dropped from coverage.
@@ -111,11 +112,12 @@ The file itself follows the template in `skill-expertise/output_template.md`: a 
 
 - **Read-only for the datasource.** Never modifies a calc, adds a field, or changes anything about the datasource. The only workbook mutation is a temporary scratch sheet, always cleaned up.
 - **Sets and Hierarchies are not scanned.** No reliable discovery tool exists for this environment. The Notes section states this explicitly rather than silently omitting the sections.
-- **Parameters are only discovered via calc formula scanning.** A parameter that exists in the workbook but isn't referenced in any calc won't appear in the dictionary. Data Scribe states this plainly ("no parameters found via calc scanning — this does not guarantee none exist").
-- **Parameter allowable values are best-effort.** One `resolve-field` attempt per parameter; if that doesn't yield a domain, Data Scribe records "unknown — check parameter definition in Desktop" and moves on. Never calls `author-parameter` to probe (deterministic crash on Windows).
+- **Parameters come from the workbook XML.** If the whole-workbook read fails, Data Scribe falls back to calc formula scanning, and a parameter no calc references won't appear; it then says so plainly ("no parameters found via calc scanning — this does not guarantee none exist").
+- **Parameter allowable values are best-effort.** One `resolve-field` attempt per parameter, then the Parameters datasource read; if neither yields a domain, Data Scribe records "unknown — check parameter definition in Desktop" and moves on. Never calls `author-parameter` to probe (this skill is read-only).
 - **Hard stop on parameter-referencing calcs during sampling.** If any calc on the datasource references a parameter, Data Scribe will not call `build-and-apply-worksheet` or worksheet-mutating tools during Phase 4. This is a confirmed unresolved corruption risk. Sample values won't be gathered in that case; the file states this plainly.
 - **Cloud connections may return timeouts.** Snowflake, BigQuery, Databricks, Redshift, and similar have higher per-query latency. A timeout is treated as a dropped connection, not a tool outage, and affected fields get "Cloud connection timeout — retry after re-authenticating in Desktop."
 - **Very large live connections (300+ fields) sample fewer rows.** Default `maxRows: 100` on those to keep response time reasonable.
+- **Can't see inside data apps.** It finds them and skips the checks that read shelves: fields a data app may use are marked usage not confirmed instead of unused, and app sheets are never reused for sampling.
 - **Blended (not related) datasources have a real tool limitation.** `build-and-apply-worksheet` refuses to bind fields from two different datasources onto one template. Sampling each blended datasource's own fields works normally; sampling cross-datasource blend behavior requires you to build the minimal worksheet manually in Desktop.
 
 ## Troubleshooting
@@ -125,6 +127,7 @@ The file itself follows the template in `skill-expertise/output_template.md`: a 
 - **"It flagged a calc as 'formula not extractable'."** The `formula` field came back missing from `list-available-fields` and the XML fallback also couldn't read it. Rare. Inspect the calc manually in Desktop.
 - **"It said 'Circular reference detected'."** Calc A references B and B (directly or transitively) references A. Data Scribe flags both at the end of the Calculated Fields section rather than picking an arbitrary order. Fix the circular dependency in the workbook if it matters.
 - **"A field says 'Access restricted'."** Row-level security or a permission denial blocked the sample query. Data Scribe records the restriction and continues with other fields rather than treating it as a systemic outage.
+- **"It listed fields as 'defined but never placed', but my data app uses them."** A data app reads its data through an extension, so its fields sit on no shelf, and its sheet only looks empty. Data Scribe now finds data apps first, lists those fields under Usage Not Confirmed (may be used by data app ...) instead of Unused Fields, and never reuses an app sheet for sampling. Check the app before removing any field.
 - **"A scratch sheet didn't get deleted."** Cleanup failure. Data Scribe warns you by name so you can delete it manually. The dictionary still gets written.
 - **"Desktop looks stuck."** A blocking dialog may be open. Tableau Studio has no command to dismiss it, so Data Scribe stops issuing calls and asks you to check for and dismiss any error popup. This is prevention-only; retries queue behind the same blocked thread.
 - **"The workbook path resolves inside a temp folder."** Data Scribe won't default to writing there. It asks where to save instead.

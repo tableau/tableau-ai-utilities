@@ -10,9 +10,17 @@ Naming convention for all created objects: prefix with `DQ Fix:` so users can id
 
 **Fix type:** Worksheet filter (LOD-based deduplication calc)
 
-**Approach:** Create a calculated field that assigns a row number within each duplicate group, then filter to keep only row 1.
+**Approach:** Create a calculated field that is TRUE for exactly one row per duplicate group (the row with the lowest unique ID), then filter to keep only TRUE.
 
-**Formula:**
+**Primary recipe (keeps one row per key):** needs a field that still differs between the copies (row ID, transaction ID):
+```
+// DQ Fix: Keep First Occurrence
+{ FIXED [key fields] : MIN([unique_id_field]) } = [unique_id_field]
+```
+
+Then filter the worksheet to show only TRUE.
+
+**Review flag (marks every copy; for inspection, not for de-duplication):**
 ```
 // DQ Fix: Deduplicate Flag
 IF { FIXED [all key fields] : COUNTD([Row ID or index field]) } > 1
@@ -21,15 +29,9 @@ ELSE "Unique"
 END
 ```
 
-**Alternative (simpler):** If a reliable unique identifier exists, create a calc that flags the first occurrence:
-```
-// DQ Fix: Keep First Occurrence
-{ FIXED [key fields] : MIN([unique_id_field]) } = [unique_id_field]
-```
+This labels every row in a duplicate group "Duplicate", including the copy you want to keep, so filtering to "Unique" drops all copies. Use it only to find and inspect duplicate groups.
 
-Then filter the worksheet to show only TRUE.
-
-**User guidance:** "This creates a flag field. Add it to Filters and keep only 'Unique' (or TRUE). Your original data is unchanged — remove the filter and calc to revert."
+**User guidance:** "This creates a flag field. Add it to Filters and keep only TRUE (Keep First Occurrence). Your original data is unchanged — remove the filter and calc to revert."
 
 **When even the "unique" identifier fields are duplicated (true full-row duplicates):** the two recipes above rely on a field (row ID, unique_id_field) that still distinguishes the two copies. If the duplicate rows share EVERY field including whatever you'd normally treat as a unique key (this happens — see the population-size-vs-sample-cap check in `checks.md`), there is no field left to break the tie safely. In that case:
 - Do NOT auto-delete or auto-keep one copy — you cannot know which copy is the "real" one from the data alone, and picking wrong silently drops a legitimate record if the duplication wasn't a simple re-insert.
@@ -122,15 +124,21 @@ TRIM([Original Field])
 
 **Option A — Title Case (recommended for names, categories):**
 
-Tableau lacks a native PROPER() function. The simple formula below only capitalizes the first letter of the entire string, which works for single-word values but fails on multi-word strings ("new york" becomes "New york", not "New York").
+Use `PROPER()`, which capitalizes the first letter of each word and lowercases the rest ("new york" becomes "New York"):
+```
+// DQ Fix: [Field Name] (Title Case)
+PROPER([Original Field])
+```
 
-For single-word fields only:
+`PROPER()` is not supported on every connection type or older Tableau version. If `author-calc` rejects it, fall back: for single-word fields use the formula below; for multi-word fields use **Option D** (CASE mapping). The simple formula only capitalizes the first letter of the entire string, so it fails on multi-word strings ("new york" becomes "New york", not "New York").
+
+For single-word fields only (fallback):
 ```
 // DQ Fix: [Field Name] (Title Case - Single Word)
 UPPER(LEFT([Original Field], 1)) + LOWER(MID([Original Field], 2))
 ```
 
-For multi-word fields, use **Option D** (CASE mapping) instead. Build the CASE statement from the distinct values found during the check. This is the only reliable approach in Tableau for proper multi-word title casing.
+For multi-word fields where `PROPER()` is unavailable, or where the canonical form isn't plain title case (e.g. "McDonald", "USA"), use **Option D** (CASE mapping) instead. Build the CASE statement from the distinct values found during the check.
 
 **Option B — Upper Case (recommended for codes, IDs):**
 ```

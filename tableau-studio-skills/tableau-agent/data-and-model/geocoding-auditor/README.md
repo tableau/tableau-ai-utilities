@@ -30,7 +30,7 @@ Runs six locked checks (G1-G6) covering role mismatches, unmatched and ambiguous
 - **G3 High Ambiguous Rate:** shared names resolving to wrong country, same thresholds.
 - **G4 Wrong Country Resolution:** "Springfield" resolving to the wrong country because no Country context is present.
 - **G5 Missing Hierarchy:** Country present but no State/City for drill.
-- **G6 Role-vs-Datatype Conflict:** geographic role assigned to a Number field or vice versa.
+- **G6 Role-vs-Datatype Conflict:** ZIP or FIPS codes typed as numbers (leading zeros lost), or a geographic role on a Number field used as a measure.
 
 ## What you get back
 
@@ -40,7 +40,7 @@ Runs six locked checks (G1-G6) covering role mismatches, unmatched and ambiguous
 
 ## Limitations
 
-- Cannot see rendered map output. Findings inferred from field metadata plus sampling.
+- Sees the rendered map only through one screenshot of the Desktop window (`capture-window-screenshot`). If the map's unknown-locations indicator is readable, that count is reported as observed; otherwise findings are inferred from field metadata plus sampling.
 - Cannot fix a role assignment. Right-click Desktop UI only.
 - Cannot detect visual map issues (clipping, layer order, background style).
 - No custom-polygon or spatial-file validation.

@@ -9,8 +9,8 @@ Each pattern captures a common technical rationale for a specific calc structure
 ### 1. agg-first-then-divide
 
 **Trigger.** Calc computes a ratio using `SUM([A]) / SUM([B])` (or COUNT variants). Not `AVG([A]/[B])`.
-**Rationale.** Avoids the average-of-averages pitfall. Summing numerator and denominator separately preserves portfolio-level correctness. The AVG-of-ratios equivalent would distort weighted totals.
-**Example call-out.** "SUM-of-ratios avoids the average-of-averages pitfall."
+**Rationale.** Avoids the average-of-ratios pitfall. Summing numerator and denominator separately preserves portfolio-level correctness. The AVG-of-ratios equivalent would distort weighted totals.
+**Example call-out.** "A ratio of sums avoids the average-of-ratios pitfall."
 
 ### 2. attr-for-partition-check
 
@@ -45,8 +45,8 @@ Each pattern captures a common technical rationale for a specific calc structure
 ### 7. iif-for-branchless
 
 **Trigger.** Calc uses `IIF([test], [true], [false])` instead of IF/THEN/ELSE.
-**Rationale.** IIF evaluates both branches always. Faster than IF for simple two-branch logic; slower than IF when the false branch is expensive.
-**Example call-out.** "IIF evaluates both branches; simpler than IF for two-branch logic but always computes the false branch."
+**Rationale.** IIF is a compact form of two-branch logic. Unlike IF, a NULL test does not fall through to the false branch: IIF returns its optional fourth (unknown) argument, or NULL if that is omitted.
+**Example call-out.** "IIF keeps two-branch logic on one line; a NULL test returns the unknown argument or NULL, not the false branch."
 
 ### 8. case-for-lookup-table
 
@@ -80,11 +80,24 @@ Each pattern captures a common technical rationale for a specific calc structure
 
 ## Pattern Precedence
 
-If multiple patterns match, cite the outermost structural pattern first, then the inner detail. Example: `SUM([Profit]) / {FIXED [Region]: SUM([Sales])}` cites lod-fixed-for-cross-context (outer FIXED) then agg-first-then-divide (inner ratio).
+If multiple patterns match, cite the outermost structural pattern first, then the inner detail. Example: `SUM([Profit]) / MIN({FIXED [Region]: SUM([Sales])})` cites lod-fixed-for-cross-context (the FIXED denominator, wrapped in MIN because an aggregate cannot be divided by a non-aggregated LOD result) then agg-first-then-divide (the ratio).
+
+## Aggregation Type Classification
+
+Classify the target calc for the Dimension 4 Type label and the aggregation_type handoff field.
+
+First, conflict check: if aggregate and non-aggregate arguments are mixed at the same level (for example `SUM([Sales]) + [Profit]`), which Tableau rejects, the type is `conflict`; say so in Dimension 4 and offer calc-debugger. Otherwise apply these rules in order; the first match wins.
+
+1. **table-calc.** The formula contains a table-calc function anywhere (WINDOW_*, RUNNING_*, RANK*, INDEX, FIRST, LAST, SIZE, LOOKUP, PREVIOUS_VALUE, TOTAL, SCRIPT_*).
+2. **LOD type.** The outermost expression is an LOD: `{FIXED ...}` is `LOD-fixed`, `{INCLUDE ...}` is `LOD-include`, `{EXCLUDE ...}` is `LOD-exclude`. A bare `{SUM([X])}` with no keyword is a table-scoped FIXED (`LOD-fixed`).
+3. **aggregate.** Any aggregate function outside LOD braces (SUM, AVG, MIN, MAX, COUNT, COUNTD, MEDIAN, ATTR, STDEV, VAR, PERCENTILE). MIN and MAX with two arguments are row-level comparisons, not aggregates.
+4. **row-level.** None of the above.
+
+If the type cannot be decided because a referenced calc could not be read, use `unclassified`.
 
 ## Refuse to Fabricate
 
-If no pattern from this catalog matches the target calc's structure, Dimension 2 renders: "Non-canonical structure; no pattern from `explanation_patterns.md` matched. Formula reads as straightforward arithmetic with no distinctive Tableau idiom." Do not invent a pattern name.
+If no pattern from this catalog matches the target calc's structure, Dimension 2 renders: "No standard Tableau pattern matched. The formula reads as straightforward arithmetic with no distinctive Tableau idiom." Do not invent a pattern name.
 
 ## Extension Rule
 

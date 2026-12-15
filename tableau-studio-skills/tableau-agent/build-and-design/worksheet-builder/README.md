@@ -26,7 +26,7 @@ Opinionated by design. It picks the best chart and explains why in one sentence.
 - Not for critiquing or scoring an existing viz (use a viz critique skill)
 - Not for writing a standalone calculated field with no chart around it (use calc-writer)
 - Not for data quality profiling, nulls, or field hygiene (use data-quality-review)
-- Not for creating parameters (that's the built-in Studio authoring skill's job (`tableau-desktop-authoring`, not part of this repo); `author-parameter` is also documented as broken on Windows)
+- Not for creating parameters on their own, without a chart that uses them (use the built-in Studio authoring skill, `tableau-desktop-authoring`)
 
 ## How to trigger it
 
@@ -41,7 +41,7 @@ Opinionated by design. It picks the best chart and explains why in one sentence.
 
 - Tableau Studio with a datasource actively connected
 - The MCP tools Worksheet Builder uses: `list-available-fields`, `resolve-field`, `bind-template`, `refine-worksheet`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `author-calc`, `get-xml` (`kind: worksheet`), `get-summary-data`
-- If your build needs a parameter, that parameter must already exist. Worksheet Builder will not create one; it names what's needed and defers.
+- If your build needs a parameter, Worksheet Builder first checks for a suitable existing one. If none fits, it proposes the name, type, allowable values and default, creates it with `author-parameter` only after you approve, and confirms it landed before using it.
 
 ## Example walkthrough
 
@@ -52,7 +52,7 @@ Opinionated by design. It picks the best chart and explains why in one sentence.
 ```
 WORKSHEET: Profit by Sub-Category, West 2024
 MARK TYPE: Bar
-BUILD PATH: bind-template (magnitude-simple-bar)
+BUILD PATH: template
 
 COLUMNS: SUM([Profit])
 ROWS:    [Sub-Category]
@@ -73,8 +73,7 @@ FORMATTING:
   Row banding: off
   Grid lines: light gray, minor only
 
-Anti-pattern check: passed. Sort is by value, color is purposeful,
-category count = 3 (well under 7-category limit), status not encoded.
+CHECKS: passed
 ```
 
 Followed by: "Want me to build this now, or adjust anything first?"
@@ -83,7 +82,7 @@ Click-by-Click mode returns the same result as a numbered 5-8 step sequence with
 
 ## What you get back
 
-- **Two output modes:** Shelf Recipe (Mode A, concise, field placements + mark type + calcs) or Click-by-Click (Mode B, step-by-step UI instructions). Worksheet Builder asks which you prefer on first use and remembers your choice.
+- **Two output modes:** Shelf Recipe (Mode A, concise, field placements + mark type + calcs) or Click-by-Click (Mode B, step-by-step UI instructions). Shelf Recipe is the default; say "click-by-click" for step-by-step instructions and Worksheet Builder remembers your choice.
 - **Chart chosen deterministically.** Question type + field conditions map to one chart via the decision framework, not a menu of options.
 - **Anti-pattern gate** on every build. Critical anti-patterns get replaced automatically. High severity gets a warning with an offered alternative. Medium gets a note.
 - **Audience overrides** when the ask mentions a role. Executive suppresses scatter and box plots. Analyst suppresses gauges. And so on.
@@ -94,9 +93,9 @@ Click-by-Click mode returns the same result as a numbered 5-8 step sequence with
 ## Limitations
 
 - **One worksheet per request.** Multiple questions get multiple sequential builds, not one combined chart.
-- **Does not create parameters.** If the build needs a user-adjustable parameter, Worksheet Builder names it, describes its values, and defers to the built-in Studio authoring skill (`tableau-desktop-authoring`) for creation, or gives the manual steps in Tableau if it is not available. `author-parameter` is documented as broken on Windows.
+- **Creates parameters only with your approval.** If the build needs a user-adjustable parameter, Worksheet Builder proposes its name, type, values and default, creates it once you agree, and confirms it landed before using it. No tool can delete a parameter, which is why it asks first. If you'd rather, it defers to the built-in Studio authoring skill (`tableau-desktop-authoring`) or gives the manual steps.
 - **Does not create Sets that need Set semantics.** For simple IN/OUT splits, Worksheet Builder prefers a calculated field (fully verifiable). For genuine Set semantics (Set actions, Show/Hide), it hands you manual Desktop instructions rather than calling `author-set`, which produces placeholder objects the tools can't see back into. Top-N sets are documented as broken (red invalid-field indicator natively in Desktop) and Worksheet Builder builds a RANK-based table calc instead.
-- **Filter shelf and context filters require manual steps.** No `add-field` target reaches the Filters shelf and no command promotes a filter to context. Worksheet Builder gives the exact drag-and-right-click instructions rather than pretending it applied them.
+- **Filters and context filters go through the worksheet XML.** `add-field` can't reach the Filters shelf, so Worksheet Builder edits the sheet's XML, applies it, and confirms by reading the sheet back and checking the data. This was confirmed for categorical member-list filters and context promotion. For range, relative-date, top-N or wildcard filters, or if a check fails, it gives the drag-and-right-click steps instead.
 - **Dual-axis with two different measures needs one manual click.** The tools can produce the marker but not the merge; Worksheet Builder explains the gap and gives the one-click step.
 - **Number formatting with up/down arrows via custom format string is a known weak spot.** Worksheet Builder uses a discovery-then-replicate workflow (diff Desktop's own XML output after a manual edit) rather than guessing attribute names.
 - **Hard cap after two identical failed attempts.** If the same build fails twice with identical output, Worksheet Builder stops retrying and hands you manual Desktop instructions rather than burning turns.

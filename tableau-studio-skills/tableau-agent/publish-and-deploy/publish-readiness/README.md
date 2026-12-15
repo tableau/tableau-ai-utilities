@@ -49,7 +49,7 @@ Never mutates anything. Every finding ends in a "here's where to find it in Desk
 ## What you'll need
 
 - Tableau Studio with the workbook open
-- The MCP tools Publish Readiness uses: `get-sheets`, `list-available-fields` (verbosity: full), `get-datasources`, `get-xml` (`kind: worksheet`; skipping dashboard-bound sheets per the known reliability gap)
+- The MCP tools Publish Readiness uses: `get-sheets`, `list-available-fields` (verbosity: full), `get-datasources`, `get-xml` (`kind: worksheet` on every sheet, including dashboard-bound ones; `kind: dashboard` for filter counts), `list-datasource-logical-tables`, `activate-sheet` and `capture-window-screenshot`
 - For large workbooks (25+ worksheets, 100+ fields, or 10+ dashboards), you'll be asked to scope: full workbook, specific dashboards, or skip a category
 
 ## Example walkthrough
@@ -161,24 +161,28 @@ Want to re-run after cleanup?
 - **Ordered by publish risk** in the report: Performance first (highest impact post-publish), then Missing Titles (most visible to viewers), through Unused/Hidden Fields (least visible, lowest urgency).
 - **Context leverage.** If a `data-quality-review` report exists in the conversation, Publish Readiness skips Category 1 (Unused/Hidden Fields) and references it. If a `workbook-auditor` change digest exists, Publish Readiness cross-references recently-changed sheets/calcs so a freshly-added uncommented calc is prioritized differently than a stale one.
 - **Bulleted, never tabular.** Findings render as bullets grouped by category; chat surfaces render tables unreliably.
-- **User-verified reminder checklist** grouped by Interactivity, Style & Formatting, Usability, Compliance, and Post-Publish.
+- **User-verified reminder checklist** grouped by Interactivity, Style & Formatting, Usability, Compliance, and Post-Publish, plus Data Apps and Extensions when the workbook has any.
+- **Data apps handled, not guessed.** Publish Readiness finds data app and extension sheets first, skips the checks that read shelves (data apps have none), keeps the name and title checks, and adds one Note with the manual publish checks for Tableau Cloud.
 
 ## Limitations
 
-- **Cannot see visuals.** No screenshot capability. Everything visual (colors, fonts, layout, dashboard sizing, container structure, tooltip formatting) goes into the manual verification checklist.
-- **Cannot inspect filter configuration.** "Only Relevant Values," "Show Apply Button," context filter status, filter action scope, parameter action wiring — none are readable from the tool surface. All go into the manual checklist.
+- **Visuals get a screenshot spot check only.** Publish Readiness takes one screenshot of each dashboard (`capture-window-screenshot`) and notes anything visibly wrong. Everything visual (colors, fonts, layout, dashboard sizing, container structure, tooltip formatting) goes into the manual verification checklist.
+- **Cannot inspect filter configuration.** "Only Relevant Values," "Show Apply Button," filter action scope, parameter action wiring — none are readable from the tool surface, so they go into the manual checklist. Context filter status is readable from the worksheet XML and is checked against LOD calcs.
 - **Cannot time queries.** Performance findings are risk-pattern signals, not measured diagnoses. Always recommends Performance Recorder for precise timing.
 - **Cannot check Server or Cloud settings.** RLS, permissions, refresh schedules, embedded credentials — all Server/Cloud-side, all in the manual checklist.
 - **Cannot delete or rename anything.** Every finding ends in "here's where to find it in Desktop." No `delete-sheet`, no `rename-sheet`, no `author-calc`.
 - **Scratch-sheet detection is heuristic.** Naming patterns (`Sheet 1`, `scratch`, `temp`, `test`, `v2`, `DQ Check`) plus zero dashboard membership. Confidence tier (High/Medium/Low) is stated on every candidate. Never recommends outright deletion.
-- **Dashboard-bound sheets skipped for shelf-content checks** (known `get-xml` (`kind: worksheet`) 500 reliability gap). Publish Readiness notes "not checked" for affected sheets rather than assuming unused.
+- **Unreadable sheets are marked, not guessed.** Publish Readiness reads every sheet's XML, including dashboard-bound ones. If a sheet's `get-xml` (`kind: worksheet`) call still fails after one retry, it notes "not checked" for that sheet rather than assuming its fields are unused.
+- **Can't see how data apps render.** It finds them and skips the shelf-based checks, but how an app looks on Tableau Cloud only shows after publishing. Packaged extensions are a Tableau Cloud beta (as of 2026-12-15) and don't work on Tableau Server.
 - **Sets are invisible to the tools.** Any Set-related finding is out of scope; the manual checklist prompts you to verify Set behavior manually.
 
 ## Troubleshooting
 
 - **"It said COUNTD is a Warning but I need distinct counts."** Warning ≠ don't do it. Warning means it's a publish risk to be aware of. If COUNTD is required for your metric, the recommendation is precomputing where possible, not eliminating the calc.
 - **"An orphan candidate is actually my archive tab."** Working as designed. Orphans are candidates, not delete recommendations. Confidence tiers help you triage; you decide.
-- **"A dashboard-bound sheet was marked 'usage not confirmed'."** `get-xml` (`kind: worksheet`) 500s on those sheets. Publish Readiness never assumes unused when it can't verify usage; it flags the gap and continues.
+- **"A sheet was marked 'usage not confirmed'."** Its `get-xml` (`kind: worksheet`) call failed twice (older Desktop builds returned a 500 on some dashboard-bound sheets). Publish Readiness never assumes unused when it can't verify usage; it flags the gap and continues.
+- **"It said my worksheets were bare, or that nothing is presentable."** A workbook with no dashboards is fine to publish; viewers open the worksheets as tabs. Publish Readiness now just notes that orphan and dashboard checks were skipped.
+- **"It said my data apps would be blank on Cloud."** It no longer guesses. Data apps are listed in a Note with the checks to run after publishing: open the workbook in a browser, and if an app doesn't render, ask your site admin to allow the package.
 - **"Publish Readiness declined to delete a sheet I asked it to remove."** Read-only, always. It gave you the exact location in Desktop instead. Delete manually.
 - **"I got 0 Warnings but the score line says 'Address Notes at your discretion.'"** Working as designed. 0 Warnings means no publish risks were detected. Notes are cleanup debt you can defer or address.
 - **"An early-exit shortcut skipped my checklist."** If Publish Readiness returns zero findings across all 7 categories, it skips straight to the score line ("0 Warnings, 0 Notes, 0 Info items. Looks ready.") rather than presenting empty category headers. Genuinely clean workbook.

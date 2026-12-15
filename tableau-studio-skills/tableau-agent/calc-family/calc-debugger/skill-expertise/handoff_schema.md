@@ -37,13 +37,13 @@ notes: {optional_free_text}
 - **schema_version:** always exactly `calc_debug_handoff/1`.
 - **datasource_name:** the data source the fixed calc was authored on.
 - **original_calc_name / original_formula:** the broken calc's name and formula, captured from the workbook.
-- **fixed_calc_name:** default `[original name] Fixed`; may equal `original_calc_name` if `overwrites_original: true`.
+- **fixed_calc_name:** default `[original name] Fixed` (or `Fixed 2`, `Fixed 3` when that name is taken); may equal `original_calc_name` if `overwrites_original: true`. For a propose-only run, the proposed name, with `notes: "propose only; not authored"`.
 - **fixed_formula:** the corrected formula authored via `author-calc`.
 - **error_pattern_id:** one of nine locked values from the error-pattern catalog. Never blank.
 - **root_cause:** short string describing what went wrong (e.g., "NULL propagation from ZN-less denominator").
 - **fix_approach:** short string describing the fix strategy (e.g., "wrapped denominator with ZN, added divide-by-zero guard").
 - **calc_type, return_type, references:** same as calc-writer.
-- **verified, sample_size, integrity_gate_passed:** same as calc-writer.
+- **verified, sample_size, integrity_gate_passed:** same as calc-writer, except that `sample_size` is the underlying row count from `get-worksheet-underlying-data` (not returned marks), and `verified: true` also requires the Phase 5 pass criterion (see `skill-expertise/scale_tiers.md`). Put the one-line before/after evidence in `notes`.
 - **perf_advisory:** written at fix time, advisory-only. Same catalog as calc-writer: PA-COUNTD-HIGH-CARDINALITY, PA-REGEXP-IN-AGGREGATE, PA-CONTAINS-IN-AGGREGATE, PA-LOD-NESTED, PA-TABLE-CALC-WHERE-LOD-WOULD-WORK, PA-CROSS-DS-BLEND, PA-DATEDIFF-IN-FILTER, PA-NESTED-IF-DEEP, PA-STRING-ARITHMETIC. Never blocks delivery.
 - **overwrites_original:** `true` if user opted in to overwrite the original broken calc; `false` if fix was authored as `[original name] Fixed`.
 - **notes:** optional free-text. Common uses: R-LOD-03 filter-order acknowledgment; R-TC-01 partitioning intent; verification caveat; user-directed customization.

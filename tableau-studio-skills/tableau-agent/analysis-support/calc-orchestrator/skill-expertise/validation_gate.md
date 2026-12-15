@@ -8,7 +8,7 @@ Scoped narrowly because orchestrator doesn't execute calc logic — the invoked 
 
 **Check:** the target peer's SKILL.md exists at its expected path per HC#9.
 
-Verification: Read the expected path (`skills/skill-<peer-name>/SKILL.md`). Confirm the file exists and its frontmatter `name` field matches the expected peer slug.
+Verification: Read the expected path (`skills/<peer-slug>/SKILL.md`). Confirm the file exists and its frontmatter `name` field matches the expected peer slug. A peer already confirmed earlier in this conversation is not read again (availability is cached for the session).
 
 Peer paths verified:
 - `calc-writer` → `skills/calc-writer/SKILL.md`
@@ -16,12 +16,13 @@ Peer paths verified:
 - `calc-optimizer` → `skills/calc-optimizer/SKILL.md`
 - `calc-linter` → `skills/calc-linter/SKILL.md`
 - `calc-inventory` → `skills/calc-inventory/SKILL.md`
+- `calc-translator` → `skills/calc-translator/SKILL.md`
 
 **Fail action:** if the target peer's SKILL.md is missing or mismatched, refuse routing per HC#9. Set `routing_decision: refused_peer_unavailable` in the handoff. Never route to a peer that isn't available. Do not fall back to a different peer.
 
-## V2 — Routing Rationale Non-Empty
+## V2 — Routing Rationale Non-Empty and Cited
 
-**Check:** every routing decision has a non-blank `routing_rationale` field in the handoff.
+**Check:** every routing decision has a non-blank `routing_rationale` field in the handoff that quotes the evidence: the matched trigger phrase from `peer_routing.md` (for a paraphrase match, the trigger it paraphrases), or the slug the user named (HC#5). Clarifiers quote the trigger matched for each candidate; `refused_no_match` states that no trigger matched.
 
 Sentinel values acceptable for other fields (`target_peer: null` for clarifier fires and refusals), but `routing_rationale` MUST be a real explanation, never blank, never a placeholder.
 
@@ -31,7 +32,7 @@ Sentinel values acceptable for other fields (`target_peer: null` for clarifier f
 
 **Check:** the peer routing table in `skill-expertise/peer_routing.md` matches each shipped peer's SKILL.md `Trigger Conditions` section.
 
-Verification (best-effort, non-blocking): during Phase 1 peer availability check, briefly compare the peer_routing.md trigger list for the target peer against the peer's own SKILL.md trigger list. If drift is detected, note in handoff `alignment_drift_detected: true` with a short description, but proceed with routing.
+Verification (best-effort, non-blocking): run the comparison only when a route fails (the peer refused or errored, the user says the route was wrong, or a clarifier follow-up did not resolve). Then compare the peer_routing.md trigger list for the peers involved against each peer's own SKILL.md trigger list, using the SKILL.md already read in Phase 1. If drift is detected, note in handoff `alignment_drift_detected: true` with a short description. On routes that succeed, skip V3 and leave `alignment_drift_detected: false`.
 
 It does not block the current routing decision — orchestrator delivers, notes the drift, and flags it for review.
 
@@ -41,7 +42,7 @@ It does not block the current routing decision — orchestrator delivers, notes 
 
 1. V1 (peer availability) first — cheapest to run, catches the most consequential failure (routing to a missing peer).
 2. V2 (routing rationale non-empty) next — validates the routing decision has real reasoning.
-3. V3 (trigger-table alignment) last — advisory only, never blocks.
+3. V3 (trigger-table alignment) last — advisory only, never blocks, and run only when a route fails.
 
 ## What V-Gate Does NOT Check
 

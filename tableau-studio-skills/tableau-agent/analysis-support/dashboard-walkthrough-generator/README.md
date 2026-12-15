@@ -8,7 +8,7 @@ A read-only advisory skill that reads an open Tableau dashboard and produces a p
 
 Reads a live dashboard (sheets, titles, captions, filters, spatial layout) and generates presenter notes in the author's declared audience voice. Names what each chart shows structurally. Does not fabricate conclusions. Pairs with viz-critique-pro-studio (critique the design), data-scribe (document the metrics), and workbook-summary-onepager (handoff doc) as optional downstream routes with manual fallbacks when those skills are not installed.
 
-Output ships as a Summary paragraph, numbered walkthrough order, per-sheet speaker notes, three stakeholder questions each tied to a specific data point, a one-chart headline recommendation, and an opt-in `.md` or `.txt` save to the Downloads folder.
+Output ships as a 30-second elevator that names the headline chart, numbered walkthrough order, per-sheet speaker notes, three stakeholder questions each tied to a specific data point, an audience-appropriate closer, and an opt-in `.md` or `.txt` save to the Downloads folder.
 
 ## When to use it
 
@@ -86,7 +86,8 @@ Save goes to your Downloads folder by default.
 - A numbered walkthrough order (sheet 1 to N) with pause notes
 - Speaker notes per sheet in the audience voice
 - Three likely stakeholder questions, each tied to a specific data point in a named sheet
-- A one-chart headline recommendation
+- The headline chart (the largest chart in the top band of the dashboard), named in the elevator
+- A closer in the audience voice, with placeholders for your own takeaway
 - Optional `.md` or `.txt` save to the Downloads folder
 
 ## Limitations
@@ -95,7 +96,8 @@ Save goes to your Downloads folder by default.
 - Walkthrough names structure, not conclusions. "The bar chart shows revenue by region, sorted descending" is in scope. "Revenue is strong in the Northeast" is not; that is interpretation the author owns.
 - Author declares the audience, not the skill. If declined ("just pick one"), the skill defaults to Analyst voice and announces it.
 - One dashboard per run. Switching dashboards mid-run triggers fresh reads against the new target, not a continuation of the old one.
-- Dashboards with 20+ sheets are handled by walking the top 5 to 7 by spatial priority (KPI band first, then primary charts, then supporting views). The skill names the omitted count and offers to extend on request.
+- Dashboards with 9-19 sheets are grouped into 2-3 clusters. Dashboards with 20+ sheets are handled by walking the first 7 by spatial priority (KPI band first, then top to bottom, left to right). The skill names the omitted count and offers to extend on request.
+- Can't see inside data apps. It finds them and skips the checks that read shelves: an app keeps its place in the walkthrough order, but its speaker notes leave a placeholder for you to say what it shows.
 - A Tableau Studio limitation: the Dashboard "Show Title" checkbox leaves the `<title>` node in the dashboard XML. The skill's no-title detection cannot be exercised by that toggle alone.
 
 ## Troubleshooting
@@ -103,6 +105,7 @@ Save goes to your Downloads folder by default.
 - **"No workbook open."** The skill does not refuse. It offers to walk through the audience-voice guide so you know what the output will look like once a workbook is open.
 - **"The elevator is too long."** V4 enforces a 75-word cap. If output drifts over, the skill revises before shipping. If it still looks long on your end, ask for a trim and re-emit.
 - **"I started with executive but want operations now."** Say "use operations voice" mid-run. The skill re-emits the elevator, speaker notes, questions, and closer in the new voice. The walkthrough order and structural facts stay unchanged.
+- **"It described my data app as an empty sheet, or wrote speaker notes for a chart that isn't there."** A data app is a custom extension with nothing on Rows, Columns or Marks, so its content isn't readable from the workbook. The skill now finds data apps first, keeps them in the walkthrough order, never makes one the headline chart or the answer to a question, and leaves a placeholder in its speaker notes for you to fill in.
 - **"The file save failed."** The skill emits the full walkthrough inline anyway and names the save error. Copy from chat into your notes.
 - **"The skill fabricated a conclusion I did not ask for."** It should not. If it does, that is an HC-3 violation. Report it; expected behavior is to decline with "the dashboard does not assert that conclusion; the interpretation is yours to make."
 

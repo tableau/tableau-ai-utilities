@@ -8,13 +8,17 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 - **NEEDS ATTENTION.** Works but reads badly. Fix in next revision.
 - **PASS.** Reads well.
 
+**Verdict mapping.** Any FAIL → "Ships broken". No FAIL but any NEEDS ATTENTION → "Needs attention". No findings → "Reads well" (never on a partial run).
+
+**Where the text lives.** Tooltip templates, worksheet captions, worksheet titles and axis titles are in `get-xml` (`kind: worksheet`), read once per contained sheet. Only the dashboard title, dashboard text zones and the dashboard context caption are in `get-xml` (`kind: dashboard`).
+
 ## T1. Uninformative measure labels
 
 **Severity.** NEEDS ATTENTION.
 
 **Rule.** Axis labels, tooltip rows, or caption references of the form `SUM(X)`, `AVG(X)`, `COUNTD(X)`, `AGG(X)` left in the raw field format rather than rewritten to plain-language headers.
 
-**Evidence signal.** `get-xml` (`kind: dashboard`) tooltip or caption text matches regex `(SUM|AVG|COUNTD?|MIN|MAX|MEDIAN|AGG)\\([^)]+\\)`.
+**Evidence signal.** `get-xml` (`kind: worksheet`) tooltip label text, caption text or axis title matches regex `(SUM|AVG|COUNTD?|MIN|MAX|MEDIAN|AGG)\\([^)]+\\)`. Check only literal label text, not inserted field tokens (a token like `<SUM(Sales)>` renders as the value).
 
 **Rewrite pattern.**
 - Executive: `SUM(Sales)` → `Total revenue`.
@@ -22,25 +26,32 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 - Operations: `SUM(Sales)` → `Sales this period`.
 - External: `SUM(Sales)` → `Total sales for the window shown`.
 
-**Desktop step.** Click the field in the viz → Format → Default → Fields → change the alias OR double-click the axis label and type the new label.
+**Desktop step.** Pick the one that matches the surface:
+1. Axis title: right-click the axis → Edit Axis → in Axis Titles, clear Automatic and type the new title.
+2. Tooltip label: Worksheet menu → Tooltip (or the Tooltip button on the Marks card) → retype the label text in front of the field token.
+3. Everywhere the field appears: right-click the field in the Data pane → Rename.
 
 ## T2. Raw field names in tooltips
 
 **Severity.** NEEDS ATTENTION.
 
-**Rule.** Tooltip templates contain `[FieldName]` placeholders that render verbatim without rewriting to a plain phrase.
+**Rule.** The literal label text in a tooltip template (the words in front of an inserted field) is a raw technical field name or a default auto-label, so the viewer reads database names instead of plain words. Inserted field tokens (shown as `<Field>` in Edit Tooltip) render as values, not names, and are never flagged on their own. Aggregation syntax in a label (`SUM(Sales):`) is T1.
 
-**Evidence signal.** `get-xml` (`kind: dashboard`) tooltip template contains tokens matching `\\[.+?\\]` without surrounding plain-language context.
+**Evidence signal.** `get-xml` (`kind: worksheet`) tooltip template label text that matches any of:
+- snake_case or underscores: `^[A-Za-z0-9]+(_[A-Za-z0-9]+)+:?$` (e.g., `cust_nm:`)
+- camelCase: contains `[a-z][A-Z]` (e.g., `orderDate:`)
+- all caps of 4+ letters with no spaces (e.g., `ORDERDT:`)
+- a default auto-label: `Number of Records`, `{Table} (Count)`, `Measure Names`, `Measure Values`
 
-**Rewrite pattern.** Replace `[Order Date]` with "Ordered on," `[Region]` with "Region," `[Customer Name]` with "Customer." Leave the field reference inside Tableau's template syntax but add explanatory text around it: `Ordered on <Order Date>`.
+**Rewrite pattern.** Replace the label, keep the token: `cust_nm: <cust_nm>` → `Customer: <cust_nm>`; `order_dt: <order_dt>` → `Ordered on <order_dt>`; `Orders (Count): <Orders (Count)>` → `Orders: <Orders (Count)>`.
 
-**Desktop step.** Right-click the sheet → Tooltip → Edit Tooltip → rewrite the template inline.
+**Desktop step.** Worksheet menu → Tooltip (or the Tooltip button on the Marks card) → retype the label text; leave the field token in place.
 
 ## T3. Missing dashboard-level context caption
 
-**Severity.** FAIL for external and C-suite audiences; NEEDS ATTENTION otherwise.
+**Severity.** FAIL for External and C-suite audiences; NEEDS ATTENTION otherwise. "C-suite" means the Executive profile in `audience-voice-rules.md`.
 
-**Rule.** The dashboard has no caption text explaining what it answers. External and C-suite audiences cannot infer context from field names.
+**Rule.** The dashboard has no caption text explaining what it answers. External and C-suite (Executive) audiences cannot infer context from field names.
 
 **Evidence signal.** `get-xml` (`kind: dashboard`) returns no caption zone, or the caption zone is empty, on the dashboard root.
 
@@ -54,7 +65,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 
 **Rule.** A worksheet has 3 or more pills on Rows + Columns combined and no caption. Dense views need captions to orient the viewer.
 
-**Evidence signal.** `get-xml` (`kind: dashboard`) per-sheet pill count on Rows + Columns at or above 3 AND caption-zone text is empty.
+**Evidence signal.** `get-xml` (`kind: worksheet`) pill count on Rows + Columns at or above 3 AND the worksheet caption is empty or absent. Not applicable to a data app sheet; not checked on a "content not readable" sheet (`data_apps.md`).
 
 **Rewrite pattern.** 1 sentence naming what the chart shows structurally: "Revenue by region, broken out by product category, over the last 4 quarters."
 
@@ -64,13 +75,13 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 
 **Severity.** NEEDS ATTENTION.
 
-**Rule.** Tooltip references a field the viz does not visually encode (not on any shelf, not on marks card). Shows up as "ghost" data in the hover that does not appear in the chart.
+**Rule.** The tooltip template references a field that is no longer anywhere in the view: not on Rows, Columns, Filters or any Marks-card property (Color, Size, Label, Detail, Tooltip, Shape, Path). This is usually a stale reference left after the field was removed. Fields on the Tooltip shelf are an intentional, standard way to add hover context and are never flagged.
 
-**Evidence signal.** `get-xml` (`kind: dashboard`) tooltip-template fields vs. the sheet's shelf fields. Any tooltip field not on Rows/Columns/Color/Size/Label/Detail is flagged.
+**Evidence signal.** `get-xml` (`kind: worksheet`): tooltip-template field references vs. every field used in the sheet, including the Tooltip shelf. Flag only references with no match. Not applicable to a data app sheet (no shelf fields to compare); not checked on a "content not readable" sheet (`data_apps.md`).
 
-**Rewrite pattern.** Either (a) remove the ghost field from the tooltip, or (b) add it to the viz on Detail or Tooltip shelf so it is intentionally encoded.
+**Rewrite pattern.** Either (a) remove the stale reference from the tooltip, or (b) put the field back on the Tooltip shelf if the author still wants it in the hover.
 
-**Desktop step.** Right-click the sheet → Tooltip → Edit Tooltip → delete the ghost field reference. Or drag the ghost field onto the Tooltip shelf on the Marks card to intentionally include it.
+**Desktop step.** Worksheet menu → Tooltip (or the Tooltip button on the Marks card) → delete the stale field reference. Or drag the field onto Tooltip on the Marks card to include it on purpose.
 
 ## T6. Placeholder text
 
@@ -83,7 +94,7 @@ Locked rule set for caption-and-tooltip-advisor. Every Audit finding cites one o
 - Default sheet names: `Sheet \\d+`, `Dashboard \\d+`, `Story \\d+`
 - "TODO," "TBD," "FIXME," "placeholder"
 
-**Evidence signal.** `get-xml` (`kind: dashboard`) title, caption, or text-zone text matches any of the above (case-insensitive).
+**Evidence signal.** Dashboard title, caption or text-zone text from `get-xml` (`kind: dashboard`), and worksheet title or caption text from `get-xml` (`kind: worksheet`), matches any of the above (case-insensitive).
 
 **Rewrite pattern.** Replace with real content in audience voice. If the author truly intends an empty slot, hide the title zone instead of leaving placeholder text.
 

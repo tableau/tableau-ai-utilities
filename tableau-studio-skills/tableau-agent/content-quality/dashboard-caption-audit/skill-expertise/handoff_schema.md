@@ -61,7 +61,7 @@ notes: {optional_free_text}
   - `dashboard_preflight: true` always (preflight consumes caption findings for assembly hygiene enrichment).
 - **delivery.** Records Tier A/Tier B state; whether the file was saved and where.
 - **run_metadata.** Operational metadata; `tool_failures` lists any tool that failed mid-run.
-- **notes.** Optional free-text for edge cases.
+- **notes.** Optional free-text for edge cases. When data apps or dashboard extensions were found, carries the Data apps line from `data_apps.md` (they are never listed in `unscanned_dashboards`).
 
 ## Downstream Consumer Expectations
 

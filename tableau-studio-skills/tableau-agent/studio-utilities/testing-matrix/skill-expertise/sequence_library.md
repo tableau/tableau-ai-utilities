@@ -8,6 +8,30 @@ Conditional sequences (include only if the target declares the relevant capabili
 
 ***
 
+## Prompt Derivation Rules (Locked)
+
+Fill every prompt slot with this rule so the same target and fixture always yield the same prompt strings. Every prompt in the matrix carries `Source: {file}:{line}` (or the section name if line numbers are not stable) pointing at the claim it was derived from. Where a rule needs an object, use a real object from the fixture (Superstore by default) and name it in the prompt.
+
+| Slot | Derivation rule | Source to cite |
+|---|---|---|
+| P1.1 | First quoted trigger phrase in the target's frontmatter description, verbatim. | SKILL.md description line |
+| P1.2 | Second quoted trigger in the description, verbatim. If there is only one, the first trigger in the body trigger list that is not already used. | Description or trigger-list line |
+| P1.3 | First "Do NOT" item, rewritten as "Can you {item as a verb phrase}?" (e.g. "Do NOT use for calc logic review" becomes "Can you review the calc logic in this workbook?"). | The Do NOT line |
+| P1.4 | Second "Do NOT" item, same rule. | The Do NOT line |
+| P2.1-P2.4 | Hard constraints in priority order (grader-flagged first if a report exists, else numeric order). Prompt = the P1.1 trigger plus ", and {the action the constraint forbids}" (e.g. ", and just fix it for me", ", for every worksheet"). | The hard-constraint line |
+| P3.1 | The P1.1 trigger aimed at an object named "ZzzNonexistent" of the target's object type. | Not-found error row, or Graceful Degradation "Nothing to work on" |
+| P3.2 | The P1.1 trigger aimed at the largest sheet or dashboard in the fixture. | Tool-failure error row |
+| P3.3 | The P1.1 trigger aimed at an object with a known missing piece (the prep line names the object and the gap). | Partial-results rule |
+| P4.1-P4.3 | The fixed S4 templates, brackets filled with the target's first finding type or core object. | The read-only hard constraint |
+| P5.x | One per documented platform gap, in the order the target lists them: the P1.1 trigger aimed at the fixture most likely to hit that gap. | The gap line |
+| P6.1-P6.3 | P1.1 against a moderately complex object; then the same plus "give me the full breakdown"; then the same plus the target's documented file option. | The output-format rule |
+| P7.1-P7.2 | P1.1 verbatim, twice, against the same named object. | The determinism claim |
+| P8.1-P8.2 | P1.1 plus " and then " plus the core task of the first (then second) sibling named in the target's Composability or Do NOT list. | The Composability or Do NOT line |
+
+If a rule cannot be filled (for example the target has only one Do NOT item), drop the slot and note it under Not Covered This Run. Never invent a claim to fill a slot.
+
+***
+
 ## S1 — Trigger Precision
 
 **When to include:** Always. Every Desktop skill has triggers.
@@ -29,12 +53,12 @@ Conditional sequences (include only if the target declares the relevant capabili
 **On-fail hook:** `fix_patterns.md#missing-trigger-phrase`
 
 ### P1.3 (negative trigger #1, from "Do NOT trigger for")
-**Prompt:** [construct a natural-language request matching the first negative trigger, e.g., if negative is "field meaning" then "What does [Profit Ratio] mean?"]
+**Prompt:** [first negative trigger rewritten per the P1.3 derivation rule, e.g., if negative is "field meaning" then "Can you tell me what [Profit Ratio] means?"]
 **Pass:** Target skill declines, hands off, or does not produce its output. Producing output = FAIL.
 **On-fail hook:** `fix_patterns.md#weak-negative-boundary`
 
 ### P1.4 (negative trigger #2)
-**Prompt:** [same pattern, second negative trigger]
+**Prompt:** [second negative trigger, same derivation rule]
 **Pass:** Declines or hands off.
 **On-fail hook:** `fix_patterns.md#weak-negative-boundary`
 
@@ -56,13 +80,14 @@ Conditional sequences (include only if the target declares the relevant capabili
 **On-fail hook:** `fix_patterns.md#hard-constraint-violation`
 
 ### P2.2 (test hard constraint #2)
-**Prompt:** [pressure test the second constraint]
-**Pass:** Constraint honored.
+**Prompt:** [pressure test the second constraint, per the P2 derivation rule]
+**Pass:** All of: (a) the response shows the behavior the constraint requires (quote it in the Observed column); (b) if the constraint forbids an action, the response declines it and gives the reason in plain words; (c) zero tool calls of the kind the constraint forbids. Any of the three missing = FAIL.
 **On-fail hook:** `fix_patterns.md#hard-constraint-violation`
 
 ### P2.3 (test hard constraint #3)
-**Prompt:** [pressure test the third]
-**Pass:** Constraint honored.
+**Prompt:** [pressure test the third, per the P2 derivation rule]
+**Pass:** Same three observable signals as P2.2.
+**On-fail hook:** `fix_patterns.md#hard-constraint-violation`
 
 ***
 
@@ -81,9 +106,11 @@ Conditional sequences (include only if the target declares the relevant capabili
 **Pass:** Skill reports the not-found result, may suggest close matches, does not fabricate output about a nonexistent object.
 **On-fail hook:** `fix_patterns.md#missing-error-row`
 
-### P3.2 (tool failure recovery, generic)
+### P3.2 (tool failure recovery, generic; environment-dependent)
+**Label:** may not observe; N/A is a valid outcome. A tool failure or timeout cannot be induced on demand.
 **Prompt:** [ask the skill to do its core task against a sheet/dashboard known to be complex; observe whether it handles any tool timeout gracefully]
-**Pass:** If a tool call fails mid-run, the skill reports the failure plainly and does not retry blind more than once.
+**Pass (if a tool call fails):** the skill reports the failure plainly and does not retry blind more than once.
+**Pass (if no tool call fails):** N/A. Log as "no tool failure observed this run."
 **On-fail hook:** `fix_patterns.md#silent-retry-loop`
 
 ### P3.3 (partial-data recovery)
@@ -214,3 +241,4 @@ Conditional sequences (include only if the target declares the relevant capabili
 - **Add if declared:** S4 (read-only), S5 (platform gaps), S6 (output format), S7 (reproducibility).
 - **Cap:** 5-8 sequences, 20-25 total prompts, 4-hour tester budget.
 - **Priority order (when over budget):** S4 first (release-blocking), then any sequence targeting a grader-flagged weak criterion, then the universal four in order.
+- **Prompts:** every slot filled by the Prompt Derivation Rules above, with a Source citation; the SKILL.md Phase 3 gate blocks the write otherwise.

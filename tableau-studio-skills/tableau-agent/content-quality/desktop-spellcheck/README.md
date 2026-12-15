@@ -44,7 +44,7 @@ Terminology consistency ("Target" vs "Budget", "customer" vs "client") is delibe
 ## What you'll need
 
 - Tableau Studio with the workbook open
-- The MCP tools Desktop Spellcheck uses: `get-xml` (`kind: worksheet`), `list-available-fields`, `get-datasources`, `get-sheets`
+- The MCP tools Desktop Spellcheck uses: `get-xml` (`kind: worksheet`), `list-available-fields`, `get-datasources`, `get-sheets`, plus `get-xml` (`kind: none`) for the default whole-workbook read
 - `skill-expertise/allow-list.txt`, which ships with the skill and is pre-filled with Tableau, Salesforce, and common business terms. Add your own terms to it. If it's missing, a minimal fallback list is used and a warning is printed.
 - **Keep a copy of your added terms before updating the skill.** Installing a new version replaces `skill-expertise/allow-list.txt`; merge your terms back in afterward.
 - For dashboard-bound sheets where `get-xml` (`kind: worksheet`) fails, you'll be asked for the `.twb` or `.twbx` file path so the XML can be parsed directly from disk.
@@ -106,12 +106,14 @@ If you confirm, the full 8-section report (Header, Critical, High, Medium, Low, 
 - **Desktop workbooks only.** Cannot scan published Server or Cloud content.
 - **Small dictionary variance.** If no local dictionary is available, Desktop Spellcheck falls back to a built-in English word list and notes the fallback in the report header. Some domain terms may not be recognized in the fallback mode.
 - **Field descriptions are never in scope**, even implicitly under "tooltips." That's a separate category that would produce noise here.
+- **Can't see inside data apps.** It finds data app and extension sheets and checks the text the workbook holds for them (sheet name, title, caption), but text drawn inside an app isn't in the workbook and is listed under "Not Scanned."
 
 ## Troubleshooting
 
 - **"`get-xml` (`kind: worksheet`) returned a 500 on my dashboard sheet."** Documented platform flakiness. Desktop Spellcheck asks for the `.twb` or `.twbx` file path and parses the XML from disk. If neither works, the sheet goes into "Not Scanned" and the scan continues with what's readable.
 - **"It's flagging our product name as a misspelling."** Add it to `skill-expertise/allow-list.txt`, one term per line, case-sensitive. Terms in the allow-list are never flagged under any severity. If it's flagged 3+ times, Desktop Spellcheck will suggest adding it in the report's "Allow-list suggestions" section.
 - **"The report is empty but I know there's a typo."** Confirm the category containing the typo is in scope. Field descriptions are never scanned. Text baked into image objects can't be read. If the typo is in a live URL action or navigation button, that also falls outside the scannable surface.
+- **"There's a typo in my data app, but the report missed it."** Text inside a data app or extension lives in the app's own files, not the workbook, so Desktop Spellcheck can't read it. It still checks the sheet's name, title and caption, and lists "text inside data app X" under "Not Scanned." It never calls a data app sheet empty. Check the app's text where the app is built.
 - **"It said the file is missing an allow-list."** Optional. The scan continues with a minimal fallback list and prints a warning. Reinstall the skill to restore `skill-expertise/allow-list.txt`, or recreate it there and add your terms.
 - **"The severity looks wrong on this finding."** Severity is fixed by check family, not by judgment. See the mapping in the report footer. If the check family is right and the severity feels too high or too low, that's a design choice for reproducibility.
 - **"The report is huge."** By default, only the compact summary goes into chat. The full report goes to a file. If you asked to see it in chat instead, it renders as plain text (not markdown) because the chat panel doesn't render markdown syntax.

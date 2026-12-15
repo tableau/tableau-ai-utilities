@@ -12,9 +12,10 @@ Every `dashboard-preflight` delivery follows this shape. Chat summary first, the
 
 ```markdown
 **Dashboard Preflight: {dashboard_name}**
-Workbook: {workbook_name} · Zones: {N} · Verdict: {Ready to publish | Ready with warnings | Blocking issues surface}
+Workbook: {workbook_name} · Zones: {N} · Verdict: {Ready to publish | Ready with warnings | Ready with warnings (partial) | Blocking issues surface}
 
 Findings: {N} Blocking · {N} Warning · {N} Info{ · {N} Unscanned if > 0}
+{Data apps: ... line, only when found; see data_apps.md}
 
 Top items:
 1. **[P-{RULE-ID}]** {finding_summary} → {short Desktop fix}
@@ -28,10 +29,11 @@ Want the full report? I can save it to your Downloads folder as `.md` (default) 
 
 **Compact summary rules:**
 
-- 8-line ceiling in chat before the offer line. Top 3 items only, ordered Blocking first, then Warning, then Info.
+- 8-line ceiling in chat before the offer line. Top 3 items only, ordered Blocking first, then Warning, then Info; within a severity, by rule ID (P-ZONE-01 first), then zone name A to Z.
 - If Blocking count is zero, render "None" and pick the top Warning + top Info.
-- If total findings is zero, render "Findings: 0" and skip the Top items block. Verdict is "Ready to publish."
+- If total findings is zero, render "Findings: 0" and skip the Top items block. Verdict is "Ready to publish." only when no check is unscanned; otherwise "Ready with warnings (partial)".
 - Unscanned count appears in the counts line only when > 0.
+- The Data apps line appears only when Phase 1a found a data app or extension (or a possible one), and doesn't count toward the 8-line ceiling. P-FIT-07 skipped on those zones is not applicable, not unscanned, so it never changes the counts line or the verdict.
 - Never render Unscanned Checks details in the compact summary. Direct the user to the file for that.
 - Offer line is exactly: `Want the full report? I can save it to your Downloads folder as `.md` (default) or `.txt`. Say the word.`
 
@@ -44,7 +46,7 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 **Workbook:** {workbook_name}
 **Zone count:** {N}
-**Verdict:** {Ready to publish | Ready with warnings | Blocking issues surface}
+**Verdict:** {Ready to publish | Ready with warnings | Ready with warnings (partial) | Blocking issues surface}
 **Report generated:** {ISO-8601 timestamp}
 
 ## Findings by Severity
@@ -70,6 +72,13 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 - **[P-{RULE-ID}]** {reason: tool_failure | user_skip | fallback_unavailable}
   - **Notes:** {short_string}
 
+## Data Apps and Extensions
+{Rendered only if Phase 1a found a data app or extension, or a possible one. Otherwise omit this section.}
+
+- {Data apps line from data_apps.md}
+- Not applicable: P-FIT-07 for {"zone", "zone"}
+- Linkage not confirmed: {parameter "name" (may be used by data app "sheet") | none}
+
 ## Next Steps
 {One or two-line pointer to publish-readiness or a specific fix priority. Never generic inspiration.}
 ```
@@ -92,13 +101,16 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 ## Section Rendering Rules (Mode B, Full File Only)
 
-**Header line.** Always `# Dashboard Preflight: {dashboard_name}`. Workbook and zone count on the two lines under the header. Verdict is exactly one of three strings. Report-generated timestamp on the fourth line.
+**Header line.** Always `# Dashboard Preflight: {dashboard_name}`. Workbook and zone count on the two lines under the header. Verdict is exactly one of four strings. Report-generated timestamp on the fourth line.
 
-**Verdict logic:**
+**Verdict logic (first match wins):**
 
 - `Blocking issues surface` if `findings_count_by_severity.blocking > 0`.
+- `Ready with warnings (partial)` if `blocking == 0` AND `unscanned_checks` is not empty (any reason, including user skips). A partial run never gets `Ready to publish`.
 - `Ready with warnings` if `blocking == 0 AND (warning > 0 OR info > 0)`.
-- `Ready to publish` if `blocking == 0 AND warning == 0 AND info == 0`.
+- `Ready to publish` if `blocking == 0 AND warning == 0 AND info == 0` AND `unscanned_checks` is empty.
+
+**Order inside a severity section.** Sort bullets by rule ID in catalog order (P-ZONE-01 to P-CONTAINER-08), then by zone name A to Z, with `Dashboard-level` first within a rule.
 
 **Severity sections.** Always render all three (Blocking, Warning, Info) even when count is zero. Empty sections render as `### Blocking (0)\n_None._` (or Warning/Info equivalent). Never omit a severity section. Empty-count sections signal that the check ran and found nothing.
 
@@ -110,12 +122,13 @@ Used only when the user opts into a file write. Path: `{Downloads}/{workbook_nam
 
 **Unscanned Checks section.** Only rendered when at least one check was skipped or failed. Omit the section header entirely when `unscanned_checks: []`. Never render an empty `## Unscanned Checks (0)` section.
 
+**Data Apps and Extensions section.** Only rendered when Phase 1a found any. Not-applicable skips listed here don't count as unscanned and don't change the verdict. A content-not-readable zone goes under Unscanned Checks instead.
+
 **Next Steps line.** Points to the next action: `publish-readiness` if verdict is Ready, or "Fix Blocking issues first, then re-run" if Blocking. Never end with generic advice.
 
 ## Overflow Handling
 
 - **20+ findings.** Group Info-severity findings under a `<details>` collapsible block after the first 5, or ask the user if they want the full expanded list. Warning and Blocking always fully rendered.
-- **Multi-page dashboards.** Preflight one page per run per HC#2. If the user asks about pages 2-N, ask which one to preflight.
 - **Duplicate findings across zones.** Do not deduplicate at report time. Every zone with a P-FIT-07 finding gets its own bullet, even if the finding text is identical. Deduplication would obscure zone-level triage.
 
 ## Handoff Emission
@@ -142,9 +155,9 @@ _None._
 - **[P-FIT-07]** Zone 'Trend by Month' uses Standard view fit; recommended for time-series line is Fit Width.
   - **Zone:** Trend by Month
   - **Fix in Desktop:** Right-click zone > Fit > Fit Width.
-- **[P-CANVAS-06]** Canvas is 1600x950; not a known device class and no rationale in dashboard caption.
+- **[P-CANVAS-06]** Canvas is 1600x950; not a known device class and no rationale in the dashboard title or a text object.
   - **Zone:** Dashboard-level
-  - **Fix in Desktop:** Dashboard pane > Size > select a preset, or add rationale to dashboard caption.
+  - **Fix in Desktop:** Dashboard pane > Size > select a preset, or add the rationale to the dashboard title or a text object.
 
 ### Info (1)
 - **[P-PARAM-04]** Parameter 'Rolling Window' referenced only in tooltip on Zone 'Regional Breakdown'.

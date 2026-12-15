@@ -7,13 +7,13 @@ No `bind-template` template covers this — it is a manual worksheet-XML edit ap
 ## When to use
 
 - User asks for a KPI "highlight box", "square background", "card-style" tile, or describes wanting the number to blend into the dashboard background.
-- Single-value KPI, no status color needed (not the triple-encoding status tile — see KPI Tile (Status) above).
+- Single-value KPI, no status color needed (not the triple-encoding status tile — see KPI Tile (Status) in build_patterns.md).
 
 ## Recipe
 
 1. Build or locate the KPI worksheet (mark type already `Square` if built via `kpi-text`; otherwise change mark type first).
 2. `get-xml` (`kind: worksheet`) to fetch the current cached file.
-3. Confirm/add these elements inside `<pane>` (direct children, per the general encoding placement rules in `tactics/viz/marks-and-encodings.md`):
+3. Confirm/add these elements inside `<pane>` (direct children of `<pane>`):
 
 ```xml
 <pane ...>
@@ -34,8 +34,8 @@ No `bind-template` template covers this — it is a manual worksheet-XML edit ap
       <format attr="mark-color" value="#ffffff"></format>
       <format attr="size" value="100"></format>
     </style-rule>
-    <!-- Per-field font sizing: the general "axis label color" pattern in marks-and-encodings.md
-         uses a field= attribute on <format> to target one field at table scope. This is UNCONFIRMED
+    <!-- Per-field font sizing: other style rules
+         use a field= attribute on <format> to target one field at table scope. This is UNCONFIRMED
          for element="datalabel" font-size — verify by reading the worksheet XML back after apply
          before trusting it; don't report success without checking. If field= is ignored here (applies
          one size to the whole mark), fall back to a two-sheet tile (see "Multi-size text" below). -->
@@ -52,10 +52,10 @@ No `bind-template` template covers this — it is a manual worksheet-XML edit ap
 ## Key facts
 
 - **`mark-sizing-setting="marks-scaling-off"`** (sibling of `<style>`, direct child of `<pane>`) disables automatic size scaling so the manual size format takes effect.
-- **`<format attr="size" value="100">`** inside `style-rule element="mark"` maximizes the square (higher = larger; `100` renders as full-bleed for a single KPI mark — the earlier documented small value of `"2"` in `marks-and-encodings.md` is for a *small* fixed size, not this maxed case).
+- **`<format attr="size" value="100">`** inside `style-rule element="mark"` maximizes the square (higher = larger; `100` renders as full-bleed for a single KPI mark — a small value such as `"2"` gives a small fixed size, not this maxed case).
 - **`<format attr="mark-color" value="#ffffff">`** sets the square's fill — set this to the dashboard's actual background hex, not always white. Ask the user for their dashboard background color if it isn't white/default.
 - **Centering** needs both `text-align` (horizontal) and `vertical-align` (vertical) on `style-rule element="cell"` — one alone leaves the number off-center.
-- **Minimum font size: `font-size` ≥ `20`** on `style-rule element="datalabel"` (sibling of the `element="mark"` rule, per the general label-styling rule in `marks-and-encodings.md`) for the main KPI number. Below 20 the number reads as secondary detail text, not the headline metric — this is a hard floor for the primary value text encoding, not a suggestion.
+- **Minimum font size: `font-size` ≥ `20`** on `style-rule element="datalabel"` (sibling of the `element="mark"` rule) for the main KPI number. Below 20 the number reads as secondary detail text, not the headline metric — this is a hard floor for the primary value text encoding, not a suggestion.
 - **Secondary/comparison text (YoY %, "vs. prior period", etc.) should render at ~60% of the main number's font size**, not the same size — a same-size stack reads as two equal headlines instead of one primary metric with supporting detail. E.g. main value 36-40pt → comparison text ~22-24pt.
 - **This skill does not yet have a confirmed working XML pattern for two different font sizes within one mark's stacked text encodings** — see the "Multi-size text" caution below. Do not report a two-size result as verified without reading the applied worksheet XML back and confirming both `font-size` values actually differ per field; a single `style-rule element="datalabel"` may apply one size to the whole mark regardless of a `field=` filter.
 
@@ -94,10 +94,10 @@ Two different font sizes within one mark's stacked text **does work**, but not v
 - The `<run>&#10;</run>` empty run is the line break between the two text lines — without it both values render on one line.
 - Field tokens inside `<run>` use the bracketed placeholder form `&lt;[DS].[column-instance]&gt;`, matching the exact column-instance name used in `<encodings>`.
 - Set the comparison calc's percent format on the calc column itself (`default-format="p0.0%"` or similar), not in the label markup — number formatting and font-size are separate concerns.
-- This was reached via a *manual Desktop edit*, not a live `add-field`/`apply-worksheet` chain — `apply-worksheet` failed repeatedly (6 consecutive failures) when trying to stack a second/third text encoding onto an existing `kpi-text`-built sheet in this environment (see `feedback_top_n_sort_blocked_on_calc_fields`-adjacent apply flakiness). If the automated add-field path fails after 2 attempts, hand the user this exact XML recipe as manual Desktop steps rather than retrying.
-- `mark-labels-show`/`mark-labels-cull` must stay `true` or the text encoding won't render at all (see general label rule in `marks-and-encodings.md`).
+- This was reached via a *manual Desktop edit*, not a live `add-field`/`apply-worksheet` chain — `apply-worksheet` failed repeatedly (6 consecutive failures) when trying to stack a second/third text encoding onto an existing `kpi-text`-built sheet in this environment. If the automated add-field path fails after 2 attempts, hand the user this exact XML recipe as manual Desktop steps rather than retrying.
+- `mark-labels-show`/`mark-labels-cull` must stay `true` or the text encoding won't render at all.
 - **A YoY/comparison ask needs its own encoding, not just the base measure.** A "KPI with YoY comparison" request needs a *second* `<text>` encoding (or a second sheet) carrying the YoY calc (e.g. `[Current - Prior] / ABS(Prior)`, see `calc_templates.md`) — binding only `SUM(Measure)` satisfies the KPI half but silently drops the comparison the user actually asked for. Check for an existing YoY calc via `list-available-fields` before authoring a new one.
-- **Check whether the comparison calc is already aggregated before binding it to the shelf.** A YoY %/ratio calc built as `(SUM(IF...) - SUM(IF...)) / ABS(SUM(IF...))` is already a fully-aggregated (AGG) expression — bind it with the **`usr:`** column-instance form (`derivation="User"`, e.g. `[usr:CalcName:qk]`), never `sum:` (`derivation="Sum"`). Binding an AGG calc with `sum:`/`derivation="Sum"` re-aggregates an already-aggregated value and silently produces a wrong number with no error — this matches the general `[AGG]` bare-reference rule in the system prompt, but it applies to shelf/encoding column-instances too, not just formula bodies. Verify by reading the calc's own formula (`grep` the workbook XML for the calc name, or `resolve-field`) before choosing the CI prefix, and confirm the bound value with `get-summary-data` (its column name will read `AGG(...)` for a correctly-bound AGG calc, `SUM(...)` if wrongly double-aggregated).
+- **Check whether the comparison calc is already aggregated before binding it to the shelf.** A YoY %/ratio calc built as `(SUM(IF...) - SUM(IF...)) / ABS(SUM(IF...))` is already a fully-aggregated (AGG) expression — bind it with the **`usr:`** column-instance form (`derivation="User"`, e.g. `[usr:CalcName:qk]`), never `sum:` (`derivation="Sum"`). Binding an AGG calc with `sum:`/`derivation="Sum"` re-aggregates an already-aggregated value and silently produces a wrong number with no error — this matches the general rule that an AGG calc is referenced bare (never re-wrapped in SUM) in formulas, and it applies to shelf/encoding column-instances too, not just formula bodies. Verify by reading the calc's own formula (`grep` the workbook XML for the calc name, or `resolve-field`) before choosing the CI prefix, and confirm the bound value with `get-summary-data` (its column name will read `AGG(...)` for a correctly-bound AGG calc, `SUM(...)` if wrongly double-aggregated).
 
 ## Common mistakes
 

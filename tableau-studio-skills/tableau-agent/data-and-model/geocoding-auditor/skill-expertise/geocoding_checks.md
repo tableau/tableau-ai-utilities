@@ -6,14 +6,14 @@ Six locked checks. Never invent a G7. Every finding cites its check ID.
 
 **Signature.** Field has a geographic role assigned, but sample values don't match the expected format for that role.
 
-**Detection.** Compare a sample of values (via `get-summary-data`) against expected patterns:
-- City role: expects free-text names (e.g., "Boston").
-- Zip Code role: expects 5-digit strings (US) or postal-code patterns.
-- Country role: expects country names or ISO codes.
-- State/Province role: expects state names or 2-letter codes.
-- Latitude/Longitude role: expects numeric values in valid ranges.
+**Detection.** Compare a sample of values (via `get-summary-data`) against these locked patterns (trim spaces first; letter matches are case-insensitive):
+- City role: a name containing at least one letter (e.g., "Boston"). A value that is all digits (`^\d+$`) fails.
+- Zip Code role, US data: `^\d{5}(-\d{4})?$` (ZIP or ZIP+4). Non-US data (a Country field shows other countries): `^[A-Z0-9][A-Z0-9 -]{1,8}[A-Z0-9]$` (3-10 characters of letters and digits, with spaces or hyphens allowed inside).
+- Country role: ISO-3166 alpha-2 `^[A-Z]{2}$`, alpha-3 `^[A-Z]{3}$`, or a name (letters, spaces, hyphens, periods, apostrophes; no digits).
+- State/Province role: a 2-letter code `^[A-Z]{2}$` or a name (letters, spaces, hyphens, periods, apostrophes; no digits).
+- Latitude role: a number from -90 to 90. Longitude role: a number from -180 to 180.
 
-**Severity.** Warning if the field is placed on any shelf. Info if the field is unused.
+**Severity.** Warning if the field is placed on any shelf. Info if the field is unused. Detection: the field counts as placed when it appears in any worksheet's XML (read once in SKILL.md Phase 1).
 
 **Fix.** Right-click field → Geographic Role → choose correct role. If the correct role isn't in the list, consider a calc to reshape the values first.
 
@@ -21,7 +21,7 @@ Six locked checks. Never invent a G7. Every finding cites its check ID.
 
 **Signature.** More than 5% of the field's values return "Unknown" when Tableau attempts geocoding.
 
-**Detection (estimated proxy — read this before running G2).** `get-summary-data` returns raw field values, not Tableau's actual geocoding-engine resolution status; there is no tool-accessible way to read the true Unknown count directly (same underlying gap as "cannot see rendered map output" in Known Limitations). Sample values via `get-summary-data` and flag a value as a likely-Unknown proxy when it matches any of: a non-Latin script outside the expected locale, an obvious typo/malformed pattern for the assigned role (see G1's expected-format list), or an empty/null value. Report the resulting rate as an **estimate**, explicitly labeled "estimated (proxy: format/script mismatch), not Tableau's actual resolution count." If the user can share the map's own "N unknown" indicator (visible in Desktop when the map is built), prefer that number and label it "verified from map."
+**Detection (estimated proxy — read this before running G2).** `get-summary-data` returns raw field values, not Tableau's actual geocoding-engine resolution status; there is no tool-accessible way to read the true Unknown count directly (a screenshot can show the map's unknown-locations indicator; see Known Limitations in SKILL.md). Sample values via `get-summary-data` and flag a value as a likely-Unknown proxy when it matches any of: a non-Latin script outside the expected locale, a value that fails the G1 pattern for the assigned role, a US ZIP value with 4 or fewer digits (a dropped leading zero, e.g., `2134` for `02134`), or an empty/null value. **Rate denominator (G2 and G3):** rate = flagged distinct values ÷ all distinct values of the field in the sample (de-duplicate the sample first). Report the resulting rate as an **estimate**, explicitly labeled "estimated (proxy: format/script mismatch), not Tableau's actual resolution count." If the user can share the map's own "N unknown" indicator (visible in Desktop when the map is built), prefer that number and label it "verified from map."
 
 **Severity.** Critical if >15%. Warning if 5-15%. Info if <5%. Applies to the estimated or verified rate, whichever is used.
 
@@ -31,7 +31,7 @@ Six locked checks. Never invent a G7. Every finding cites its check ID.
 
 **Signature.** More than 5% of the field's values resolve to multiple possible locations, requiring Tableau to guess.
 
-**Detection (estimated proxy — read this before running G3).** Same underlying gap as G2: `get-summary-data` cannot read Tableau's actual Ambiguous-resolution status. Sample via `get-summary-data` and flag a value as a likely-Ambiguous proxy when it matches the locked ambiguous-city list (see G4) or another known multi-location name pattern, without an accompanying Country/State field to disambiguate. Report the resulting rate as an **estimate**, explicitly labeled "estimated (proxy: ambiguous-name list match without disambiguating field), not Tableau's actual resolution count." If the user can share the map's own "N ambiguous" indicator, prefer that number and label it "verified from map."
+**Detection (estimated proxy — read this before running G3).** Same underlying gap as G2: `get-summary-data` cannot read Tableau's actual Ambiguous-resolution status. Sample via `get-summary-data` and flag a value as a likely-Ambiguous proxy when it matches the locked ambiguous-city list (see G4) or another known multi-location name pattern, without an accompanying Country/State field to disambiguate. Use the same distinct-value denominator as G2. Report the resulting rate as an **estimate**, explicitly labeled "estimated (proxy: ambiguous-name list match without disambiguating field), not Tableau's actual resolution count." If the user can share the map's own "N ambiguous" indicator, prefer that number and label it "verified from map."
 
 **Severity.** Critical if >15%. Warning if 5-15%. Info if <5%. Applies to the estimated or verified rate, whichever is used.
 
@@ -43,7 +43,7 @@ Six locked checks. Never invent a G7. Every finding cites its check ID.
 
 **Detection.** Sample values, cross-reference against the locked ambiguous-city list below, check whether a Country field is present alongside.
 
-**Severity.** Warning if any known ambiguous city is present without Country context.
+**Severity.** Set only in `severity_rubric.md` (Structural Checks, G4 rows).
 
 **Fix.** Add Country as a Detail encoding on the map, or as a disambiguating dimension.
 
@@ -74,7 +74,7 @@ Six locked checks. Never invent a G7. Every finding cites its check ID.
 | Fairfield | US (CT, CA, OH, NJ), Australia |
 | Riverside | US (CA, MO, IL), UK |
 
-**Detection cadence.** When any field value matches this list AND no Country field is present in the workbook's data source, G4 fires with Warning severity. If two or more list matches appear in the same field, escalate to Critical.
+**Detection cadence.** G4 fires when any field value matches this list AND no Country field is present in the workbook's data source. Severity comes from `severity_rubric.md`.
 
 ## G5. Missing Hierarchy
 
@@ -88,13 +88,19 @@ Six locked checks. Never invent a G7. Every finding cites its check ID.
 
 ## G6. Role-vs-Datatype Conflict
 
-**Signature.** Geographic role assigned to a field with an incompatible datatype (Geographic role on a Number field intended as a measure, or a String field with numeric zip codes).
+**Signature.** Geographic role assigned to a field whose datatype breaks matching:
+- A ZIP/postcode or FIPS field typed as a Number. Numbers drop leading zeros (`02134` becomes `2134`), so those values go Unknown.
+- A geographic role on a Number field intended as a measure.
+
+Do not flag String ZIP, ZIP+4 or FIPS fields (String is the correct type) or numeric Latitude/Longitude fields.
 
 **Detection.** Cross-check field's role against datatype.
 
 **Severity.** Warning.
 
-**Fix.** Either change the role or split the field (measure copy vs. dimension copy). Right-click → Convert to Dimension / Measure.
+**Fix.**
+- ZIP/postcode or FIPS typed as a Number: right-click the field → Change Data Type → String. If values still show 4 digits after the change, the zeros were lost at the source; fix the source column or pad with a calc such as `RIGHT("00000" + STR(INT([ZIP])), 5)`.
+- Number field intended as a measure: either change the role or split the field (measure copy vs. dimension copy). Right-click → Convert to Dimension / Measure.
 
 ## Sampling Cadence
 
@@ -102,4 +108,4 @@ One `get-summary-data` sample per geographic field. Batch across all applicable 
 
 ## Refuse to Fabricate
 
-If a symptom doesn't fit G1-G6, report "outside current check catalog; consult manual geocoding docs" and.
+If a symptom doesn't fit G1-G6, report "outside current check catalog; consult manual geocoding docs" and give the Map > Edit Locations path so the user can inspect the unmatched values. Never invent a G7 or a finding to fill the gap.

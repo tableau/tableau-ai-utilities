@@ -3,9 +3,11 @@ Locked reference file for calc-migrator's Phase 3 aggregation preservation check
 
 ## The 6 Aggregation Types
 
-Aggregation classification uses the same precedence order calc-documenter's `aggregation_patterns.md` locks. Matched substrings determine type; matches evaluate in strict order top-to-bottom. First match wins.
+Aggregation classification uses the same precedence order calc-documenter's `aggregation_patterns.md` locks. Matched keywords determine type; matches evaluate in strict order top-to-bottom. First match wins.
 
-| # | Type | Detection substring | Preservation rule on target |
+**Keyword matching rule (locked).** A keyword counts only as a function token: the keyword followed by `(` (optional whitespace between), outside square-bracketed field names and outside string literals. `[First Name]`, `[Index]`, `[Size]` or `'Rank'` never match. LOD keywords count only directly after `{` (optional whitespace). `MIN` and `MAX` with two arguments, such as `MIN([A], [B])`, are row-level comparisons, not aggregates.
+
+| # | Type | Detection keyword (function token per the rule above) | Preservation rule on target |
 |---|---|---|---|
 | 1 | LOD-fixed | `{FIXED` (case-insensitive, whitespace-tolerant) | Every dimension named after `FIXED` and before `:` must exist on the target datasource by exact name. If any missing, refuse and route to calc-optimizer. |
 | 2 | LOD-include | `{INCLUDE` at any nesting depth | Every dimension named after `INCLUDE` and before `:` must exist on the target. Same rule as LOD-fixed. |
@@ -18,7 +20,7 @@ Aggregation classification uses the same precedence order calc-documenter's `agg
 
 **Rule 1: LOD wins over aggregate.** If a formula contains both an LOD and an aggregate wrapping it (e.g., `SUM({FIXED [Region]: SUM([Sales])})`), classify as LOD-fixed. The outer SUM does not upgrade the classification because the LOD is the structurally dominant expression. Verified empirically in calc-documenter's Nested LOD trap-catching test 2026-09-14.
 
-**Rule 2: Innermost LOD determines dimension requirements.** If a formula nests multiple LODs (e.g., `{FIXED [Region]: SUM({INCLUDE [Segment]: [Sales]})}`), preservation checks apply to every LOD's dimensions. Any missing dimension across any LOD triggers refusal. `[Region]` AND `[Segment]` must both exist on target.
+**Rule 2: Every LOD's dimensions must exist.** If a formula nests multiple LODs (e.g., `{FIXED [Region]: SUM({INCLUDE [Segment] : SUM([Sales])})}`), preservation checks apply to every LOD's dimensions. Any missing dimension across any LOD triggers refusal. `[Region]` AND `[Segment]` must both exist on target.
 
 **Rule 3: table-calc + aggregate.** `WINDOW_SUM(SUM([Sales]))` classifies as table-calc (Rule 4). Table-calc always wins over aggregate wrapping.
 
@@ -29,6 +31,7 @@ Aggregation classification uses the same precedence order calc-documenter's `agg
 ```
 Enter: source calc formula
   |
+  |   (every "contain" test below uses the keyword matching rule: function tokens only)
   |-- Does formula contain "{FIXED"?
   |       yes -> LOD-fixed
   |               |-- Enumerate dimensions after FIXED, before :
@@ -104,7 +107,7 @@ Preservation: proceeds to Phase 4 consent for `[Sales]` field only. Table-calc a
 
 **Example 6: nested LODs (Rule 2 applies)**
 
-Source calc: `{FIXED [Region]: SUM({INCLUDE [Segment]: [Sales]})}`
+Source calc: `{FIXED [Region]: SUM({INCLUDE [Segment] : SUM([Sales])})}`
 Target datasource: Returns (has `[Region]`, missing `[Segment]`)
 Classification: LOD-fixed (outermost LOD dominates)
 Dimension check: `[Region]` passes, `[Segment]` fails on Returns → refuse
@@ -132,6 +135,10 @@ Preservation: proceeds to Phase 4 consent for `[Sales]` and `[Multiplier Paramet
 **Missing parameter:**
 
 > Cannot migrate `{source_calc}` from `{source_ds}` to `{target_ds}`. Parameter `[{missing_param}]` does not exist in this workbook. Parameters are workbook-scope; create the parameter first and re-run.
+
+## Permanence
+
+A migrated calc cannot be deleted by the agent (there is no delete-calc tool). A refusal from this reference happens before any write, so nothing is created; a calc created after the go-ahead stays in the workbook even if a later check fails, and only the user can remove it in the Data pane.
 
 ## Failure Modes This Reference Prevents
 

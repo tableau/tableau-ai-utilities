@@ -90,6 +90,18 @@ Filename: `[workbook-name]_workbook_snapshot.json`
       "name": "Executive Summary",
       "member_sheets": ["Sales by Region", "Profit Trend", "Top Customers"]
     }
+  ],
+  "parameters": [
+    {
+      "name": "Growth Threshold %",
+      "dataType": "REAL"
+    }
+  ],
+  "sets": [
+    {
+      "name": "Top Customers Set",
+      "datasource": "Orders"
+    }
   ]
 }
 ```
@@ -106,6 +118,10 @@ Filename: `[workbook-name]_workbook_snapshot.json`
 | `datasources` | array | Mode B only | One entry per datasource in the workbook |
 | `worksheets` | array | Mode B only | One entry per worksheet |
 | `dashboards` | array | Mode B only | One entry per dashboard |
+| `parameters` | array | Mode B, optional | One entry per parameter, read from the Parameters data source in the workbook XML (`get-xml` `kind: none`). Omit the key (don't write an empty list) if the XML read failed. |
+| `sets` | array | Mode B, optional | One entry per set, read from the datasource sections of the workbook XML. Omit the key if the XML read failed. |
+
+**Version rule.** `parameters` and `sets` are optional additions within `schema_version` "1.0": readers must accept 1.0 snapshots without them (older baselines) and skip the Parameters & Sets diff in that case. A snapshot whose `schema_version` is missing or not "1.0" is not diffed; the run becomes a fresh baseline.
 
 ### Datasource entry
 
@@ -130,6 +146,20 @@ Filename: `[workbook-name]_workbook_snapshot.json`
 | `name` | string | Dashboard name |
 | `member_sheets` | array of strings | Ordered list of worksheet names placed on this dashboard |
 
+### Parameter entry
+
+| Property | Type | Description |
+|---|---|---|
+| `name` | string | Parameter name (caption) |
+| `dataType` | string | Parameter data type as read from the XML, or `null` if not readable |
+
+### Set entry
+
+| Property | Type | Description |
+|---|---|---|
+| `name` | string | Set name |
+| `datasource` | string | Datasource the set belongs to |
+
 ***
 
 ## Diff Logic Reference
@@ -138,9 +168,10 @@ When diffing current state against a loaded snapshot:
 
 1. **Field matching:** by `name` within the same datasource. If name matches, compare `dataType`, `role`, `formula`, `hidden`.
 2. **Rename detection:** a removed field + an added field with same `dataType`, `role`, and normalized formula (per Hard Constraint #4) = inferred rename.
-3. **Worksheet matching:** by `name`. No shelf-content comparison unless rename detection is needed.
+3. **Worksheet matching:** by `name`. Rename detection uses only stored properties: a removed and an added worksheet with the same `datasource` that occupy the same position in at least one dashboard's `member_sheets` = inferred rename. A sheet on no dashboard is never inferred as renamed.
 4. **Dashboard matching:** by `name`. Compare `member_sheets` arrays (order-sensitive).
 5. **Datasource matching:** by `name`. A missing datasource in the current state = removal (high-signal).
+6. **Parameter and set matching (Mode B):** by `name` (sets within the same `datasource`). Report added, removed, and parameter `dataType` changes. Skip when either side lacks the `parameters`/`sets` key.
 
 ***
 

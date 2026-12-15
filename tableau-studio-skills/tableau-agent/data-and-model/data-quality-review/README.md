@@ -27,8 +27,10 @@ Proactively offers a quick metadata teaser when a new datasource is connected. D
 
 ## When NOT to use it
 
-- Not for performance tuning
-- Not for data modeling or relationship design
+- Not for performance tuning (use `extract-optimizer` or `workbook-optimizer`)
+- Not for data modeling or relationship design (use `join-and-relationship-advisor`)
+- Not for explaining what fields mean or building a data dictionary (use `data-scribe`)
+- Not for calc quality or hygiene audits (use `calc-hygiene-scan`)
 - Not for ETL pipeline debugging
 - Not for site governance, certification workflows, or Tableau Server/Cloud published-datasource scans (Desktop live connections only)
 - Not for row-level security configuration
@@ -54,7 +56,7 @@ Proactively offers a quick metadata teaser when a new datasource is connected. D
 ## What you'll need
 
 - Tableau Studio with the datasource actively connected (Desktop live connections only, no published-datasource scans)
-- The MCP tools Data Quality Review uses: `list-available-fields`, `get-datasources`, `resolve-field`, `get-summary-data`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `get-sheets`, `author-calc`
+- The MCP tools Data Quality Review uses: `list-available-fields`, `get-datasources`, `resolve-field`, `get-summary-data`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `bind-template`, `apply-worksheet`, `get-xml`, `get-sheets`, `author-calc`, `delete-sheet` (scratch-sheet cleanup, after you say yes)
 - For row-level scans, a sample size preference (default 1,000). Adjustable up to full population.
 - For very large datasources (>1M rows or slow live connections), Data Quality Review flags the size before sampling at the default cap and offers alternatives (date filter, extract review) for full coverage.
 

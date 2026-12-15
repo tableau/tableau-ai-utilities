@@ -1,6 +1,6 @@
 # Handoff Schema — `calc_optimize_handoff/1` (Locked)
 
-Every successful `calc-optimizer` invocation emits this schema, including "already optimal" verdicts. Downstream calc-family peers consume it. Schema is versioned; unknown versions refused by downstream.
+Every successful `calc-optimizer` invocation builds this schema, including "already optimal" verdicts. It is shown to the user only when they chain to another calc skill or ask for it (SKILL.md HC#7). Downstream calc-family peers consume it. Schema is versioned; unknown versions refused by downstream.
 
 ## Full Schema
 
@@ -13,8 +13,8 @@ optimized_calc_name: {name}
 optimized_formula: {formula_text}
 optimization_tier_movement:
   from: {1 | 2 | 3 | 4 | 5}
-  to: {1 | 2 | 3 | 4 | 5 | none}
-  # "none" only when from == to (already optimal)
+  to: {1 | 2 | 3 | 4 | 5}
+  # equals from when already_optimal: true
 calc_type: {row_level | aggregate | lod_fixed | lod_include | lod_exclude | table_calc}
 return_type: {number | string | date | datetime | boolean | spatial}
 references:

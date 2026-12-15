@@ -2,6 +2,8 @@
 
 Five locked audience profiles for stakeholder-translator. The skill maps any author-declared audience to one of these before generating output.
 
+**Follow-up question rule.** Each profile lists exactly three follow-up patterns. The three questions in output section 4 use them in the listed order, one question per pattern (question 1 = first pattern, and so on).
+
 ## C-suite
 
 **Vocabulary.** Business outcomes. Revenue, cost, growth, risk, retention. No fields, no aggregations, no filter names.
@@ -108,7 +110,7 @@ Five locked audience profiles for stakeholder-translator. The skill maps any aut
 | Author's phrase | Mapped profile |
 |---|---|
 | "my CEO" | C-suite |
-| "my VP" | C-suite if business VP, Business sponsor if functional VP |
+| "my VP" | C-suite (default); Business sponsor only if the author says the VP is functional (e.g. "VP of Marketing Ops") |
 | "my director" | Business sponsor |
 | "my boss" | Business sponsor (default); Operational manager if the author's role is operational |
 | "my team" | Cross-functional peer |

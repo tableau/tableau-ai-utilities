@@ -35,7 +35,7 @@ Complete end-to-end examples showing the Viz Planner workflow from intake throug
 | State | Medium-cardinality (50) | Drill only (not on Page 1) |
 | Segment | Low-cardinality dim (3) | Optional color or filter |
 
-No schema gaps. All questions map to available fields.
+**Schema gap: no target field.** Superstore has no target, so Q1 (on track for target?) and Q3 (regions underperforming vs. target) can't be answered from the data alone. Flag it and offer the Phase 2 options: a target parameter, target data added to the source, or reframe the question as vs. last year. The spec below assumes the user chose a `[Target Sales]` parameter for Q1 and will add a region-target table (related on Region) for Q3. If they don't, Sheet 3 colors by YoY change instead.
 
 ### Phase 3: Chart Selection
 
@@ -65,10 +65,10 @@ PAGES: Single page (drill via tooltip + action)
 1. BUSINESS QUESTIONS -> CHART MAPPING
 
   Q1: "Are we on track for our sales target?" [P1]
-  -> Chart: KPI BAN | Fields: SUM(Sales) YTD vs. Target | Position: KPI zone
+  -> Chart: KPI BAN | Fields: SUM(Sales) YTD vs. [Target Sales] parameter | Position: KPI zone
 
   Q2: "How is sales trending vs. last year?" [P1]
-  -> Chart: Line (dual series) | Fields: Month(Order Date) x, SUM(Sales) y, Year color | Position: Primary viz
+  -> Chart: Line (dual series) | Fields: discrete MONTH(Order Date) x, SUM(Sales) y, YEAR(Order Date) color | Position: Primary viz
 
   Q3: "Which regions are underperforming?" [P2]
   -> Chart: Horizontal bar (sorted) | Fields: Region rows, SUM(Sales) cols, vs-target color | Position: Secondary top
@@ -111,21 +111,23 @@ PAGES: Single page (drill via tooltip + action)
 
   Sheet 1: "Sales YTD KPI"
   MARK TYPE: Text (BAN)
-  BUILD PATH: manual (kpi-highlight-box pattern)
+  BUILD PATH: manual (KPI Tile (Status) pattern in build_patterns.md; not the kpi-highlight-box pattern, which is value-only)
   COLUMNS: (none)
   ROWS: (none)
-  TEXT: SUM([Sales YTD]) | $#.#M
-  COLOR: [KPI Status] | Semantic (green/red)
+  TEXT: SUM([Sales YTD]) | $#.#M, plus [KPI Status] as a text label
+  COLOR: [KPI Status] | Default Status Palette (On Track #4E79A7 blue, Off Track #F28E2B orange) + arrow/shape + text
   CALCULATED FIELDS:
     [Sales YTD]: IF YEAR([Order Date])=YEAR(TODAY()) AND [Order Date]<=TODAY() THEN [Sales] END
-    [KPI Status]: IF SUM([Sales YTD])>=[Target] THEN "On Track" ELSE "Off Track" END
+    [KPI Status]: IF SUM([Sales YTD])>=[Target Sales] THEN "On Track" ELSE "Off Track" END
+  PARAMETER: [Target Sales] (see Implementation Notes; schema gap, user-supplied value)
 
   Sheet 2: "Monthly Sales Trend"
   MARK TYPE: Line
   BUILD PATH: bind-template
-  COLUMNS: MONTH([Order Date]) | Continuous
+  COLUMNS: MONTH([Order Date]) | Discrete (month part, so the two years overlay on one Jan-Dec axis)
   ROWS: SUM([Sales])
   COLOR: YEAR([Order Date]) | Categorical (2 values: solid/dashed)
+  FILTERS: YEAR([Order Date]) | current and prior year only
   FORMATTING: Current year solid #4E79A7, prior year dashed #9C9C9C
 
   Sheet 3: "Region Performance"
@@ -134,10 +136,11 @@ PAGES: Single page (drill via tooltip + action)
   COLUMNS: SUM([Sales])
   ROWS: [Region]
   SORT: SUM([Sales]) | Descending
-  COLOR: [vs Target %] | Diverging (red-gray-green)
+  COLOR: [vs Target %] | Diverging (orange-gray-blue: #F28E2B ← #F0F0F0 → #4E79A7, centered at 0)
   LABEL: SUM([Sales]) | $#K
   CALCULATED FIELDS:
-    [vs Target %]: (SUM([Sales]) - [Region Target]) / [Region Target]
+    [vs Target %]: (SUM([Sales]) - SUM([Region Target])) / SUM([Region Target])
+    ([Region Target] comes from the region-target table the user adds; schema gap above. Without it, color by YoY change instead.)
 
   Sheet 4: "Category Revenue"
   MARK TYPE: Square (treemap)
@@ -166,8 +169,8 @@ PAGES: Single page (drill via tooltip + action)
 
   Primary (current year trend): #4E79A7
   Prior year (dashed): #9C9C9C
-  Above target: #59A14F
-  Below target: #E15759
+  Above target / On Track: #4E79A7 (blue) + shape + text
+  Below target / Off Track: #F28E2B (orange) + shape + text
   Categories: [#4E79A7, #F28E2B, #59A14F]
   Background: #FFFFFF
   KPI card background: #F8F9FA
@@ -295,7 +298,7 @@ Ported from the retired Dashboard Assembler skill. These show what to hand the u
 **Instructions to give:**
 1. Call `get-sheets` (read-only) to confirm all 4 sheets exist.
 2. Tell the user: "Click New Dashboard, then drag each of these sheets onto the canvas in this order: KPI Sales, KPI Profit, Monthly Trend, Region Bar. Then set the dashboard to Fixed size, 1400x900, via the Size dropdown in the Dashboard pane — this alone noticeably improves how the default tiled layout looks."
-3. Report: "Here are the instructions for a 4-sheet dashboard — KPIs first, then the trend chart, then the region bar. Let me know once you've built it and I'll confirm it landed correctly with `get-sheets`."
+3. Report: "Here are the instructions for a 4-sheet dashboard — KPIs first, then the trend chart, then the region bar. Let me know once you've built it and I'll confirm it landed correctly."
 
 ### Example B: Full Manual Assembly Instructions (7 sheets, KPI row, 60/40 split, filters, actions)
 

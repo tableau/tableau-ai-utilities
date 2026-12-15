@@ -64,17 +64,17 @@ notes: {optional_free_text}
 
 ## What NOT to Render
 
-- Tool names (e.g., `bind-template`, `get-datasources`). This skill uses no tools; the output stays user-facing.
+- Tool names (e.g., `bind-template`, `get-datasources`). This skill uses only read-only checks, and the output stays user-facing.
 - Internal reference-file names or paths.
 - Grader IDs, validation-gate IDs, or hard-constraint IDs.
 - Any language that hedges the recommendation ("this might work," "you could try"). The catalog and rubric are locked; recommendations are definitive within their scope.
 
 ## Refuse to Deliver on Validation Gate Failure
 
-If Phase 4.5 fails V1, V2, or V3, do NOT render this template. Instead:
+If Phase 5.5 fails V1, V2, or V3, do NOT render this template. Instead:
 
 - **V1 fail (connector not in catalog):** Render only the ODBC generic fallback plus a one-line explanation.
 - **V2 fail (auth not in rubric):** Render the "no matching auth pattern" refusal from `auth_patterns.md`.
-- **V3 fail (UI path uncertain):** Render "current Desktop menu paths uncertain; defer to Desktop's built-in help" and refuse the UI walkthrough.
+- **V3 fail (a menu path or control not listed in this template, the catalog or the SKILL.md Error Handling rows):** Remove that step. If the walkthrough can't be completed with listed paths only, render "current Desktop menu paths uncertain; defer to Desktop's built-in help" and refuse the UI walkthrough.
 
 The Validation Gate is a hard block, not a soft warning.

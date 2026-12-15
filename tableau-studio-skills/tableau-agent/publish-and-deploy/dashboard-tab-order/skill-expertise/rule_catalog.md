@@ -3,7 +3,7 @@ Locked reference file for dashboard-tab-order's 8-rule tab-order catalog. Cited 
 
 ## Rule Precedence
 
-**Severity tiering.** Warning-tier rules take precedence over Info-tier when multi-rule tagging fires. Order among Warning-tier: rule ID ascending (DT-ENTRY-01 before DT-DRILL-02). Order among Info-tier: rule ID ascending.
+**Severity tiering.** Warning-tier rules take precedence over Info-tier when multi-rule tagging fires. Order among Warning-tier: rule ID ascending by number (DT-ENTRY-01 before DT-DRILL-02). Order among Info-tier: rule ID ascending by number.
 
 **Multi-rule tagging.** A workbook can trigger multiple rules simultaneously. Skill emits all triggered rule IDs in `rules_triggered[]`; severity tier set by highest match.
 
@@ -20,9 +20,9 @@ Locked reference file for dashboard-tab-order's 8-rule tab-order catalog. Cited 
 **Evidence pattern:** `declared_entry_point: "Executive Overview"; leftmost_tab: "Detail Report"; entry_point_position: 3; leftmost_position: 1`.
 
 **Edge cases:**
-- User declines to declare entry-point at Phase 0. Rule marked `n/a: flow_metadata_declined`; skill proceeds with the other 5 rules that don't require flow metadata.
+- User declines to declare entry-point at Phase 0. Rule marked `n/a: flow_metadata_declined`; skill proceeds with the 4 rules that don't require flow metadata (SKILL.md HC#6).
 - Workbook has fewer than 2 dashboards. Rule not applicable; skill exits cleanly per HC#7.
-- Declared entry-point tab does not exist in the workbook (typo). Skill re-prompts user rather than firing the rule.
+- Declared entry-point tab does not exist in the workbook (typo). Skill re-prompts user once (SKILL.md Phase 0b) rather than firing the rule.
 
 **Worked example:**
 Workbook has 5 dashboards, tab order: Detail Report, Regional Sales, Executive Overview, Alerts, Archive. User declares Executive Overview as entry-point. Fires DT-ENTRY-01. Severity Warning. Desktop fix: "Drag 'Executive Overview' from position 3 to position 1 in the tab strip."
@@ -33,7 +33,7 @@ Workbook has 5 dashboards, tab order: Detail Report, Regional Sales, Executive O
 
 **Severity:** Warning
 **Signal source:** user-declared flow_metadata
-**Detection:** User declares parent-child drill-down relationships at Phase 0. Rule fires when a declared child tab is not adjacent to its parent tab in the strip.
+**Detection:** User declares parent-child drill-down relationships at Phase 0. Rule fires when a declared child tab is not adjacent to its parent tab in the strip. The expected order is the parent followed immediately by its children in the order the user declared them.
 
 **Evidence pattern:** `drill_group: {parent: "Executive Overview", children: ["Regional Detail", "Product Detail"]}; parent_position: 1; child_positions: [4, 5]; adjacent_expected_positions: [2, 3]`.
 
@@ -67,7 +67,7 @@ Workbook has 4 dashboards: Executive Overview, Alerts, Regional Detail, Product 
 
 ## DT-ORPHAN-04: Orphan Tabs
 
-**Severity:** Warning
+**Severity:** Warning (Info when only an entry point is declared)
 **Signal source:** user-declared flow_metadata + workbook XML
 **Detection:** Dashboard tab exists in the strip but is not referenced in any Phase 0 flow declaration (entry-point, drill-down parent or child, exception-flow).
 
@@ -76,7 +76,7 @@ Workbook has 4 dashboards: Executive Overview, Alerts, Regional Detail, Product 
 **Edge cases:**
 - Flow-metadata declined entirely. Rule marked `n/a: flow_metadata_declined` because there's no flow to compare against.
 - Orphan tab is intentional (e.g., admin-only dashboard the user wants to keep but not include in the flow). User can declare it as exception-flow to remove the flag.
-- Workbook has only entry-point declared, no drill-down or exception-flow. Every other tab flags as orphan; skill emits the full list.
+- Workbook has only entry-point declared, no drill-down or exception-flow. Every other tab is unreferenced by design, so the rule fires once at Info with the full list (not one Warning per tab), and the fix suggests declaring drill-down groups.
 
 **Worked example:**
 Workbook has 5 dashboards. User declares Executive Overview as entry-point, Regional Detail + Product Detail as drill-down children, Alerts as exception-flow. Archive is not mentioned. Fires DT-ORPHAN-04 for Archive. Severity Warning. Desktop fix: "Add 'Archive' to a flow declaration (drill-down child of a parent tab, or exception-flow), or intentionally position it at the end of the tab strip if it's admin-only."
@@ -97,7 +97,7 @@ Workbook has 5 dashboards. User declares Executive Overview as entry-point, Regi
 - snake_case: "executive_overview"
 - kebab-case: "executive-overview"
 
-**Detection triggers** when the tab strip contains 2 or more casing patterns, or 2 or more separator styles (spaces vs. hyphens vs. underscores).
+**Detection triggers** when the tab strip contains 2 or more casing patterns, or 2 or more separator styles (spaces vs. hyphens vs. underscores). Fixes rename toward the target convention the user chose in Phase 0, or else toward the pattern most tabs already use (tie: Title Case).
 
 **Evidence pattern:** `casing_patterns_detected: ["Title Case", "lowercase"]; tabs_with_pattern_a: ["Executive Overview", "Regional Detail"]; tabs_with_pattern_b: ["archive", "alerts"]`.
 
@@ -117,7 +117,7 @@ Workbook has 4 dashboards: Executive Overview, Regional Detail, archive, alerts.
 **Signal source:** workbook XML
 **Detection:** Workbook has more than 10 dashboard tabs.
 
-**Threshold defense:** 10-tab threshold is grounded in cognitive-load research. Miller's 7±2 (short-term memory capacity for information chunks) extends to about 10 for pre-loaded visual navigation elements where the reader doesn't need to remember them, only recognize them. Beyond 10 tabs, navigation performance degrades sharply for stakeholders unfamiliar with the workbook: user studies show ~40% longer time-to-target on tab strips of 12+ items compared to 7-10 items, and error rates (clicking the wrong tab first) rise from ~8% at 7 items to ~22% at 12+ items. 10 tabs is the empirically-grounded floor for structured navigation; anything beyond is flagged as a candidate for reorganization (grouping via drill-down parents, hiding admin-only tabs, or splitting into multiple workbooks).
+**Threshold defense:** The default 10-tab threshold is a heuristic, not a measured cutoff. Miller's 7±2 (short-term memory capacity for information chunks) is stretched to about 10 for navigation elements the reader only needs to recognize, not remember. Past that, a strip is harder to scan for stakeholders unfamiliar with the workbook, so anything beyond is flagged as a candidate for reorganization (grouping via drill-down parents, hiding admin-only tabs, or splitting into multiple workbooks). The user can set a different threshold in Phase 0; the report records the value used.
 
 **Evidence pattern:** `dashboard_count: 14; threshold: 10; excess: 4`.
 
@@ -128,7 +128,7 @@ Workbook has 4 dashboards: Executive Overview, Regional Detail, archive, alerts.
 - Hidden tabs count toward the total? For DT-TABCOUNT-06, visible tabs only. Hidden tabs are surfaced separately in DT-HIDDEN-07.
 
 **Worked example:**
-Workbook has 14 visible dashboards. Fires DT-TABCOUNT-06. Severity Warning. Desktop fix: "Consider grouping related tabs into drill-down flows (e.g., a parent 'Regional' tab with 4 regional-detail children accessed via jump actions), hiding admin-only tabs, or splitting into multiple workbooks. Current tab count exceeds the recognized cognitive-load threshold of 10."
+Workbook has 14 visible dashboards. Fires DT-TABCOUNT-06. Severity Warning. Desktop fix: "Consider grouping related tabs into drill-down flows (e.g., a parent 'Regional' tab with 4 regional-detail children accessed via jump actions), hiding admin-only tabs, or splitting into multiple workbooks. Current tab count exceeds the 10-tab threshold."
 
 ***
 
@@ -150,23 +150,23 @@ Workbook has 3 visible dashboards and 2 hidden dashboards (Draft Metrics, Deprec
 
 ***
 
-## DT-DEVICE-08: Device-Layout Inheritance
+## DT-DEVICE-08: Device-Layout Consistency
 
-**Severity:** Warning
-**Signal source:** workbook XML (device-layout section)
-**Detection:** Phone or tablet device-layout XML declares an explicit tab order that differs from the desktop tab strip. **Excludes auto-generated device layouts** (`<devicelayout auto-generated='true'>`) — Tableau creates these by default on every dashboard, so they don't reflect a deliberate authoring choice and must not be evaluated. Only device layouts a human has actually edited (no `auto-generated='true'` flag, or the flag is absent) are in scope.
+**Severity:** Info
+**Signal source:** workbook XML (device-layout section of each dashboard)
+**Background:** Device layouts (Phone, Tablet) arrange zones inside one dashboard. They have no tab order of their own; the tab strip order is the same on every device. The earlier "device-layout tab order differs from desktop" definition rested on a property that does not exist and is retired.
+**Detection:** Among the visible dashboards, at least one has an authored Phone layout and at least one has none (same test separately for Tablet). Phone viewers moving through the tabs then get a tailored layout on some tabs and the default on others. **Excludes auto-generated device layouts** (`<devicelayout auto-generated='true'>`) — Tableau creates these by default on every dashboard, so they don't reflect a deliberate authoring choice and count as "none". Only device layouts a human has actually edited (no `auto-generated='true'` flag, or the flag is absent) count as authored.
 
-**Evidence pattern:** `desktop_tab_order: ["Overview", "Regional", "Alerts"]; phone_tab_order: ["Alerts", "Overview", "Regional"]; mismatch: true; mismatched_positions: [{tab: "Alerts", desktop_pos: 3, phone_pos: 1}]`.
+**Evidence pattern:** `authored_phone: ["Overview", "Alerts"]; no_authored_phone: ["Regional Detail"]; mixed: true`.
 
 **Edge cases:**
-- No device-layout XML declared (workbook uses default responsive behavior). Rule clears; not fired.
-- Device-layout XML present but `auto-generated='true'`. Treated the same as "not declared" — rule clears; not fired. This is the common case for most dashboards and must not be flagged.
-- Device-layout XML unreadable `get-xml` (`kind: dashboard`) reliability gap, on a non-auto-generated layout. Emit `"unable to determine"` sentinel per HC#5.
-- Device-layout explicitly matches desktop (same tab order). Rule clears; not fired.
-- Device-layout intentionally reorders (e.g., putting Alerts first on phone for critical-notification workflow), and is not auto-generated. User can dismiss; Warning-tier reflects that the mismatch is worth surfacing but may be intentional.
+- No dashboard has an authored device layout (all default or auto-generated). Rule clears; not fired. This is the common case and must not be flagged.
+- Every visible dashboard has an authored Phone layout. Rule clears for Phone.
+- Device-layout XML unreadable (`get-xml` (`kind: dashboard`) failure) on some dashboards. Evaluate the rest; emit `"unable to determine"` per HC#5 for the unread ones, and do not fire on them.
+- The mix is intentional (e.g., only the entry point is built for phones). User can dismiss; Info-tier reflects that.
 
 **Worked example:**
-Desktop tab order: [Overview, Regional Detail, Alerts]. Phone device-layout declares [Alerts, Overview, Regional Detail]. Fires DT-DEVICE-08. Severity Warning. Desktop fix: "Reconcile phone device-layout tab order with desktop tab order via Dashboard menu → Device Preview → Phone → adjust layout, or dismiss if the phone reorder is intentional (e.g., critical-alerts-first workflow)."
+Overview and Alerts have authored Phone layouts; Regional Detail has only the auto-generated one. Fires DT-DEVICE-08. Severity Info. Desktop fix: "Open Regional Detail, click Device Preview in the Dashboard pane, choose Phone, and add a Phone layout, or dismiss if only some tabs are meant for phones." `reorder_action: null` (not positional).
 
 ***
 
@@ -174,8 +174,8 @@ Desktop tab order: [Overview, Regional Detail, Alerts]. Phone device-layout decl
 
 - **Fabricating entry-points via name-pattern matching** — HC#6 requires user declaration. Reference file's DT-ENTRY-01 detection criteria explicitly cite user-declared flow_metadata as the signal source.
 - **Silent DT-DRILL-02 assumptions** — HC#5 sentinel discipline blocks fabricating parent-child relationships when flow-metadata is declined.
-- **DT-TABCOUNT-06 threshold ambiguity** — 10-tab threshold defended via Miller's 7±2 and cognitive-load research; user cannot argue "but 12 tabs is fine" without acknowledging the empirical evidence.
+- **DT-TABCOUNT-06 threshold ambiguity** — the default 10-tab threshold is a stated heuristic (Miller's 7±2); a user who prefers another limit sets it in Phase 0 and the report records it.
 - **DT-HIDDEN-07 false positive on referenced hidden tabs** — Cross-check routing to `interaction-validator` for hidden tabs referenced by jump/filter actions.
-- **DT-DEVICE-08 fabrication on unreadable device-layout XML** — Sentinel discipline per HC#5 prevents assuming device-layout matches desktop when the XML can't be verified.
+- **DT-DEVICE-08 fabrication on unreadable device-layout XML** — Sentinel discipline per HC#5 prevents assuming a dashboard has (or lacks) an authored device layout when the XML can't be verified.
 - **Rule ambiguity on multi-signal cases** — precedence tie-breaks are locked (severity tier → rule ID ascending).
 - **Casing pattern misdetection on non-Latin scripts** — DT-NAMING-05 emits `"unable to determine"` for non-Latin tab names rather than fabricating a casing verdict.

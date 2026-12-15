@@ -90,9 +90,9 @@ Identical to calc-writer/debugger for the 8 core rules; the equivalence check is
 
 **Check:** optimized formula returns the same values as the original for every group the original produces. Verified via:
 
-1. Author both `[original name]` and `[original name] Fast` on a scratch worksheet.
+1. Place both `[original name]` and `[original name] Fast` on a scratch worksheet (build steps in SKILL.md Phase 6).
 2. Sample aggregated values by every dimension the original touches (e.g., if original references `[Region]`, group by Region).
-3. Compare row-by-row. Pass if all values match within Tableau's numeric precision. Fail if any group produces different values.
+3. Compare row-by-row. Pass if every row matches: numbers within |original - optimized| <= 0.000001 x max(1, |original|), strings, dates and booleans identical, NULL only with NULL. Fail if any group produces different values.
 
 **High-cardinality sampling cap:** if the grouping dimension(s) would produce more than ~500 distinct groups, sample the top 200 by row count plus a random 100 from the remainder (total ≤300) rather than pulling every group. Note the sampling method and `equivalence_sample_size` in the handoff so the user knows the check was sampled, not exhaustive. This keeps Phase 6 itself fast on the same high-cardinality data the optimizer is often called in to help with.
 

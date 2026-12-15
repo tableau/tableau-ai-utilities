@@ -24,7 +24,12 @@ Example: "Cusomer Revenue" in a dashboard title.
 
 ## High
 
-**Capitalization drift.** The same lowercase-normalized token appears in two or more capitalization variants across the workbook. Flag all variants except the most common one.
+**Capitalization drift.** The same lowercase-normalized token appears in two or more capitalization variants within the same context. Flag all variants except the most common one.
+
+Before flagging:
+- **Compare like for like only.** Titles with titles (worksheet and dashboard titles), body text with body text (captions, text objects, tooltips, annotations), labels with labels (aliases, calc names, parameter names and values). "Sales" in a title and "sales" in a tooltip sentence is not drift.
+- **Exempt sentence-initial words.** Skip the first word of a string and the first word after a sentence-ending `.`, `?` or `!`. "Sales grew 5%." and "Total sales" is not drift.
+- **Ties.** If two or more variants tie for most common, the baseline is the allow-list variant; if none is in the allow-list, the variant that appears first in inventory order (then document order within a sheet).
 
 Example: "Order ID" appears 8 times, "Order Id" appears 3 times, "order id" appears 1 time. Flag the two variants that are not "Order ID."
 
@@ -47,6 +52,8 @@ Example: "Order ID" appears 8 times, "Order Id" appears 3 times, "order id" appe
 **Singular/plural inconsistency.** "Order" and "Orders" both used as column headers or titles in the same workbook when referring to the same underlying field. Include exact locations of each variant.
 
 **Also Low:** repeated unknown tokens that appear 3+ times but did not trigger a dictionary suggestion (Levenshtein distance 3+). These are likely jargon the user should allow-list. Report but do not treat as an error.
+
+**Also Low:** dictionary misspellings in a calculated field name that is not shown in a visible title, header or axis (see "Locations that do NOT qualify" under Critical). If the misspelled calc name does appear in a visible title, header or axis without an alias, it is Critical at that visible location.
 
 Note: cross-term terminology consistency ("customer" vs "client", "sales" vs "revenue") is intentionally out of scope. That check produced too many false positives during design and undermined reproducibility. Users who need it should run a separate pass with a specific term-pair mapping file.
 

@@ -10,7 +10,7 @@ Plans a complete Tableau dashboard end-to-end. Given a datasource, business ques
 
 Bridges the gap between having data and knowing what to build. You describe the audience and the questions. Viz Planner picks the charts, lays out the zones, wires the filters and actions, chooses the colors, and decides which sheet goes where. Then it drives the build.
 
-It designs, delegates, and instructs. It does not build calcs, worksheets, or dashboards directly. That separation is deliberate. Assembly is delivered as instructions because Tableau Studio's tool surface has no reliable way to place a sheet into a container, set view Fit, or set canvas size — so a "build the dashboard for you" step would be lying about what it can verify.
+It designs, delegates, and instructs. It does not build calcs, worksheets, or dashboards directly. That separation is deliberate. Assembly is delivered as instructions because Tableau Studio's tool surface has no reliable way to place a sheet into a container or set view Fit — so a "build the dashboard for you" step would be lying about what it can verify. The one exception is the fixed canvas size, which Viz Planner can set for you and confirm by reading the dashboard back.
 
 ## When to use it
 
@@ -39,7 +39,7 @@ It designs, delegates, and instructs. It does not build calcs, worksheets, or da
 ## What you'll need
 
 - Tableau Studio with a datasource actively connected (Viz Planner reads its field inventory via `list-available-fields`)
-- The MCP tools Viz Planner uses directly: `list-available-fields`, `resolve-field`, `get-sheets`, `get-summary-data`
+- The MCP tools Viz Planner uses directly: `get-datasources`, `list-available-fields`, `resolve-field`, `get-sheets`, `get-summary-data`, `list-datasource-logical-tables` (multi-table datasources only), `get-xml` (read-only, plus the canvas-size edit with `apply-dashboard`), and `activate-sheet` + `capture-window-screenshot` (post-assembly check)
 - **For the build step**, the Calc Writer and Worksheet Builder skills must both be available in the session. If either is missing, Viz Planner stops at the spec and says so — it never falls back to calling build tools directly.
 
 ## Example walkthrough
@@ -98,11 +98,11 @@ Ready to build? A) Build everything, B) One sheet at a time,
 or C) Adjust the plan.
 ```
 
-If you accept option A, Viz Planner delegates each calculated field to Calc Writer, waits for the Validation Gate to pass, delegates each worksheet spec (P1 first) to Worksheet Builder, verifies each with `get-summary-data`, and then writes the exact drag-and-drop container instructions for the dashboard itself — including the fixed canvas size, container nesting, filter placement, and action wiring.
+If you accept option A, Viz Planner delegates each calculated field to Calc Writer, waits for the Validation Gate to pass, delegates each worksheet spec (P1 first) to Worksheet Builder, verifies each with `get-summary-data`, and then writes the exact drag-and-drop container instructions for the dashboard itself — including container nesting, filter placement, and action wiring. It offers to set the fixed canvas size itself once the dashboard exists, and gives it as a step if you'd rather.
 
 ## What you get back
 
-- **Two output modes:** Full Spec (comprehensive design doc with shelf recipes, wireframe, and implementation notes) or Quick Plan (chart list, layout sketch, key decisions only). Viz Planner asks which you prefer on first use and remembers your choice.
+- **Two output modes:** Full Spec (comprehensive design doc with shelf recipes, wireframe, and implementation notes) or Quick Plan (chart list, layout sketch, key decisions only). Full Spec is the default; say "quick plan" for the short version and Viz Planner remembers your choice. The defaults it assumed (audience, canvas size, palette) are listed at the top of every spec so you can change them in one reply.
 - **Audience-calibrated design.** Chart count, filter count, chart complexity, and interaction model all locked to the audience profile (Executive, Manager, Analyst, Operations, External).
 - **Priority tiering (P1-P4).** Every question is triaged so P3/P4 never crowds P1/P2 on Page 1.
 - **Complete color system** with hex codes, WCAG AA contrast verified. Semantic status uses triple-encoding (shape + color + text), not red/yellow/green by default.
@@ -112,7 +112,7 @@ If you accept option A, Viz Planner delegates each calculated field to Calc Writ
 
 ## Limitations
 
-- **Read-only for assembly.** Tableau Studio's tool surface has no reliable way to place a sheet into a specific container, set a sheet's view Fit, or set the dashboard canvas size. Viz Planner produces instructions for these steps and asks you to confirm once done. It cannot verify visual layout, filter scope, or action wiring from tools alone.
+- **Read-only for assembly, except canvas size.** Tableau Studio's tool surface has no reliable way to place a sheet into a specific container or set a sheet's view Fit. Viz Planner can set the dashboard canvas size (with your yes, confirmed by a read-back) and produces instructions for the other steps and asks you to confirm once done. After you build, it compares one screenshot of the Desktop window with the wireframe; a screenshot shows only what is on screen, so it still asks you to confirm filter scope and action wiring.
 - **Never builds calcs or worksheets directly.** Even if Worksheet Builder fails or is unavailable, Viz Planner will not fall back to `bind-template`, `author-calc`, or any build tool. If Worksheet Builder is missing from the session, it stops at the spec.
 - **One datasource per plan.** If your questions span multiple datasources, Viz Planner designs against one primary and notes where blending or relationships are needed.
 - **Chart count capped by audience.** An Executive dashboard maxes at 4-6 charts, no exceptions. If you have more questions than that, the extras go to Page 2, tooltips, or drill actions.
@@ -123,7 +123,7 @@ If you accept option A, Viz Planner delegates each calculated field to Calc Writ
 
 - **"It's asking me a bunch of questions before it starts."** Phase 1 needs three things: data schema, business questions, and audience. If any are missing, Viz Planner asks in one consolidated message. Answer the three and it proceeds.
 - **"It gave me instructions instead of building the dashboard."** Working as designed. Desktop's tools can't place sheets in containers reliably, so assembly is always step-by-step instructions you follow in Desktop. For 2-4 simple charts it skips the full planning questions.
-- **"It won't build the dashboard for me."** Correct behavior. Assembly is instructions-only because the tool surface can't verify layout, fit, or canvas size (see Limitations). Follow the instructions in Desktop and Viz Planner will verify with read-only tools when you confirm.
+- **"It won't build the dashboard for me."** Correct behavior. Assembly is instructions-only, apart from the canvas size, because the tool surface can't verify layout or fit (see Limitations). Follow the instructions in Desktop and Viz Planner will verify with read-only tools when you confirm.
 - **"A calc failed during the build."** Viz Planner diagnoses the syntax issue via Calc Writer and asks how you want to proceed. It does not silently continue past a calc failure because dependent worksheets would break.
 - **"Worksheet Builder reports every build failing with the same error list."** Could be genuine workbook corruption OR a static/cached error list from a validator bug (confirmed case, 2026-08-05). Viz Planner runs a cross-datasource test before concluding corruption. Ask it to check both cases if you see this pattern.
 - **"The assembly instructions didn't produce what I expected."** Tell Viz Planner what you actually see in Desktop and it will revise the instructions. It will not guess at what went wrong.

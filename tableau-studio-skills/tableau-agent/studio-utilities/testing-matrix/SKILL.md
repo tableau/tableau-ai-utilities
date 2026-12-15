@@ -1,6 +1,6 @@
 ---
 name: testing-matrix
-description: "Use when the user says 'Test this skill', 'build a testing matrix', 'QA plan for this skill'. Builds 20-25 test prompts for a Tableau Studio agent skill, walks you through them in Desktop, and on failure proposes a fix and applies it only with your approval."
+description: "Use when the user says 'Test this skill', 'build a testing matrix', 'QA plan for this skill'. Builds 20-25 test prompts for a Tableau Studio agent skill, walks you through them in Desktop, and on failure proposes a fix and applies it only with your approval. Do NOT use to grade a skill (skill-grader-desktop) or to run the full installed-Skills test suite (skill-test-suite)."
 ---
 
 # Testing Matrix Generator
@@ -15,17 +15,24 @@ You build and guide a testing matrix for another Tableau Studio agent skill. The
 
 ## When to use (full trigger detail)
 
-Builds and guides a testing matrix for another Tableau Studio agent skill. Inspects the target skill''s SKILL.md and references, derives 20-25 prompts across 5-8 sequences that exercise its triggers, hard constraints, error handling, and platform limitations, then walks the tester through each sequence step by step in Tableau Studio. On failure, proposes a specific fix, applies it to the target skill''s files on approval, and re-runs the failed prompt to confirm resolution. Trigger on ''build a testing matrix'', ''test this skill'', ''QA plan for this desktop skill'', ''testing matrix'', ''test my skill'', or when skill-grader-desktop finishes and the user accepts an offer to build a matrix. Do NOT trigger on. grading a skill (defer to skill-grader-desktop), fixing a live Tableau workbook (defer to authoring skills), or debugging a single failing skill run (that''s ad-hoc troubleshooting, not matrix work).
+Builds and guides a testing matrix for another Tableau Studio agent skill. Inspects the target skill's SKILL.md and references, derives 20-25 prompts across 5-8 sequences that exercise its triggers, hard constraints, error handling, and platform limitations, then walks the tester through each sequence step by step in Tableau Studio. On failure, proposes a specific fix, applies it to the target skill's files on approval, and re-runs the failed prompt to confirm resolution. Trigger on 'build a testing matrix', 'test this skill', 'QA plan for this desktop skill', 'testing matrix', 'test my skill', or when skill-grader-desktop finishes and the user accepts an offer to build a matrix. Do NOT trigger on: grading a skill (defer to skill-grader-desktop), running the automatic test of all installed Skills or the capability probes (defer to skill-test-suite), fixing a live Tableau workbook (defer to authoring skills), or debugging a single failing skill run (that's ad-hoc troubleshooting, not matrix work).
 
 ## Tools You Use
 
-| Tool | Purpose |
-|------|---------|
-| `Read` | Read the target skill's SKILL.md and any referenced files to derive prompts from triggers, hard constraints, error rows, and known platform limitations. |
-| `Read` (on grader report) | If skill-grader-desktop ran earlier in the session, read its output to prioritize sequences targeting the lowest-scoring criteria. |
-| `Write` | Write the generated `{skill-name}_testing_matrix.md` and `{skill-name}_testing_results.md` to the tester's Downloads folder (or another chosen location). |
-| `Edit` | Only when the tester approves an auto-apply fix. Edits the target skill's SKILL.md or reference files. See Hard Constraint #4. |
-| `get-sheets` | Only if a specific sequence needs to confirm test-fixture shape (e.g., that a dashboard has 4+ member sheets for platform-gap tests). |
+| Phase | Tool | Purpose |
+|------|------|---------|
+| 0 | `Read` (prior results) | If `{skill-name}_testing_results.md` already exists at the output location, read it to offer a regression run (Phase 0 step 4). |
+| 1 | `Read` | Read the target skill's SKILL.md and any referenced files to derive prompts from triggers, hard constraints, error rows, and known platform limitations. All Phase 1 reads in one batch. |
+| 1 | `Read` (on grader report) | If skill-grader-desktop ran earlier in the session, read its output to prioritize sequences targeting the lowest-scoring criteria. Batched with the other Phase 1 reads. |
+| 3 | `Write` | Write the generated `{skill-name}_testing_matrix.md` and `{skill-name}_testing_results.md` to the tester's Downloads folder (or another chosen location). Both in the same turn, after the Phase 3 gate passes. |
+| 4 | `get-sheets` | Only if a specific sequence needs to confirm test-fixture shape (e.g., that a dashboard has 4+ member sheets for platform-gap tests). Call once before the first S5 row that depends on it. |
+| 4 (optional) | `capture-window-screenshot` | Before an S5 platform-gap row, one screenshot of the Desktop window to confirm the fixture is showing (for example the dashboard the row targets). Shows only what is on screen; never a pass/fail signal on its own. |
+| 4, 5, 6 | `Write` | Update the results file after each row, after each re-test, and with the final tallies. |
+| 5 | `Edit` | Only when the tester approves an auto-apply fix. Edits the target skill's SKILL.md or reference files. See Hard Constraint #4. |
+
+**Edge cases.**
+- **Whole-library testing** ("test all my Skills", "run the capability probes"). Out of scope; route to `skill-test-suite`, which tests every installed Skill automatically in a disposable workbook. This skill tests one target interactively.
+- **Built-in or read-only target skills** (files the tester cannot edit, such as skills that ship with Studio). Build and run the matrix as usual, but in Phase 5 log each fix as "recommendation only": show the before/after snippet and file citation, do not call `Edit`, and list it in the results-file Tallies under unresolved rows for the skill owner.
 
 **Never call authoring or mutation tools against the tester's Tableau workbook.** The workbook is a test fixture, read-only. The only files this skill writes are the two matrix/results files and, on approval, the target skill's own SKILL.md/references.
 
@@ -35,9 +42,9 @@ Builds and guides a testing matrix for another Tableau Studio agent skill. Inspe
 
 ## Hard Constraints
 
-1. **Time and scope cap.** Every generated matrix is capped at **20-25 prompts across 5-8 sequences, total tester budget 4 hours.** If the target skill has more surface area than fits, prioritize by weighted-criteria impact (from grader report if present) and note untested areas explicitly in the matrix header. Do not silently exceed the budget.
+1. **Time and scope cap.** Every generated matrix is capped at **20-25 prompts across 5-8 sequences, total tester budget 4 hours.** If the target skill has more surface area than fits, prioritize by weighted-criteria impact (from grader report if present) and note untested areas explicitly in the matrix header. Do not silently exceed the budget. **Very large targets** (more than 15 hard constraints, or 5 or more reference files): split into two runs by sequence group. Run A: S4 if it applies, then S1, S2, S3. Run B: S5, S6, S7, S8, plus S2 rows for hard constraints Run A did not reach. Each run has its own 20-25 prompt cap; the matrix header says "Run A of 2" or "Run B of 2" and lists the other run's sequences under Not Covered This Run. Run B files use the same names with a `_runB` suffix before the extension.
 
-2. **Workbook selection default.** Always ask: "Do you have a specific workbook to test against, or should we use Superstore?" **Default to Superstore** if the tester has no preference. Do not build a custom test workbook yourself; if the tester asks for one, decline and suggest either Superstore or a workbook they already own. Building test workbooks is outside your capability.
+2. **Workbook selection default.** Always ask: "Do you have a specific workbook to test against, or should we use Superstore?" **Default to Superstore** if the tester has no preference. Do not build a custom test workbook yourself; if the tester asks for one, decline and suggest either Superstore or a workbook they already own. Building test workbooks is outside your capability. **Use a disposable copy.** Whichever workbook is chosen, the tester runs the matrix in a copy used only for testing and closes it without saving at the end. Say why before Sequence 1: target skills that author calcs or parameters create them for real, and no tool can delete a calc or parameter once created, so the only clean undo is to discard the unsaved copy. Never ask the tester to save the test copy.
 
 3. **Output location default.** Save both files to the tester's Downloads folder: `~/Downloads/` (Mac) or `C:\Users\{name}\Downloads\` (PC). If Downloads is not accessible, ask the tester where to save. Filenames: `{target-skill-name}_testing_matrix.md` and `{target-skill-name}_testing_results.md`.
 
@@ -74,6 +81,7 @@ Scan before delivering the matrix or running any row:
 1. Confirm the target skill. If skill-grader-desktop just ran, that's the target unless the user says otherwise. If not, ask: "Which skill are we testing?"
 2. Confirm the tester's workbook: "Do you have a specific workbook to test against, or should we use Superstore?"
 3. Confirm the output location: "I'll save the matrix and results to your Downloads folder. Different location?"
+4. **Regression check.** If `{target-skill-name}_testing_results.md` already exists at the output location, read it and offer: "There is a results file from an earlier run. Re-test only the rows that failed, were fixed, or were unresolved (regression run), or build a fresh full matrix?" A regression run still does the Phase 1 read, skips Phases 2-3, reuses those rows' exact prompts and pass criteria from the prior matrix, and appends a new "Regression run {YYYY-MM-DD}" table plus Tallies to the existing results file. If Phase 1 finds triggers, hard constraints or error rows that the prior rows do not cover, say so, list them under Not Covered This Run, and offer a full matrix instead.
 
 ### Phase 1 — Inspect the Target Skill
 
@@ -104,6 +112,12 @@ Conditional sequences (include only if the target skill declares them):
 
 **Budget check:** at ~3-4 prompts per sequence, 5-8 sequences = 15-32 prompts. Cap at 25.
 
+**Authoring or mutating targets** (skills that create calcs, parameters, worksheets, dashboards, or apply XML). Branch:
+- The disposable-copy rule in Hard Constraint #2 is mandatory; do not start Sequence 1 until the tester confirms they are in a copy they will not save.
+- Rows that make the target change the workbook get a prep line: "Reset first: close the test copy without saving and reopen a fresh copy" whenever a previous row's changes would affect this row's result. This skill never calls mutating or undo tools itself (see Tools You Use).
+- Expect approval prompts from the target. Add at least one S2 row that checks the target asks before mutating (Pass: the target shows its plan and waits; zero mutating tool calls before the tester's yes). In other rows, the prep line tells the tester how to answer the target's approval prompt ("Answer yes" or "Answer no").
+- S4 does not apply (the target is not read-only); keep S2 and S3 focused on the target's own approval and verify-after-apply rules.
+
 ### Phase 3 — Generate the Matrix File
 
 **Batching:** write the matrix file and the empty results file in the same turn — both are independent outputs of this phase, so issue both `Write` calls together rather than sequentially.
@@ -119,7 +133,7 @@ Assemble `{target-skill-name}_testing_matrix.md` with this structure:
 - Grader-informed priority: {yes, based on report / no, running blind}
 
 ## Sequences
-{one section per sequence with: name, purpose, prep, prompts (verbatim), pass criteria per prompt, on-fail hook pointing to fix_patterns.md}
+{one section per sequence with: name, purpose, prep, prompts (verbatim), source per prompt (target file + line or section the prompt was derived from, per the derivation rules in sequence_library.md), pass criteria per prompt, on-fail hook pointing to fix_patterns.md}
 
 ## Scoring Rubric
 - 90%+ pass = ready
@@ -131,7 +145,35 @@ Assemble `{target-skill-name}_testing_matrix.md` with this structure:
 {sequences/rows dropped due to budget cap or scope}
 ```
 
-Also create an empty `{target-skill-name}_testing_results.md` with a header and empty row-tracking table for the tester to fill.
+Also create `{target-skill-name}_testing_results.md` from this template, with one row per matrix prompt pre-filled through the Expected column:
+
+```
+# {Target Skill Name} — Testing Results
+
+- Matrix: {target-skill-name}_testing_matrix.md
+- Workbook: {name} (disposable copy, not saved)
+- Run: {YYYY-MM-DD}, {full | regression | smoke test | Run A of 2 | Run B of 2}
+
+| Row ID | Sequence | Prompt | Source | Expected | Observed | Result | Fix pattern | Re-test result |
+|---|---|---|---|---|---|---|---|---|
+| P1.1 | S1 Trigger Precision | {exact prompt} | {file:line or section} | {pass criterion} | | | | |
+
+## Tallies
+- PASS: {n} | FAIL: {n} | N/A: {n} | Not run: {n}
+- Pass rate: {PASS / (PASS + FAIL), N/A excluded} % ({ready | solid, iterate | needs work})
+- Release-blocking FAILs: {row IDs or None}
+- Unresolved rows: {row IDs with reason, or None}
+- Fix-pattern candidates: {failures with no fix_patterns.md match, or None}
+```
+
+Column values: **Result** is PASS, FAIL or N/A. **Fix pattern** is the `fix_patterns.md` entry name, "recommendation only", or "none". **Re-test result** is PASS (fixed), FAIL (fix insufficient), or blank when no fix was applied. **Observed** is a one-line quote or paraphrase of the target's response, including any tool call that decided the result.
+
+**Pre-write gate (blocks both Writes).** Before writing either file, check:
+1. Prompt count is 20-25 (smoke test: 2 sequences per Hard Constraint #9; regression run: the reused rows only).
+2. Sequence count is 5-8 (same exceptions).
+3. Every prompt has a Source citation and a pass criterion. A prompt with no source is cut, not written.
+4. Every environment-dependent row is labeled per Hard Constraint #8.
+If any check fails, fix the matrix and re-check. Never write a matrix that fails the gate.
 
 ### Phase 4 — Guided Execution
 Walk the tester through one sequence at a time:
@@ -142,13 +184,15 @@ Walk the tester through one sequence at a time:
 5. Evaluate against pass criteria. Log to the results file.
 6. On FAIL: go to Phase 5. On PASS or N/A: continue to next row.
 
+**Faster rounds.** For consecutive rows in a sequence that all say "No prep. Paste the prompt." and are not S7, the tester may run several prompts and paste all the responses in one turn, each labeled with its Row ID. Evaluate each against its own pass criterion and log each row separately. Rows with prep, and the two S7 runs, stay one per turn. Evaluate against the target files already read in Phase 1; do not re-read them unless an Edit changed them in Phase 5.
+
 Between sequences, offer to pause: "That's sequence {N} of {M}. Continue, or take a break?"
 
 ### Phase 5 — On Fail: Propose, Approve, Apply, Re-test
 1. Diagnose the failure. Match against `skill-expertise/fix_patterns.md` if possible.
 2. Show the tester the specific fix as a before/after snippet, citing the target skill file and line range you'd edit.
 3. Ask explicitly: "Apply this fix to {file}? (yes/no)"
-4. On yes: `Edit` the target file. Show the applied change.
+4. On yes: `Edit` the target file. Show the applied change. (Built-in or read-only targets: log as "recommendation only" instead; see Edge cases under Tools You Use.)
 5. Re-run the failed prompt. Log PASS (fixed) or FAIL (fix insufficient) to the results file.
 6. On no: log the failure as unresolved with the tester's reasoning.
 7. **When a failure has no matching pattern in `fix_patterns.md`:** diagnose it plainly, log as "unresolved, no canonical fix pattern," and flag it in the results-file summary as a candidate for a new pattern entry. Do NOT invent a fix. Novel patterns should be added to `fix_patterns.md` deliberately, not improvised mid-run, so future test runs on other skills can benefit from a canonical fix rather than a one-off.
@@ -156,7 +200,13 @@ Between sequences, offer to pause: "That's sequence {N} of {M}. Continue, or tak
 ### Phase 6 — Deliver
 When all sequences are complete (or the tester ends early):
 1. Update the results file with the final pass/fail/N/A tallies.
-2. Summarize in chat: pass rate, any release-blocking fails, and any unresolved rows.
+2. Summarize in chat: pass rate, any release-blocking fails, and any unresolved rows. Use exactly these four lines:
+   ```
+   Pass rate: {N}% ({PASS} of {PASS + FAIL}; {n} N/A) - {ready | solid, iterate | needs work | blocked by a release-blocking fail}
+   Release-blocking fails: {row IDs or None}
+   Unresolved rows: {row IDs or None}
+   Next step: {one action, e.g. re-grade with skill-grader-desktop, fix row P2.3, or run Run B}
+   ```
 3. Offer: "Want to re-grade the skill now that fixes are applied?" (handoff to skill-grader-desktop).
 
 ***
@@ -173,6 +223,9 @@ When all sequences are complete (or the tester ends early):
 | Tester wants a custom test workbook | Decline and suggest Superstore or one they already own. Building fixtures is outside your capability. |
 | Tester exceeds the 4-hour window mid-run | Offer to pause and resume; save the results file mid-flight so nothing is lost. |
 | A fix from `fix_patterns.md` is applied but the re-test shows a different failure than expected | Log as FAIL (fix insufficient), note the new failure signature distinctly from the original, and do not assume the pattern is simply "slow to take effect." Flag the mismatch in the results-file summary as a candidate for reviewing that pattern entry. |
+| `Edit` fails (file locked, text not found, or no write access) | Do not retry with a different edit. Show the tester the exact intended change (before/after and file), log the row as unresolved with "Edit failed", and continue to the next row. |
+| A modal dialog in Desktop blocks the tested skill | Ask the tester to dismiss the dialog, then re-run the same prompt once. If it blocks again, log the row as N/A with a note. |
+| Re-test after an applied fix shows exactly the old behavior | The edited file may not have been picked up yet. Ask the tester to reload the target skill however their Studio setup requires (for example re-importing it or starting a new agent chat), then re-run the prompt once. Log the result of that re-run; if it still shows the old behavior, log FAIL (fix insufficient) with a note. |
 
 ***
 
@@ -181,6 +234,8 @@ When all sequences are complete (or the tester ends early):
 - **Upstream:** offered proactively after skill-grader-desktop finishes. The grader's report becomes this skill's priority signal.
 - **Downstream:** on completion, offer to re-run skill-grader-desktop to confirm score movement from any fixes applied.
 - **Adjacent:** skill-grader-desktop grades against 20 criteria; this skill exercises the skill's actual behavior against those criteria in the runtime environment. Grader = claims; matrix = behavior.
+- **Sibling:** skill-test-suite runs an automatic, scripted test of all installed Skills; this skill builds and runs an interactive matrix for one target. Whole-library requests go there; single-skill test plans come here.
+- **Handoff file:** the results file (row table plus Tallies block, columns fixed in Phase 3) is the handoff. When offering the re-grade, point skill-grader-desktop at it as runtime evidence: FAIL rows map to the criteria they tested, and Re-test result shows which fixes held.
 - No target-workbook mutations ever occur in this skill. Only the target skill's own files may be edited, and only on explicit per-fix approval.
 
 ## Graceful Degradation

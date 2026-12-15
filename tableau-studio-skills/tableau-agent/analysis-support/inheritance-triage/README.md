@@ -6,7 +6,7 @@ A read-only advisory skill that orients an author who just opened an unfamiliar 
 
 ## What it does
 
-Reads a live workbook via Studio tools (`get-sheets` (`kind: dashboard` or `kind: worksheet`), `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet`) per sheet) and produces one of two outputs. **Orient mode** returns an 8-section summary capped at 500 words, meant to be read in 5 minutes. **Complexity-score mode** returns a per-worksheet ranking with C1-C6 breakdowns and a bucket count (Simple / Moderate / Complex).
+Reads a live workbook via Studio tools (`get-sheets` (`kind: dashboard` or `kind: worksheet`), `list-available-fields`, `get-sheets`, `get-workbook-extensions`, `get-xml` (`kind: worksheet`) and `get-summary-data` per sheet) and produces one of two outputs. **Orient mode** returns an 8-section summary capped at 500 words, meant to be read in 5 minutes. **Complexity-score mode** returns a per-worksheet ranking with C1-C6 breakdowns and a bucket count (Simple / Moderate / Complex).
 
 The complexity ranking is a prioritization aid, not a quality judgment. A score-10 sheet is often the right design for its question; the score only tells the inheriting author "this one will take longer to read than the simple sheets."
 
@@ -27,6 +27,7 @@ Pairs with data-scribe (full metric dictionary), calc-documenter (full calc cata
 - Not for an exhaustive calc catalog (use calc-documenter)
 - Not for a stakeholder-facing onepager (use workbook-summary-onepager)
 - Not for ongoing change tracking (use workbook-auditor)
+- Not for explaining how one sheet or dashboard works and why (use logic-explainer)
 - Not for mutating the workbook (deleting flagged sheets, hiding orphans, cleaning up); this skill is read-only
 - Not for authoring or editing anything in Desktop
 
@@ -58,8 +59,8 @@ Complexity-score mode:
 
 Each worksheet scores 1-10 (sum of C-factor contributions, clamped).
 
-- **C1 Mark count.** 0 if under 100 marks, 1 if 100-500, 2 if 500-5000, 3 if 5000+. If `get-summary-data` is unavailable, C1 defaults to 1 across all sheets with an "unverified mark counts" announcement at the top of the output.
-- **C2 Calc nesting depth of fields used.** 0 if no calcs, 1 if one level of nesting, 2 if two or more levels (a calc that references another calc, which may itself reference another).
+- **C1 Mark count.** 0 if under 100 marks, 1 if 100-500, 2 if 500-5000, 3 if 5000+. Counted from `get-summary-data` rows, which cap at 1000: a capped 1000 scores 2, and 3 needs your reported count of 5000+. If `get-summary-data` is unavailable, C1 defaults to 1 across all sheets with an "unverified mark counts" announcement at the top of the output.
+- **C2 Calc nesting depth of fields used.** 0 points: all fields on the sheet are raw data-source fields (no calcs). 1 point: at least one calc on the sheet, no nesting (calcs reference only raw fields). 2 points: at least one calc on the sheet references another calc (one or more levels of nesting).
 - **C3 Table-calc presence.** 0 or 1 point. Quick table calcs count (Running Total, Difference From, Percent Difference, etc.).
 - **C4 LOD presence.** 0 if no LODs, 1 if INCLUDE or EXCLUDE, 2 if FIXED. FIXED weighs higher because it is the most powerful and most confusing to inherit.
 - **C5 Filter count.** 0 if under 3 filters, 1 if 3-5, 2 if 6+.
@@ -80,7 +81,7 @@ Hard-capped at 500 words.
 - **Section 5 Sheet complexity top-10.** Nested bulleted list (not a table): sheet name, score, tier.
 - **Section 6 Where to start reading.** 1-2 sentences. Names a specific dashboard and a specific sheet or calc to read second.
 - **Section 7 Known issues flag.** Only tool-visible issues: default sheet names, orphan sheets, hidden sheets, broken field references.
-- **Section 8 Optional handoffs.** 4 lines, one per downstream skill, each with a manual fallback.
+- **Section 8 Optional handoffs.** One line per downstream skill (data-scribe, calc-documenter, workbook-summary-onepager, workbook-auditor, and logic-explainer for the where-to-start dashboard), each with a manual fallback.
 
 Full template with word budgets per section and trim discipline in `skill-expertise/triage-output-template.md`.
 
@@ -152,12 +153,13 @@ Save goes to your Downloads folder by default.
 
 - Read-only. The skill does not modify the workbook. All output is text summary.
 - Deliberately shallow. Orient mode is capped at 500 words. If you need an exhaustive output, use data-scribe (metrics), calc-documenter (calcs), or workbook-summary-onepager (stakeholder handoff).
-- Mark count (C1) depends on `get-summary-data`, which may not be available in every session. In that case C1 defaults to 1 point across all sheets and the output announces this at the top. You can also self-report mark counts for a rescored C1.
-- Complexity scoring is per-worksheet, not per-dashboard,.
+- Mark count (C1) depends on `get-summary-data`, which may not be available in every session and returns at most 1000 rows. If it is unavailable, C1 defaults to 1 point across all sheets and the output announces this at the top. You can also self-report mark counts for a rescored C1.
+- Complexity scoring is per-worksheet, not per-dashboard.
 - Cross-session persistence is not supported. The reference artifact is the opt-in Downloads-folder save; re-read that file in a future session instead of expecting the skill to remember.
 - Complex sheets are not "bad" sheets. The output never renders a quality judgment on a complex sheet per HC-8. Interpretive-judgment requests ("is this workbook good or bad") are refused and converted to structural output.
 - The skill does not guess at business purpose beyond what the shelf composition shows. "Answers X" phrases are structural, not interpretive. If you want business context folded into the headline, provide it and the skill will re-emit.
 - 100+ sheet workbooks require you to pick a scope before scanning. The skill does not scan 100+ sheets silently.
+- Can't see inside data apps. It finds them and skips the checks that read shelves: a data app sheet is described as "a data app (custom extension); its content isn't readable from the workbook" and is not scored.
 - `get-xml` (`kind: worksheet`) failures on individual sheets degrade gracefully: the failed sheet appears in the ranked list with "unscored (XML did not load)" and no fabricated score; the top-of-output announces "[N] of [M] sheets scored."
 
 ## Troubleshooting
@@ -168,6 +170,7 @@ Save goes to your Downloads folder by default.
 - **"The modified date is missing from the headline."** HC-6 held: `get-sheets` returned no timestamp (common for local .twb files that have never been published to Server). The absence is stated plainly rather than fabricated.
 - **"The complexity top-10 does not match my gut sense of complex."** The rubric is structural (fields, nesting, LODs, filters, cross-DS, marks), not interpretive. If a sheet feels complex to read but scores low, that is often because the complexity is in the dashboard composition or in the author's naming, not in the shelf structure. Run data-scribe or calc-documenter for the deeper layer.
 - Say "complexity for Overview" and the skill emits the top-3 scoring sheets contained in that dashboard.
+- **"It called my data app sheet empty, skipped it as N/A, or ranked it as Simple."** A data app stores an extension instead of Rows, Columns and Marks content, so the rubric has nothing to score. The skill now finds data apps first, leaves them out of the ranking, and lists each as "not scored: a data app (custom extension); its content isn't readable from the workbook". It never routes them to worksheet-cleanup.
 - **"The skill refused to say whether a complex sheet is bad."** HC-8 held: complexity is prioritization, not quality judgment. A score-10 sheet is often the right design for its question. The skill will not render evaluative framing on any sheet.
 - **"The skill refused to delete the orphan sheets you flagged."** HC-1 held: this skill is read-only. If `worksheet-cleanup` is installed, hand off there with the orphan flags from Section 7. Otherwise clean up manually in Desktop (right-click each in the Tabs strip, Delete, after confirming the sheet is genuinely unused).
 - **"The file save failed."** The skill emits the full orient or complexity output inline anyway and names the save error. Copy from chat into your notes.

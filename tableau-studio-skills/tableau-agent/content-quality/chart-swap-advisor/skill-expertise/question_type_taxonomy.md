@@ -2,9 +2,9 @@
 
 Every classification cites this taxonomy. Duplicates Worksheet Builder's `decision_framework.md` intentionally so both skills stay in sync. If the taxonomy changes in Worksheet Builder, update this file in the same commit.
 
-## Classification Rules (Evaluated in Order)
+## Classification Rules
 
-Rules evaluated top-to-bottom; first match wins. Every classification carries a High / Medium / Low confidence tag per the signal-count rule below.
+Check the field pattern against every type below. If exactly one type matches, assign it. If more than one matches, resolve with the signal-word tie-break in Ambiguity Resolution; the order of types in this file is not a priority order. Every classification carries a High / Medium / Low confidence tag per the signal-count rule below.
 
 ## The 9 Types
 
@@ -124,9 +124,11 @@ Applied to every classification. Matches Logic Explainer's convention.
 - **Medium confidence.** One or two of the three signals present, one contradicts or is missing.
 - **Low confidence.** None of the three signals cleanly present, or two contradict each other. Report as "closest match is X but the signal is weak; consider re-running with a stated question or audience."
 
+**Descriptive worksheet name (definition).** A name counts as descriptive only when it contains at least one signal word from the Signal-Word Table below (for example "Sales Trend", "Top 10 Customers", "Revenue by State"). Default or generic names do not count: "Sheet 1", "Sheet 2 (2)", "Copy of ...", "Chart", "Viz", or a bare field name with no signal word ("Sales"). A non-descriptive name is a missing signal, not a contradiction.
+
 ## Ambiguity Resolution
 
-**Two-type conflict.** If the field pattern matches two types (e.g., continuous date on Columns + discrete dimension on Rows), assign the type that matches the signal words. If signal words are absent or ambiguous, ask one clarifying question per HC#9.
+**Two-type conflict.** If the field pattern matches two types (e.g., continuous date on Columns + discrete dimension on Rows), assign the type that matches the signal words. If signal words are absent or ambiguous, ask one clarifying question naming the two candidate types (HC#4: never guess a type); the user's answer is then honored per HC#5. If the user does not answer, report the closest match at Low confidence.
 
 **No-match case.** If no type matches with even Low confidence, refuse classification and route the user to `worksheet-builder` for a fresh chart design.
 

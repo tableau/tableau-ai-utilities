@@ -1,34 +1,43 @@
-# Filter Shelf, Context Filter & Set Verification: Known Gaps
+# Filter Shelf, Context Filter & Set Verification
 
-Confirmed gap (2026-08-04): there is no tool-only path to place a field on the Filters shelf, promote an existing filter to context, or reliably read back either state afterward. A related, separately confirmed gap: sets are not visible to any field-inspection tool at all, regardless of how they were created or how their membership is configured.
+Re-tested 2026-12-03 on Desktop 2026.3.1 (Windows, Superstore). Filters and context filters now have a working tool route, confirmed by reading the workbook back. Sets are still invisible to every field-inspection tool (see below).
 
 ***
 
-## No Filters-shelf target on `add-field`
+## Filters shelf and context filters: the worksheet XML route
 
-`add-field`'s `target` parameter only accepts `rows`, `cols`, or `encoding` (color/size/lod/detail/text/tooltip/path/angle). There is no `filters` target. This means a field cannot be placed on the Filters shelf via `add-field` at all — not just context promotion, the basic filter-shelf placement itself has no tool path.
+`add-field` still has no Filters shelf target. Its `target` only accepts `rows`, `cols`, or `encoding` (color/size/lod/detail/text/tooltip/path/angle). Place a filter by editing the worksheet XML instead:
 
-## No context-promotion command
+1. **Confirm the specifics.** If the user hasn't given them, confirm the sheet, the field, the member values, keep or exclude, and whether the filter goes in context. If the sheet is one the user built (not one this skill just created), get a yes before editing it, because a filter changes what every viewer sees.
+2. **Get exact member values.** Use values exactly as they appear in the data (for example from `get-summary-data` on a sheet with the field placed). Never guess member syntax: an invalid member value puts up a blocking "filter will be removed" dialog that hangs every later tool call (see Error Handling in SKILL.md).
+3. **Read.** `get-xml` (`kind: worksheet`) on the target sheet.
+4. **Edit only the filter.** Add one categorical `<filter>` for the field with its member selection, plus the matching `<slices>` entry. For a context filter, set `context='true'` on that filter. To promote an existing filter, change only its `context` attribute. Leave every other element unchanged.
+5. **Apply once.** `apply-worksheet` with the edited XML. If the call hangs, check Desktop for a blocking dialog before anything else.
+6. **Read back.** `get-xml` (`kind: worksheet`) again. The filter, its `<slices>` entry and, for context, `context='true'` must all be present.
+7. **Check the data.** `get-summary-data` on the sheet. The rows must reflect the filter (a West-only filter returns only West rows). For a context filter meant to make a FIXED LOD respect it, confirm the LOD values changed as expected.
+8. **Report.** Say what was applied and what the read-back showed. If step 6 or 7 doesn't match, say so plainly and give the manual steps below. Don't re-send the apply blindly.
 
-No MCP tool adds a filter to context or promotes an existing filter.
+**What was confirmed:** one categorical member-list filter applied to a worksheet, and promotion of that filter to context. Range, relative-date, top-N and wildcard filters, and quick-filter card settings (Only Relevant Values, Show Apply Button) were not re-tested. For those, use only patterns already documented in this skill (for example the per-partition rank range filter in `calc_templates.md` → TOP N Per Group); otherwise give the manual steps. Don't experiment: a malformed filter can put up a dialog that blocks Desktop.
 
-## No reliable read-back of filter/context state
-
-- `get-xml` (`kind: worksheet`) has been observed failing with a 500/`operation-failed` error on at least one real, populated, dashboard-referenced worksheet ("Product Detail Sheet") — consistent with the known reliability gap for dashboard-bound sheets.
-- `get-summary-data` cannot substitute: it only returns fields already placed on the view (Rows/Columns/Marks), not what's on the Filters shelf, and it has no concept of "is this filter in context."
-
-## What this means for this skill
-
-**Do not attempt to add a filter or promote it to context via any tool.** There is no `add-field`/`apply-worksheet` chain that reaches the Filters shelf, and no tool that reaches context promotion. Give the user the manual Desktop steps instead:
+### Manual steps (fallback)
 
 1. "Drag [field] onto the Filters shelf for [worksheet]."
 2. "Right-click the filter card (on the shelf or in the worksheet view) → **Add to Context**."
 
-**Do not claim the filter or context promotion was applied** — there is no way to verify it from here. If the user reports they made the change, take their word for it; don't attempt a verification read that this environment can't actually perform.
+When the user says they've made the change, offer to confirm it with `get-xml` (`kind: worksheet`) rather than taking it on trust.
 
-**If asked why a FIXED LOD isn't responding to a dimension filter the way expected:** this is the likely reason the filter isn't in context yet — walk the user through the two manual steps above rather than trying to fix it via calc-level tricks.
+## Reading filter and context state
+
+`get-xml` (`kind: worksheet`) shows each filter and its `context` attribute, so filter and context state can be read back. `get-summary-data` can't substitute: it only returns fields placed on the view (Rows/Columns/Marks), not what's on the Filters shelf.
+
+The earlier 500/`operation-failed` error on populated, dashboard-bound sheets ("Product Detail Sheet") did not recur in the 2026-12-03 re-test. If it does, retry once, then give the manual steps and say the filter state couldn't be checked.
+
+## FIXED LOD not responding to a dimension filter
+
+The likely cause is that the filter isn't in context. Offer to promote it with the route above, then confirm with `get-summary-data` that the LOD now respects it. If the user declines or the read-back fails, give the manual Add to Context step. Don't work around it with calc-level tricks.
 
 ***
+
 
 ## Sets are not resolvable or inspectable via any available tool
 

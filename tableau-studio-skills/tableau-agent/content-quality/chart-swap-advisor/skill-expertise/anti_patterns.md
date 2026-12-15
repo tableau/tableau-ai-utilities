@@ -12,7 +12,7 @@ Every Chart Swap Advisor run evaluates the current chart against every entry in 
 
 ### AB-1: 3D Chart (Any Type)
 
-**Detection signal.** Mark type or shelf-placement includes 3D encoding (Tableau's 3D chart types include 3D pie, 3D bar, 3D area). Rarely present in Tableau Studio natively; more common in ported Excel or PowerPoint imports.
+**Detection signal.** Tableau has no native 3D chart types; no built-in mark class draws 3D pie, bar or area. AB-1 can fire only when a 3D chart reaches the sheet some other way: a viz extension that draws 3D, or a static image of a 3D chart (for example a background image). Fire it only when the XML shows a non-native mark source or image AND a screenshot or the user confirms the 3D rendering. Never infer 3D from a native mark class. A data app or viz extension sheet isn't evaluated at all (SKILL.md Phase 0a, `data_apps.md`), so in practice AB-1 fires only for a static image of a 3D chart.
 
 **Why it's blocked.** 3D perspective distorts data reading. Every 3D chart has a superior 2D alternative. Confirmed portfolio-wide anti-pattern.
 
@@ -20,7 +20,7 @@ Every Chart Swap Advisor run evaluates the current chart against every entry in 
 
 ### AB-2: Pie Chart with >5 Slices
 
-**Detection signal.** Mark type is Pie AND the number of dimension values (slices) exceeds 5.
+**Detection signal.** Mark type is Pie AND the number of dimension values (slices) exceeds 5. The slice count comes from the SKILL.md Phase 1b summary-data read; if it was not read, AB-2 is UNSCANNED (V4).
 
 **Why it's blocked.** Pie charts become unreadable beyond 5 slices. Angle comparison degrades sharply. Stacked bar or treemap serves the same Composition question with better readability.
 
@@ -68,7 +68,7 @@ Every Chart Swap Advisor run evaluates the current chart against every entry in 
 
 **Recommendation.** Swap to single-axis with the two measures color-encoded. Preserve dual-axis if the user cites a specific decision that requires two independent scales.
 
-**Keep condition.** Two measures with different units or different orders of magnitude (>10x scale difference) → Keep dual-axis; recommendation is Info-tier only.
+**Keep condition.** Two measures with different units or different orders of magnitude (>10x scale difference) → Keep dual-axis; recommendation is Info-tier only. The scale ratio comes from the SKILL.md Phase 1b read; when units already differ, the ratio is not needed.
 
 ### W-2: Executive Audience with Analytical Chart
 

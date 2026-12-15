@@ -125,11 +125,7 @@ These checks run on `list-available-fields` output alone. They require no `get-s
 
 ## Scoring Integration
 
-Metadata findings feed into the same score formula as row-level findings (from checks.md):
-
-```
-Score = 100 - (Critical x 15) - (Warning x 6) - (Info x 1, capped at 5 total)
-```
+Metadata findings feed into the same score formula as row-level findings. Use the formula in `checks.md` § Data Quality Score exactly as written there (including the x1.5 deduction for findings with an affected-rows percentage >=50%, the 5-point Info cap and the floor at 0). Do not use a shortened version. Metadata findings have no affected-rows percentage, so they always take the base deduction.
 
 **Important:** When both a metadata finding (M2) and a row-level finding (Check #3) flag the same field for the same issue, count it ONCE (keep the row-level version, which has evidence). The metadata pre-scan is a fast first pass; row-level checks are the ground truth.
 

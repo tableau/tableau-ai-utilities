@@ -1,28 +1,36 @@
-# Parameters — Known Gaps and Safe Path
+# Parameters: Creating and Verifying
 
-**Status: weak spot on this environment.** `author-parameter` has a confirmed reliability problem on this machine: it stages the new parameter into a side file (`param-stage-N.twb`) but the automatic reopen step fails (`Failed to inspect Tableau Studio process: spawn ps ENOENT` — the harness shells out to a `ps` binary that doesn't exist on Windows). The parameter never merges into the live workbook, and a subsequent `resolve-field`/caption lookup on it returns not-found even though the tool reported success.
+**Status (re-tested 2026-12-03, Desktop 2026.3.1, Windows):** `author-parameter` works. A string list parameter was created in place and appeared in the Parameters datasource with the right members and default. The old Windows failure (parameter staged into `param-stage-N.twb` but never merged, `spawn ps ENOENT`) did not recur. The re-test also produced two new rules, below.
 
-## What NOT to do
+## Rules
 
-- Do not blindly retry `author-parameter` after a failure on this machine. Each retry stages another orphaned `param-stage-N.twb` file under `.../My Tableau Repository/Workbooks/` without fixing the underlying reopen bug — it just accumulates junk files and burns turns.
-- Do not report the parameter as created because the tool call "succeeded" — the reopen step is a separate, silent failure point. Verify with `resolve-field` (or `list-available-fields`) after the call before telling the user it's ready to use.
+- **Get approval first.** No tool deletes a parameter, so a wrong one stays in the workbook. Propose the name, data type, allowable values (list or range) and default, and wait for a yes before calling `author-parameter`.
+- **Pass the datasource by internal id when the workbook has more than one.** With several datasources, `author-parameter` refuses until you pass the target by its internal id (for example `federated.10nnk...`), not its caption. Look it up with `get-datasources` (or in the workbook XML).
+- **Verify after every call.** The tool's success message alone isn't proof. Check with `resolve-field` for the parameter's caption, or `list-available-fields`, before telling the user it's ready to use.
+- **Create-only.** `author-parameter` can't change an existing parameter; calling it again on an existing caption errors with "caption collision". Check for the caption with `resolve-field` (or `list-available-fields`) before creating, and never call it twice for the same caption.
 
 ## Safe path
 
-1. Call `author-parameter` once.
-2. Verify it actually landed: `resolve-field` for the parameter's caption, or check `list-available-fields`.
-3. If it's not found, stop — do not retry. Tell the user plainly: "Parameter creation didn't merge into the live workbook. Can you check that Tableau Studio is open and responsive, or apply it manually via the Parameters pane (right-click → Create Parameter)?" Wait for their confirmation before continuing.
-4. Once the user confirms Desktop is responsive (or has applied it manually), proceed with referencing the parameter in calcs as normal.
+1. Check whether a suitable parameter already exists (`resolve-field` or `list-available-fields`). Reuse it if so.
+2. Propose the parameter and wait for approval.
+3. If the workbook has more than one datasource, get the target's internal id from `get-datasources`.
+4. Call `author-parameter` once.
+5. Verify it landed: `resolve-field` for the parameter's caption, or check `list-available-fields`.
+6. If the parameter isn't there, stop. Don't retry. Check whether the old reopen failure is back (an orphaned `param-stage-N.twb` under `.../My Tableau Repository/Workbooks/`, or a `spawn ps ENOENT` message), tell the user plainly, and give the manual steps below. Wait for their confirmation before continuing.
+7. Once verified, reference the parameter in calcs via `author-calc`, following the parameter reference rule in SKILL.md (bare name, then verify the stored formula).
+8. To show the control to viewers, give the manual step: right-click the parameter in the Data pane → **Show Parameter**.
+
+**Builds over parameter-referencing calcs:** the older report that a one-shot worksheet build corrupted calcs referencing parameters was not reproduced on 2026-12-03, but it was only narrowly tested. After any build on a datasource that has parameter-referencing calcs, re-read those calcs' formulas with `list-available-fields` (full verbosity) and confirm they're unchanged before reporting success.
 
 ## Manual fallback (Desktop UI)
 
-If `author-parameter` is unreliable in this session, the fastest unblock is the native UI path: Data pane → dropdown arrow → **Create Parameter...** → set name/type/default/allowable values → OK. Then reference `[Parameter Name]` in any calc via `author-calc` as usual — parameter *consumption* in formulas is unaffected by this bug, only parameter *creation* through the tool is.
+Data pane → dropdown arrow → **Create Parameter...** → set name, type, default and allowable values → OK. Then reference the parameter in calcs via `author-calc` as usual.
 
-## Confirmed recurrence
+## History
 
-Reproduced again 2026-08-03 on a plain string-type parameter (`Measure Selector`, values Sales/Profit, intended to drive a toggle between two measures on a bar chart) — same `param-stage-N.twb` + `spawn ps ENOENT` signature as the original report. This is a stable, repeatable environment bug, not a one-off — treat the Safe Path above as the default flow for ANY parameter-creation ask on this machine, not just a fallback for occasional failures. When it fails, stop after step 2's verification and offer the user a choice: check Desktop's responsiveness, or apply the parameter manually and continue once confirmed. Don't attempt workarounds (e.g. faking the toggle with a different mechanism) without asking first — the user may prefer to just create it manually since that path works fine.
+2026-08-03 and earlier: on Windows, `author-parameter` staged the parameter into `param-stage-N.twb` and the reopen step failed (`Failed to inspect Tableau Studio process: spawn ps ENOENT`), so the parameter never merged. Reproduced on a string `Measure Selector` parameter (values Sales/Profit). Not reproduced on 2026-12-03 (Desktop 2026.3.1). If it comes back, follow step 6 of the safe path.
 
 ## Related
 
-- Project memory: `project_author_parameter_reopen_broken` — the specific error signature and machine context.
-- `number_formatting.md` — a similar "don't guess, verify, escalate to manual" discipline applies there for a different weak spot.
+- Project memory: `project_author_parameter_reopen_broken` — the old error signature and machine context.
+- `number_formatting.md` — a similar "don't guess, verify, escalate to manual" discipline for a different weak spot.

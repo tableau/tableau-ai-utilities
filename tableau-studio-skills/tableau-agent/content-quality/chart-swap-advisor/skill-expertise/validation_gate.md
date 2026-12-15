@@ -1,6 +1,8 @@
-# Validation Gate (Read-Only, 3 Checks)
+# Validation Gate (Read-Only, 4 Checks)
 
-Every recommendation passes all 3 checks before delivery. Any failure blocks delivery per HC#8. Fail-open is NOT applied since the skill is read-only.
+Every recommendation passes all 4 checks before delivery. Any failure blocks delivery per HC#8. Fail-open is NOT applied since the skill is read-only.
+
+A data app sheet that stopped at SKILL.md Phase 0a has no recommendation, so the gate doesn't run on it and that is not a fail (`data_apps.md`).
 
 ## V1: Classification Confidence
 
@@ -41,11 +43,26 @@ Every recommendation passes all 3 checks before delivery. Any failure blocks del
 
 **Fail action.** Identify the missing field, populate with the correct value or sentinel, and re-run V3. If a second run still fails, refuse delivery per HC#8.
 
+## V4: Evidence Check
+
+**Check.** Every Auto-Block, Warning or Keep that rests on a count or scale cites the measured number from the SKILL.md Phase 1b `get-summary-data` read.
+
+**Verification steps.**
+
+1. AB-2 (pie with more than 5 slices): the rationale states the measured slice count (for example "8 slices").
+2. W-1 Keep condition (more than 10x scale difference): the rationale states the measured scale ratio, or states that the units differ (no ratio needed).
+3. More than 10,000 marks (Correlation): the rationale states the measured mark count.
+4. If the number was not read (Phase 1b skipped, failed or empty), the entry is UNSCANNED: it neither fires nor clears, it is listed as not checked, and the run is reported as partial.
+5. A truncated read counts as a lower bound; it may fire a rule (lower bound above the threshold) but never clears one.
+
+**Fail action.** Remove any count- or scale-based entry with no measured number and mark it UNSCANNED. Re-run V4. Never fill the number from the XML or from memory.
+
 ## Gate Execution Order
 
 1. V1 (classification confidence) first. Cheapest to run; catches most failures.
 2. V2 (anti-pattern gate completeness) next. Validates the recommendation logic ran.
-3. V3 (handoff completeness) last. Depends on V1 and V2 passing to have complete data.
+3. V4 (evidence check) next. Confirms every count- or scale-based verdict has a measured number before the handoff is assembled.
+4. V3 (handoff completeness) last. Depends on V1, V2 and V4 passing to have complete data.
 
 ## What V-Gate Does NOT Check
 

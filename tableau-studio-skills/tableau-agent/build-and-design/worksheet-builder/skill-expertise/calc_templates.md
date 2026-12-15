@@ -11,10 +11,13 @@ Common Tableau calculated field patterns used when building worksheets. Use `aut
 **Use when:** Temporal chart needs comparison to same period last year.
 
 ```
-// Table calculation approach (requires date on axis)
+// Table calculation approach (requires YEAR and the period part, e.g. MONTH, on the view)
 (SUM([Measure]) - LOOKUP(SUM([Measure]), -1)) / ABS(LOOKUP(SUM([Measure]), -1))
 
-// Compute using: [Date Part] (e.g., Month of Order Date)
+// Compute using: Year of [Date] only (Specific Dimensions: Year checked, Month unchecked),
+//   so -1 steps back one year within each month. Computing along Month gives month-over-month.
+// Single continuous month axis instead: use LOOKUP(SUM([Measure]), -12) computed along Month,
+//   only if no months are missing (LOOKUP offsets by position, not by date).
 // Format: Percentage, 1 decimal
 ```
 
@@ -286,5 +289,5 @@ Range: 1 to 100
 - Always verify field names exist via `resolve-field` before writing any calc
 - Use `author-calc` to create the field, then place it on shelves
 - Table calculations require specifying "Compute using" — always note this in the shelf recipe
-- LOD expressions are evaluated before filters (except context filters) — note when this matters
+- FIXED LODs are evaluated before dimension filters (but after context filters); INCLUDE and EXCLUDE LODs are evaluated after dimension filters. Promote a filter to context when a FIXED LOD must respect it — note when this matters
 - Format strings: use Tableau format codes ($#,##0 for currency; 0.0% for percent; #,##0 for integers)

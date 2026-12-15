@@ -12,7 +12,7 @@ Choose palette type based on what the color encodes:
 |---|---|---|
 | Single measure, no breakdown | Solid primary | #4E79A7 |
 | Sequential (low → high magnitude) | Single-hue gradient | #c6dbef → #2171b5 → #08519c |
-| Diverging (below/above center) | Two-hue gradient | #E15759 ← #F0F0F0 → #59A14F |
+| Diverging (below/above center) | Two-hue gradient | #F28E2B ← #F0F0F0 → #4E79A7 (orange-gray-blue) |
 | Categorical (≤7 distinct groups) | Distinct hues | #4E79A7, #F28E2B, #59A14F, #E15759, #EDC948, #B07AA1, #76B7B2 |
 | Status/semantic (fixed meaning) | Semantic fixed | Good=#4E79A7 (blue) or #76B7B2 (teal), Alert/Critical=#F28E2B (orange) or #B07AA1 (magenta), Neutral=#9C9C9C (gray) — see "Default Status Palette" below |
 | Highlight one, dim rest | Focal + gray | #4E79A7 (focal) + #D3D3D3 (non-focal) |
@@ -136,7 +136,7 @@ User-provided brand colors are accepted as-is for identity (row 19 of Palette Se
 
 | Use Case | Palette | Hex Range |
 |---|---|---|
-| Above/below target | Red-Gray-Green | #E15759 ← #F0F0F0 → #59A14F |
+| Above/below target | Orange-Gray-Blue | #F28E2B ← #F0F0F0 → #4E79A7 (Red-Gray-Green #E15759 ← #F0F0F0 → #59A14F only if the user asks for it) |
 | Positive/negative change | Orange-Gray-Blue | #F28E2B ← #F0F0F0 → #4E79A7 |
 
 **Diverging palette rules:**
@@ -161,8 +161,8 @@ When assigning colors to dimension values:
 |---|---|---|---|
 | 1 | #4E79A7 | Steel Blue | Primary/most important category |
 | 2 | #F28E2B | Orange | Secondary category or warning |
-| 3 | #59A14F | Green | Third category or positive status |
-| 4 | #E15759 | Red | Fourth category or negative status |
+| 3 | #59A14F | Green | Third category (not for status; status uses the Default Status Palette) |
+| 4 | #E15759 | Red | Fourth category (not for status; status uses the Default Status Palette) |
 | 5 | #EDC948 | Gold | Fifth category |
 | 6 | #B07AA1 | Purple | Sixth category |
 | 7 | #76B7B2 | Teal | Seventh category |

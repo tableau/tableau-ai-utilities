@@ -22,7 +22,8 @@ Deterministic severity assignment. Never re-interpret; look up the rule.
 
 | Condition | Severity |
 |---|---|
-| Wrong-country resolution risk (G4) present | Warning |
+| Wrong-country resolution risk (G4): one distinct ambiguous-list city in the field, no Country context | Warning |
+| Wrong-country resolution risk (G4): two or more distinct ambiguous-list cities in the same field, no Country context | Critical |
 | Missing hierarchy (G5), Country present without drill fields | Note |
 
 ## Sort Order in Report

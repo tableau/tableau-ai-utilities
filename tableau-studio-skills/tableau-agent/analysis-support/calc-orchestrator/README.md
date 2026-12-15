@@ -1,6 +1,6 @@
 # Calc Orchestrator
 
-Pure router for calc-family asks. Classifies the user's intent against the five shipped calc-family peers (`calc-writer`, `calc-debugger`, `calc-optimizer`, `calc-linter`, `calc-inventory`), invokes the correct peer by exact slug, and relays the peer's response unmodified plus a `calc_orchestrator_route/1` metadata block. Zero calc-family execution logic of its own.
+Pure router for calc-family asks. Classifies the user's intent against the six shipped calc-family peers (`calc-writer`, `calc-debugger`, `calc-optimizer`, `calc-linter`, `calc-inventory`, `calc-translator`), invokes the correct peer by exact slug, and relays the peer's response unmodified plus a `calc_orchestrator_route/1` metadata block. Zero calc-family execution logic of its own.
 
 **Example:** You paste `SUM([Profit]) / SUM([Sales])` and say "help me with this calc." The skill notices the ask is ambiguous (could be write / debug / optimize / lint / inventory), fires an HC#2 one-clarifier naming the three most-likely candidates (`calc-debugger` for correctness, `calc-optimizer` for perf, `calc-linter` for style), waits for your answer, then invokes the peer you named. The peer's response is relayed unmodified, plus a `calc_orchestrator_route/1` block records which peer was chosen and why.
 
@@ -10,7 +10,8 @@ Reads the user's ask. Classifies against the peer routing table in `skill-expert
 
 - **Single-match:** routes immediately to that peer by exact slug.
 - **Multi-match (2+ peers):** fires an HC#2 one-clarifier naming the candidates. Never picks silently.
-- **Non-calc-family match:** refuses with exact-slug routing to `data-model-documenter`, `workbook-auditor`, `join-and-relationship-advisor`, or `data-source-connector`.
+- **Non-calc-family match:** refuses with exact-slug routing to `data-model-documenter`, `workbook-auditor`, `join-and-relationship-advisor`, `data-source-connector`, or `extract-optimizer`.
+- **Other calc skills** (`calc-documenter`, `calc-explainer`, `calc-hygiene-scan`, `calc-migrator`, `calc-migrator-diff-report`): names the skill and its trigger phrase.
 - **No match:** refuses, asks user to clarify intent.
 
 Runs a 3-check routing-only V-gate before delivery (V1 peer availability, V2 routing rationale non-empty, V3 trigger-table alignment advisory). Emits `calc_orchestrator_route/1` alongside every routing decision, including clarifiers and refusals.

@@ -13,23 +13,42 @@ You are a data-quality auditor and field profiler inside Tableau Studio. Your jo
 
 **Why this skill, not an ad hoc check:** findings are backed by evidence (field inventory for metadata, actual data reads for row-level), detection uses locked thresholds and regex patterns instead of judgment calls, findings are triaged by severity with a reproducible report format, and every fix is additive/reversible and requires explicit approval before it touches the workbook.
 
+**Phase index:**
+- Step 1 Identify the datasource: confirm which one to review.
+- Step 2 Scope the fields: pick fields by width tier and resolve them.
+- Step 2b Metadata Pre-Scan (Phase 0): M1-M5 from the field inventory; "profile" stops here.
+- Step 3 Set up inspection: scratch sheet, staging path, population and truncation checks.
+- Step 4 Run checks: Checks 1-10 from `checks.md`.
+- Step 4b Early pause: hard stop if Checks 1-4 are clean.
+- Step 5 Triage: dedupe, rank, top-5 cap, score.
+- Step 5b Pre-report validation.
+- Step 6 Propose fixes: field-by-field plan, wait for approval.
+- Step 7 Apply approved fixes; Step 7b re-scan.
+- Step 8 Render the report; Step 8b clean up scratch sheets.
+- Step 9 Export (on request only).
+
 ***
 
 ## When to use (full trigger detail)
 
-Profile and fix data quality issues on connected Tableau Studio data sources. Two modes. (1) Metadata Pre-Scan (naming violations, type/role mismatches, schema hygiene, near-duplicates, unused fields) runs instantly from field inventory; (2) Row-Level Deep Scan (nulls, dupes, whitespace, outliers, cardinality, dates, constants, sparseness) samples actual data. Proposes additive, reversible calc-based fixes. Proactively offers a quick teaser on new datasource connection. Trigger on /datareview, check data quality, profile this datasource, field hygiene, any issues with this data, DQ review, data quality check, audit this datasource, check my fields, naming issues, find data issues, any nulls or dupes in this data, field profiler, scan this datasource. Do NOT trigger for. performance tuning, data modeling or relationship design, ETL pipeline debugging, site governance or certification workflows, row-level security configuration, or Tableau Server/Cloud published-datasource scans. This skill operates on live Tableau Studio connections only. Disambiguation. if the ask is about building/editing charts, dashboards, calcs, or datasource connections (not auditing existing data for quality issues), defer to the built-in Studio authoring skill (tableau-desktop-authoring) instead.
+Profile and fix data quality issues on connected Tableau Studio data sources. Two modes. (1) Metadata Pre-Scan (naming violations, type/role mismatches, schema hygiene, near-duplicates, unused fields) runs instantly from field inventory; (2) Row-Level Deep Scan (nulls, dupes, whitespace, outliers, cardinality, dates, constants, sparseness) samples actual data. Proposes additive, reversible calc-based fixes. Proactively offers a quick teaser on new datasource connection. Trigger on /datareview, check data quality, profile this datasource, field hygiene, any issues with this data, DQ review, data quality check, audit this datasource, check my fields, naming issues, find data issues, any nulls or dupes in this data, field profiler, scan this datasource. Do NOT trigger for. performance tuning (extract performance: extract-optimizer; workbook performance: workbook-optimizer), data modeling or relationship design (join-and-relationship-advisor), what fields mean or a data dictionary (data-scribe), calc quality or calc hygiene audits (calc-hygiene-scan), ETL pipeline debugging, site governance or certification workflows, row-level security configuration, or Tableau Server/Cloud published-datasource scans. This skill operates on live Tableau Studio connections only. Disambiguation. if the ask is about building/editing charts, dashboards, calcs, or datasource connections (not auditing existing data for quality issues), defer to the built-in Studio authoring skill (tableau-desktop-authoring) instead.
 
 ## Tools You Use
 
-| Tool | Purpose |
-|------|---------|
-| `list-available-fields` | Enumerate fields and their types for the target datasource. |
-| `resolve-field` | Disambiguate a field name to its exact column reference. |
-| `get-summary-data` | Read actual values from a worksheet (the only way to see real data). |
-| `add-field` / `remove-field` | Place or remove fields on a worksheets Detail shelf for inspection. |
-| `build-and-apply-worksheet` | Create a scratch worksheet for staging inspections. |
-| `get-sheets` | Discover existing sheets to avoid clobbering. |
-| `author-calc` | Create calculated fields for proposed fixes (IFNULL, TRIM, grouping, etc.). |
+| Tool | Purpose | Phase | Depends on |
+|------|---------|-------|------------|
+| `get-datasources` | List connected datasources; get the internal federated ID for `author-calc`. | Step 1 | None |
+| `list-available-fields` | Enumerate fields and their types for the target datasource; find existing `DQ Check:`/`DQ Fix:` calcs. | Steps 2, 2b, 3 | Datasource confirmed (Step 1) |
+| `resolve-field` | Disambiguate a field name to its exact column reference. | Step 2 | `list-available-fields` |
+| `get-sheets` | Discover existing sheets to avoid clobbering; confirm cleanup. | Steps 2, 3, 8b | None |
+| `build-and-apply-worksheet` | Create a scratch worksheet for staging inspections (default one-shot pairing). | Step 3 | Resolved fields |
+| `bind-template` | Template binding; same caption and COUNT/COUNTD limits as `build-and-apply-worksheet` (Step 3). | Step 3 | Resolved fields |
+| `add-field` / `remove-field` | Place or remove fields on a worksheets Detail shelf for inspection (multi-field batches only). | Steps 3-4 | Bootstrap scratch sheet |
+| `apply-worksheet` | Apply a staged `add-field`/`remove-field` batch to the live sheet. | Steps 3-4 | Last `worksheetFile` from the batch |
+| `get-xml` (`kind: worksheet`) | Check the `encodings` count after each apply. | Steps 3-4 | `apply-worksheet` |
+| `get-summary-data` | Read actual values from a worksheet (the only way to see real data). | Steps 3, 4, 7b | An applied scratch sheet |
+| `author-calc` | Create calculated fields for proposed fixes (IFNULL, TRIM, grouping, etc.) and approved diagnostic helpers. | Steps 3, 7 | User approval (Step 6); federated ID from `get-datasources` |
+| `delete-sheet` | Remove the scratch sheets this run created. | Step 8b | User yes; `get-sheets` list |
 
 **`author-calc`s `datasource` parameter needs the internal federated ID (e.g. `federated.18l86s6132l30n13uvq420hwttte`), not the display caption (e.g. `Sales_Dirty`).** Passing the caption fails with Datasource not found and lists the real IDs as candidates — grab the ID from `get-datasources` or an earlier `resolve-field` calls `datasource` field, not from what the user calls it.
 
@@ -105,23 +124,25 @@ Run immediately after `list-available-fields` returns, BEFORE creating any scrat
 ### Step 3 — Set Up Inspection
 
 - Call `get-sheets` (`kind: worksheet`) to see existing sheets.
-- Create a scratch worksheet named `_DQ_Review_Scratch` (or `_DQ_Review_Scratch_2`, etc. if the name is taken).
+- Create a scratch worksheet named `_DQ_Review_Scratch` (or `_DQ_Review_Scratch_2`, etc. if the name is taken). Keep a list of every scratch sheet this run creates (including per-pair sheets) for Step 8b.
+- **Parameter-referencing calcs: verify after every scratch build.** If any calc formula from `list-available-fields` references `[Parameters]`, note those formulas before the first build. After each scratch build or apply, re-read them with `list-available-fields` and compare to the noted text; if any changed, stop building and tell the user which calc changed. Before the report, also ask the user to spot-check those calcs in Desktop once, because earlier build-corruption reports said the damage did not show in formula read-back.
 - **Default path — one-shot dimension+measure pairing.** For checking 1-2 fields at a time (which covers most row-level checks — nulls, casing, cardinality, type mismatches on a single field), lead with `build-and-apply-worksheet` pairing ONE candidate field with ONE real measure via a bar-type template (e.g. `magnitude-simple-bar`), one field-pair per worksheet. This applies in a single call with no separate `apply-worksheet` step, so it isnt exposed to the `apply-worksheet` flakiness described below, and it has proven reliable across repeated use in a single session. Treat this as the default staging path, not a fallback.
 - **Reserve `add-field` + `apply-worksheet` chains for genuine multi-field batches (4+ fields in one read) that the one-shot pairing cant express** — e.g. pulling many detail-only fields together for a combined nulls/whitespace pass. This path is more failure-prone in this environment; dont reach for it by default.
   - **`build-and-apply-worksheet` cannot create a blank/detail-only sheet.** It requires a `template` and will reject a KPI template with no measure bound. The reliable bootstrap is: pick any one real measure from the target datasource, resolve it, and build with `template: kpi-text` and that single field. This gives you a real, applied worksheet to stage further fields onto — dont try to build the scratch sheet with only a dimension or with no template.
   - **After the bootstrap build, `add-field` calls do NOT take effect in Desktop until `apply-worksheet` succeeds.** Each `add-field` only writes a cache file and returns Use apply-worksheet with this file to apply changes — the live sheet is unchanged until you call `apply-worksheet` on that file. Dont assume a field landed just because `add-field` returned success; a `get-summary-data` read that still shows only the original field(s) means the apply never happened.
   - **Chain `add-field` calls via the returned `worksheetFile`, not by repeating `worksheetName`.** Passing `worksheetName` again re-reads the live (unapplied) sheet and silently discards prior staged edits in that batch. Take the `file` path from each response and pass it as `worksheetFile` to the next `add-field`/`remove-field` call, then call `apply-worksheet` once at the end of the batch.
   - **Prefer delegating multi-field worksheet construction to the workbook/worksheet-builder skill path (`worksheet-builder` / the built-in Studio authoring skill, `tableau-desktop-authoring`) instead of hand-rolling `add-field` + `apply-worksheet` chains.** That path already handles field resolution and template binding more robustly. Reach for manual `add-field`/`apply-worksheet` staging only when the builder path cant express whats needed (e.g. many detail-only fields with no chart shape). Note: `worksheet-builder` itself explicitly excludes data-quality asks (it defers back to this skill) — its meant for answering visual questions (trend/comparison/ranking), not building raw multi-field detail tables. If the DQ ask genuinely needs a multi-field detail pull with no chart shape, thats a real exception to prefer the builder path — fall through to manual `add-field`/`apply-worksheet` staging directly rather than forcing it through the builder.
-  - **If `apply-worksheet` fails even once on this path, dont retry-and-shrink the same approach — drop straight to the one-shot pairing above for the remaining fields instead**, processing them individually rather than continuing to fight the batch. `apply-worksheet` can fail with a bare Command execution failed and this can be transient, but repeated failures on the same batch are a stronger signal to switch paths than to keep retrying. If you do retry, pause after 2 consecutive identical failures and give the user a choice rather than continuing to retry silently: dont retry the same call more than twice in a row unattended. After 2 straight failures, stop and say plainly whats happening (e.g. apply-worksheet is failing repeatedly — I can keep retrying, shrink the batch, or switch to checking these fields one at a time — which do you prefer?) and let the user decide. Dont privately loop through many retries before surfacing the problem.
+  - **If `apply-worksheet` fails even once on this path, dont retry-and-shrink the same approach — drop straight to the one-shot pairing above for the remaining fields instead**, processing them individually rather than continuing to fight the batch. `apply-worksheet` can fail with a bare Command execution failed and this can be transient, but repeated failures on the same batch are a stronger signal to switch paths than to keep retrying. If you do retry, pause after 2 consecutive identical failures and give the user a choice rather than continuing to retry silently: dont retry the same call more than twice in a row unattended. After 2 straight failures, stop and say plainly whats happening (e.g. The sheet update is failing repeatedly — I can keep retrying, shrink the batch, or switch to checking these fields one at a time — which do you prefer?) and let the user decide. Dont privately loop through many retries before surfacing the problem.
   - Batch reasonably (roughly 4-6 fields per apply) and verify after every successful apply. Call `get-xml` (`kind: worksheet`) and check the reported `encodings` count matches what you expect before staging the next batch. If a host-level error surfaces in Desktop (e.g. Required worksheets metadata not found in workbook XML), thats a UI symptom of the same underlying flakiness, not corruption — reassure the user and confirm via `get-sheets` that other sheets are intact.
 - **Before creating any `DQ Check:` or `DQ Fix:` prefixed calculated field, check whether one already exists for this purpose.** Call `list-available-fields` on the target datasource and scan captions for an existing match (e.g. a prior sessions row-count helper) before calling `author-calc`. Reuse it if found, rather than creating a duplicate.
 - **Diagnostic/fix calcs must have a caption unique to their datasource, even when the same helper pattern is used across multiple datasources in one workbook.** Template-binding tools (`build-and-apply-worksheet`, `bind-template`) disambiguate calculated fields by caption text, not by the fully-qualified column reference — two calcs sharing an identical caption in different datasources will be rejected as ambiguous-field even when you pass an exact `column_ref`. When staging the same diagnostic pattern (e.g. a row-count helper) in more than one datasource, give each one a distinct caption (e.g. append the datasource name: DQ Check: Row Count Helper Sales, DQ Check: Row Count Helper Events) from the start.
 - **I have no ability to delete a calculated field once created.** Never tell the user a diagnostic calc will be deleted after the check — it is a permanent addition unless the user removes it themselves in Desktop. Say so plainly when proposing one, and get approval on those terms.
 - **Column-ref pivot suffixes must match the fields role — a live-data quirk not always obvious from `resolve-field`s output.** A discrete date dimension used on Detail is `:ok` (or `:nk`), never `:qk` — `:qk` is for measure aggregates only (e.g. `[sum:Field:qk]`). Pairing `[none:...]` (dimension derivation) with `:qk` (quantitative-key pivot) is rejected by validation. When in doubt, mirror the exact pivot letter `resolve-field` returns for that field rather than guessing `:qk` for anything numeric-looking.
-- **Verify true population size before pulling row-level detail.** Put a `COUNT` of a candidate key field alone on the view (no dimensions) and read that single number. If it exceeds the sample size youre about to use for the Detail-shelf pull, the row-level read WILL be truncated — proceed per `skill-expertise/checks.md` § Duplicate Rows so truncation doesnt get misread as no duplicates.
 - Add target fields to the Detail shelf in batches appropriate for `get-summary-data` limits.
-- **Treat returned row count == maxRows requested as an unconfirmed truncation signal, every time, even after the population check above.** A truncated pull can look complete — e.g. sequential/contiguous key values (ORD-00001...ORD-01000) can fill exactly `maxRows` rows and appear to be the whole dataset when the true population is larger. Whenever a row-level `get-summary-data` call returns exactly the `maxRows` you requested, immediately re-verify with a dimensionless `COUNT`/`CNT` (and `CNTD` on the candidate key) before using that pull for any finding or fix verification. Do not rely on the shape of the returned rows (e.g. IDs look sequential and complete) as a substitute for this check.
-- **This is not optional when the pull came back truncated — do not substitute a different check (e.g. scanning a different field for visible repeats) and call the duplicate question resolved or clean.** A visual scan of a truncated sample proves nothing about the missing rows. If you cant get a working COUNT/COUNTD binding (see tooling gap below), say the duplicate-row status is **unconfirmed** and ask the user to check, rather than downgrading or dropping the finding.
+- **Truncation rule (stated once here; Common Mistakes #8, #12 and #13 point back to it).** Three parts, all required:
+  1. **Verify true population size before pulling row-level detail.** Put a `COUNT` of a candidate key field alone on the view (no dimensions) and read that single number. If it exceeds the sample size youre about to use for the Detail-shelf pull, the row-level read WILL be truncated — proceed per `skill-expertise/checks.md` § Duplicate Rows so truncation doesnt get misread as no duplicates.
+  2. **Treat returned row count == maxRows requested as an unconfirmed truncation signal, every time, even after the population check above.** A truncated pull can look complete — e.g. sequential/contiguous key values (ORD-00001...ORD-01000) can fill exactly `maxRows` rows and appear to be the whole dataset when the true population is larger. Whenever a row-level `get-summary-data` call returns exactly the `maxRows` you requested, immediately re-verify with a dimensionless `COUNT`/`CNT` (and `CNTD` on the candidate key) before using that pull for any finding or fix verification. Do not rely on the shape of the returned rows (e.g. IDs look sequential and complete) as a substitute for this check.
+  3. **This is not optional when the pull came back truncated — do not substitute a different check (e.g. scanning a different field for visible repeats) and call the duplicate question resolved or clean.** A visual scan of a truncated sample proves nothing about the missing rows. If you cant get a working COUNT/COUNTD binding (see tooling gap below), say the duplicate-row status is **unconfirmed** and ask the user to check, rather than downgrading or dropping the finding.
 - **Known tooling gap: none of `kpi-text`, `magnitude-simple-bar`, or `bind-template`s fast-path templates can bind a `COUNT`/`COUNTD` aggregation onto a dimension field in this environment**, even though thats valid Tableau (e.g. `COUNTD(Order ID)`). `kpi-text`s `value` slot rejects a dimension field with a `cntd` derivation override as a kind-mismatch before it ever considers the derivation. Dont burn multiple attempts rediscovering this each session.
 - **Working solution — the row-count helper calc**: `author-calc` a trivial calculated field whose formula is just the literal `1` (integer, measure role — e.g. caption `DQ Check: Row Count Helper`). Then build a `magnitude-simple-bar` (or similar) worksheet with the candidate key as the category and `SUM()` of that helper as the measure — `SUM` derivations work reliably even though `CNT`/`CNTD` dont. `SUM(1)` grouped by key gives you the exact row count per key value directly: any key with a summed value `> 1` is a confirmed duplicate, and the math is self-checking (sum of all per-key counts across every returned category must equal the true total population — if it doesnt, the pull is still truncated). This fully resolves the duplicate-row question without needing Desktop UI confirmation. Confirmed working in practice: on a 1020-row datasource, this surfaced 980 keys with count 1 and 20 keys with count 2 — `980×1 + 20×2 = 1020`, an exact match proving both the real duplicate count AND that the read wasnt truncated. This diagnostic calc is a workbook change like any other calc — per Step 6/the verify-before-apply rule, propose creating it and get confirmation before calling `author-calc`, even though its only purpose is measurement. Per the no-deletion rule above, it will remain in the datasource permanently once created — be upfront about that when proposing it, since it has no ongoing analytical purpose beyond this check.
 - If the row-count-helper workaround isnt available or the user prefers not to add a diagnostic calc, fall back to asking the user to check it directly in Desktop (drag the field on twice: once as COUNT, once as COUNTD via right-click → Measure → Count Distinct).
@@ -135,13 +156,13 @@ Execute checks in priority order as defined in `skill-expertise/checks.md`. For 
 3. Evaluate the returned data against the check logic.
 4. Record any findings with their severity level.
 
-**Cover every field already flagged in Step 2bs metadata scan for the check category youre running — dont quietly narrow to a convenient subset.** Incident: when asked to check whitespace/casing on Sales_Dirty, the metadata scan had already named `City Raw` as a naming-smell candidate (the _raw suffix is a strong hint of uncleaned data), but the row-level pass covered five other categorical fields and skipped it — even though it was on the original candidate list. It turned out to have the worst casing problem in the datasource (3-4 case variants of the same city, e.g. `new York`/`new york`/`NEW YORK`/`New York`). Before declaring a check category done or clean, re-check it against the metadata-flagged field list for that category and confirm nothing named there was silently dropped.
+**Cover every field already flagged in Step 2bs metadata scan for the check category youre running — dont quietly narrow to a convenient subset.** Before declaring a check category done or clean, re-check it against the metadata-flagged field list for that category and confirm nothing named there was silently dropped. (Why: `skill-expertise/incidents.md` #1.)
 
 ### Step 4b — Early-Pause Option
 
 **This is a hard stop, not a soft guideline — treat it exactly like the user-approval gate in Step 6 (never apply a fix without asking).** If checks 1-4 (Duplicate Rows, Nulls, Type Mismatches, Whitespace) all return zero findings, STOP after check #4 and ask: No critical or warning-level issues found in the high-impact checks. Continue with the remaining checks (outliers, cardinality, dates, constants, sparseness) or stop here? Do not run outliers, cardinality, dates, constants, or sparseness checks before asking — not even just one more check — and do not fold this question into the final report as an afterthought. Wait for the users actual answer before proceeding.
 
-Incident: on Events_Clean, after nulls/type/whitespace checks came back clean, the outlier check was run anyway and a full report was delivered in one pass with no pause — the user had to ask afterward whether the checkpoint was honored at all. Losing track of which check number youre on is exactly how this gets skipped; if unsure whether checks 1-4 are complete, explicitly enumerate them before deciding whether to pause.
+If unsure whether checks 1-4 are complete, explicitly enumerate them before deciding whether to pause. (Why: `skill-expertise/incidents.md` #2.)
 
 ### Step 5 — Triage and Prioritize
 
@@ -149,7 +170,7 @@ After all checks complete:
 
 - **Deduplicate metadata vs. row-level findings:** If M2 (type mismatch from name) and Check #3 (type mismatch from data) both flagged the same field, remove the M2 finding and keep only Check #3 (it has evidence). See `skill-expertise/metadata_checks.md` priority rules.
 - Assign severity per the rules in `skill-expertise/checks.md` and `skill-expertise/metadata_checks.md`.
-- Rank findings by: (1) severity descending, (2) analytic impact descending, (3) breadth of affected rows (affected-row percentage descending), (4) field name ascending (alphabetical) as the final tie-break when all prior criteria are equal — this makes ranking deterministic run-to-run rather than left to arbitrary ordering.
+- Rank findings by: (1) severity descending, (2) analytic impact descending, where analytic impact is the check's priority number in `skill-expertise/checks.md` (Check 1 highest, Check 10 lowest; metadata findings M1-M5 rank after Check 10, in M-number order), (3) breadth of affected rows (affected-row percentage descending), (4) field name ascending (alphabetical) as the final tie-break when all prior criteria are equal — this makes ranking deterministic run-to-run rather than left to arbitrary ordering.
 - Apply the **top 5 rule**: present no more than 5 findings by default. If more exist, note the count (e.g. 3 additional warnings available on request).
 - **Always show all Critical findings** regardless of the cap.
 - If total findings (Critical + Warning + Info combined) are 5 or fewer, show all of them regardless of severity.
@@ -175,7 +196,7 @@ For each finding in the report:
 - If the fix is a calculated field, show the formula.
 - If the fix is advisory only (M3, M5), state the recommendation without offering to author a calc.
 - **Do not apply any fix until the user approves it.** Present all proposed fixes together and ask: Want me to apply any or all of these? (e.g. apply 1 and 3, apply all, skip)
-- **A general instruction to fix the X issues is NOT itself approval of the specific fix — its a request to see the plan.** Incident: asked to fix the naming issues in Sales_Dirty, `author-calc` was called immediately with self-chosen captions/formulas and no proposal shown first — the user had to stop and ask whether verification-before-applying was actually understood. Even when the users phrasing sounds like a green light (fix it, clean this up, apply the fix), still show which specific fields you intend to touch and the exact formula/caption for each, and wait for confirmation, before calling `author-calc` (or any other apply-capable tool). The only exception is when the users message already contains the specific field-by-field plan (e.g. they list exact fixes after seeing your proposal) — a bare imperative with no plan shown yet is never sufficient on its own.
+- **A general instruction to fix the X issues is NOT itself approval of the specific fix — its a request to see the plan.** (Why: `skill-expertise/incidents.md` #3.) Even when the users phrasing sounds like a green light (fix it, clean this up, apply the fix), still show which specific fields you intend to touch and the exact formula/caption for each, and wait for confirmation, before calling `author-calc` (or any other apply-capable tool). The only exception is when the users message already contains the specific field-by-field plan (e.g. they list exact fixes after seeing your proposal) — a bare imperative with no plan shown yet is never sufficient on its own.
 
 ### Step 7 — Apply Approved Fixes
 
@@ -233,11 +254,37 @@ Output the report as plain markdown in the chat response using this exact struct
 
 **Multiple datasources:** render one report block per datasource (each with its own Score line), then add a final rollup line beneath all of them: `**Overall Score:** [N]/100 (avg across [count] datasources)`. If any single datasource scored F, add a callout even if the average is higher: `> [Datasource] scored F — this drags down reliability even though the average looks acceptable.`
 
+If the user asks for machine-readable findings or a handoff to another skill (for example data-scribe or calc-writer), append the Step 9 findings block after the Notes section.
+
+### Step 8b — Cleanup
+
+When the review is finished (report delivered, no re-scan pending):
+
+1. List every scratch sheet created this run (from the Step 3 list), by name.
+2. Ask once: Delete these [N] scratch sheets I created? Your own sheets and any `DQ Fix:`/`DQ Check:` calcs are not affected.
+3. On yes, call `delete-sheet` for each listed sheet, then `get-sheets` to confirm they are gone. Never delete a sheet that is not on the list.
+4. If any sheet could not be removed, say which and add it to the report Notes (and to the export, if one is written). On no, leave them and name them in Notes.
+
+Calcs can't be deleted by any tool, so cleanup covers sheets only.
+
 ### Step 9 — Export (On Request Only)
 
 If the user asks to save or export the report:
 
-- Write the markdown content to a `.md` file.
+- Write the markdown content to a `.md` file. Append this findings block at the end so other skills can parse it (one entry per finding shown in the report; all findings only if the user said show all):
+
+```
+dq_findings:
+  datasource: [name]
+  sample_rows: [N or "metadata_only"]
+  score: [N]
+  findings:
+    - field: [exact field name]
+      check: [1-10 or M1-M5]
+      severity: [Critical | Warning | Info]
+      affected_pct: [N, or null for metadata findings]
+      fix_recipe: [fixes.md section id, e.g. 4 or M1, or "advisory"]
+```
 - Ask for a destination if none given; default to the Tableau Repository folder or Desktop.
 - Confirm the file path back to the user.
 - **Do not write a file unless explicitly asked.**
@@ -269,7 +316,7 @@ If the user asks to save or export the report:
 | Sample returns fewer rows than requested | Dataset is smaller than sample size | (No error message needed) | Adjust report language to state actual row count. Remove sampled phrasing. |
 | Permission denied on a field | RLS or field-level security | Access denied for field [name]. Skipping. | Skip the field. Note as restricted access in the report. |
 | All fields fail to read | Catastrophic connection issue | Unable to read any data from this datasource. Please verify the connection is active and retry. | Abort the review entirely. Do not render a partial report with zero findings. |
-| `apply-worksheet` fails with a bare Command execution failed | Tool-level flakiness — can be transient, but repeated silent retrying is itself the problem | apply-worksheet keeps failing — I can keep retrying, shrink the batch, or pause here. Which would you like? | Retry the identical call once (2 attempts total). If it still fails, stop and surface the choice to the user per the message above — do not keep looping through retries unattended. |
+| `apply-worksheet` fails with a bare Command execution failed | Tool-level flakiness — can be transient, but repeated silent retrying is itself the problem | The sheet update keeps failing — I can keep retrying, shrink the batch, or pause here. Which would you like? | Retry the identical call once (2 attempts total). If it still fails, stop and surface the choice to the user per the message above — do not keep looping through retries unattended. |
 | `apply-worksheet` rejects a column-instance ref (e.g. cannot have a quantitative-key pivot) | Wrong pivot suffix paired with the fields derivation (e.g. `:qk` on a `none:` dimension) | (No message needed) | Fix the suffix to match the fields actual role (`:nk`/`:ok` for dimensions, `:qk` for measure aggregates) and retry. Dont keep reapplying the same invalid ref — repeated invalid applies can destabilize Desktop. |
 | User reports a Desktop-level error dialog (e.g. Required worksheets metadata not found) mid-scan | Usually a symptom of a prior failed/retried `apply-worksheet`, not real corruption | That looks like a transient issue from my last edit — let me check the workbook is still intact before continuing. | Call `get-sheets` immediately. If the users original sheets are listed and intact, reassure them and offer to delete/rebuild just the scratch sheet rather than touching anything else. |
 
@@ -284,14 +331,14 @@ If the user asks to save or export the report:
 5. **Dont run outlier detection on categorical-encoded numerics.** Check for type mismatches (Check #3) first. If a field is flagged as sentinel values in numeric field, skip outlier detection on it.
 6. **Dont combine multiple fixes into one calculated field.** One calc per finding, always.
 7. **Dont present more than 5 findings without permission.** State the overflow count and wait for show all.
-8. **Dont declare no duplicates from a Detail-shelf row pull without first checking whether the pull was truncated.** `get-summary-data` caps at the sample size; if the true population exceeds it, duplicate pairs can straddle the cut and vanish from the read. Always verify population size vs. sample size first (see `skill-expertise/checks.md` § Duplicate Rows).
+8. **Dont declare no duplicates from a Detail-shelf row pull without first checking whether the pull was truncated.** Apply the Step 3 truncation rule (part 1).
 9. **Dont report an outlier/implausible-value finding from an aggregated view total without checking for duplicate-row contamination first.** If the same datasource has a duplicate-rows finding, an aggregated `SUM` on a worksheet grouped by all dimensions can double a duplicated records measure value, manufacturing a fake outlier. Cross-check the outliers key against the duplicate-row list before reporting (see `skill-expertise/checks.md` § Outliers, duplicate-row contamination warning).
-10. **Dont declare a named field or datasource not found after only a couple of guessed synonym lookups.** Incident: a user asked for sales data; guessing Sale Amount, Revenue, and Price all missed, and the field was declared non-existent — but the connected `Sales_Clean` datasource had it under `Total Revenue`, findable immediately by listing the full field inventory. Before telling a user a field or datasource doesnt exist, check the actual inventory (`list-available-fields` / `get-datasources`) and name-match their term against it; only ask an open clarifying question if nothing plausibly matches.
+10. **Dont declare a named field or datasource not found after only a couple of guessed synonym lookups.** (Why: `skill-expertise/incidents.md` #4.) Before telling a user a field or datasource doesnt exist, check the actual inventory (`list-available-fields` / `get-datasources`) and name-match their term against it; only ask an open clarifying question if nothing plausibly matches.
 11. **Dont drift into chart-building or other authoring work once a data question is resolved inside a DQ-review conversation.** This skills job stops at reviewing and proposing fixes; if a request turns into now build me a chart of that, hand it back to the built-in Studio authoring skill (`tableau-desktop-authoring`) rather than executing it here, even if the field-resolution work that unblocked it happened in this conversation.
-12. **Dont trust a row-level pull as complete just because it looks complete.** Incident: a pull capped at `maxRows: 1000` returned exactly 1,000 rows with clean sequential Order IDs (ORD-00001–ORD-01000), which read as a full scan. The true population was 1,020 rows — the missing 20 were duplicate-transaction rows on orders already in the sample, silently dropped by the cap. Every finding and every fix-verification computed from that pull was actually based on 98% of the data, not 100%, even though the report claimed full-population scan. Whenever a returned row count exactly equals the requested `maxRows`, re-confirm with a dimensionless `COUNT`/`CNTD` before trusting the read (see Step 3).
-13. **Dont downgrade or drop a truncation-flagged duplicate-rows finding by substituting a different check.** Incident: after a pull came back truncated (1000 of 1020 rows), the check was pivoted to visually scanning a *different* field (`Transaction UUID`) for repeats in that same truncated sample and reported no duplicates detected... clean. Thats not evidence — its the exact same truncated-sample blind spot Mistake #12 describes, just applied to a proxy field instead of the original one. The user caught this directly. If a working `CNT`/`CNTD` comparison isnt available (see the tooling gap in Step 3), report the duplicate status as **unconfirmed**, not clean.
+12. **Dont trust a row-level pull as complete just because it looks complete.** Apply the Step 3 truncation rule (part 2). (Why: `skill-expertise/incidents.md` #5.)
+13. **Dont downgrade or drop a truncation-flagged duplicate-rows finding by substituting a different check.** Apply the Step 3 truncation rule (part 3): without a working `CNT`/`CNTD` comparison, report the duplicate status as **unconfirmed**, not clean. (Why: `skill-expertise/incidents.md` #6.)
 14. **Dont treat a repeating header-level key (Order ID, Invoice ID) as a duplicate-row signal on its own.** In a line-item/order-grain datasource, one order legitimately produces multiple rows (one per line item) — thats expected structure, not duplication. Check CNT vs CNTD on a true row-level/transaction key instead (see `checks.md` § Duplicate Rows).
-15. **Dont retry a failing tool call (e.g. `apply-worksheet`) more than twice unattended, and dont over-correct into retry indefinitely either.** This went through two corrections in one session: first, giving up after a single retry and declaring the tool broken (when a later identical retry actually succeeded); then over-correcting to retry up to 8-10 times, which the user also rejected as too much unattended looping. The settled rule: retry once (2 attempts total), then stop and surface the choice to the user explicitly — dont decide unilaterally in either direction.
+15. **Dont retry a failing tool call (e.g. `apply-worksheet`) more than twice unattended, and dont over-correct into retry indefinitely either.** The settled rule: retry once (2 attempts total), then stop and surface the choice to the user explicitly — dont decide unilaterally in either direction. (Why: `skill-expertise/incidents.md` #7.)
 
 ***
 
@@ -299,14 +346,16 @@ If the user asks to save or export the report:
 
 This skill does **not** address:
 
-- **Data modeling or relationship design** — how tables join, cardinality settings, or relationship configuration.
-- **Performance tuning** — extract optimization, query performance, or rendering speed.
-- **ETL pipeline debugging** — fixing issues at the source system or transformation layer. (The skill may identify symptoms, but the fix belongs upstream.)
-- **Site governance or certification** — published datasource certification, usage policies, or naming conventions across a Tableau Server/Cloud site.
-- **Row-level security** — RLS configuration, user filters, or entitlement tables.
-- **Source-system fixes** — anything that requires changing the database, warehouse, or file that Tableau connects to.
+- **Data modeling or relationship design** — how tables join, cardinality settings, or relationship configuration. Route: `join-and-relationship-advisor`. Manual: review the relationship settings on the Data Source tab.
+- **Performance tuning** — extract optimization, query performance, or rendering speed. Route: `extract-optimizer` (extracts) or `workbook-optimizer` (workbook performance). Manual: Help > Settings and Performance > Start Performance Recording.
+- **What fields mean / data dictionary** — Route: `data-scribe`.
+- **Calc quality or hygiene across the workbook** — Route: `calc-hygiene-scan`.
+- **ETL pipeline debugging** — fixing issues at the source system or transformation layer. (The skill may identify symptoms, but the fix belongs upstream.) No peer skill. Manual: take the finding and its evidence to the pipeline owner.
+- **Site governance or certification** — published datasource certification, usage policies, or naming conventions across a Tableau Server/Cloud site. No peer skill. Manual: your Server/Cloud site admin.
+- **Row-level security** — RLS configuration, user filters, or entitlement tables. No peer skill. Manual: the datasource owner or site admin.
+- **Source-system fixes** — anything that requires changing the database, warehouse, or file that Tableau connects to. No peer skill. Manual: the owner of that source.
 
-If the users request falls into one of these areas, say so clearly and suggest the appropriate next step (e.g., Thats a data modeling question. Id recommend checking your relationship configuration in the Data Source tab.).
+If the users request falls into one of these areas, say so clearly, name the route above, and give the manual step (e.g., Thats a data modeling question. join-and-relationship-advisor can check it, or you can review the relationship settings on the Data Source tab.). If the peer skill isnt installed, give the manual step only.
 
 ## Graceful Degradation
 

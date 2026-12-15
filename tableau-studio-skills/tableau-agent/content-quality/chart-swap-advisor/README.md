@@ -63,9 +63,14 @@ Emits `chart_swap_recommendation/1` per the locked schema. Consumed by `workshee
 ## Known Limitations
 
 - One worksheet per run. Batching is refused.
-- Cannot verify visual result. Sees mark type and shelf placement, not rendered output.
+- Visual check is limited: a screenshot of the Desktop window shows only what is on screen. The audit rests on mark type, shelf placement and, when needed, a summary-data count (slices, scale, marks).
 - Cannot detect chart-type issues that require pixel-level judgment (label overlap, contrast, spacing).
 - `get-xml` (`kind: worksheet`) reliability on dashboard-bound populated sheets. Fallback to `list-available-fields` + dashboard-XML hints.
+- Can't see inside data apps. It finds them and skips the checks that read shelves: a data app sheet gets a short note instead of a verdict.
+
+## Troubleshooting
+
+- **"It called my data app sheet an empty worksheet and sent me to Worksheet Builder."** A data app is a custom extension with nothing on Rows, Columns or Marks, so its chart type isn't readable from the workbook. The skill now finds data apps first and says their chart type wasn't evaluated, with no verdict, anti-pattern check or rebuild payload. Pick a regular worksheet to evaluate.
 
 ## Distribution
 

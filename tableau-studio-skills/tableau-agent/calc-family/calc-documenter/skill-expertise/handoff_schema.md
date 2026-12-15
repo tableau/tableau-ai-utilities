@@ -7,6 +7,8 @@ Every successful `calc-documenter` invocation emits this schema. Downstream skil
 ```yaml
 schema_version: calc_documentation/1
 workbook_name: {name}
+scope: {full | user-scoped | single-calc}
+scope_target: {calc name or datasource list | null}
 datasources_count: {N}
 total_calcs: {N}
 graph_shape: {linear | tree | DAG | cyclic}
@@ -27,6 +29,7 @@ datasources:
         fields_referenced: [{list_of_resolved_names_or_unresolved_sentinels}]
         uses: [{list_of_other_calc_names}]
         used_by: [{list_of_other_calc_names}]
+        dependents_count: {N}
         on_sheets: [{list}]
         on_dashboards: [{list}]
         aggregation_pattern_cited: {short_pattern_string}
@@ -38,6 +41,16 @@ top_referenced_calcs:
   - calc_name: {name}
     used_by_count: {N}
     on_sheets_count: {N}
+dead_calcs: [{calc_names_used_by_no_calc_and_on_no_sheet_or_dashboard}]
+usage_not_confirmed:   # [] when none; calcs kept off dead_calcs (data_apps.md)
+  - calc_name: {name}
+    datasource_name: {name}
+    reason: {may_be_used_by_data_app | sheet_content_not_readable}
+    sheet: {data app or unreadable sheet name | sheet not identified}
+changes_since_last_run:   # null when no prior calc_documentation/1 was in session context
+  added: [{calc_names}]
+  removed: [{calc_names}]
+  formula_changed: [{calc_names}]
 routing:
   calc_explainer: {true | false}
   calc_linter: {true | false}
@@ -60,15 +73,20 @@ notes: {optional_free_text}
 
 - **schema_version.** Always `calc_documentation/1`.
 - **workbook_name.** Name of the audited workbook.
+- **scope / scope_target.** `full` for a whole-workbook run; `user-scoped` when the user narrowed a 100+ calc run (target lists the datasources); `single-calc` for the Phase 0 single-calc branch (target is the calc; `calcs[]` holds that calc and its direct neighbors only). Consumers must not treat a non-`full` payload as a complete dictionary or diff it against a full one.
 - **datasources_count / total_calcs.** Aggregate counts.
 - **graph_shape.** One of `linear` (calcs form a single chain, no branching), `tree` (each calc has at most one parent), `DAG` (directed acyclic graph, multiple parents allowed), `cyclic` (at least one cycle detected).
 - **cycles.** List of every detected cycle with the chain and affected calcs. Empty `[]` if no cycles.
 - **partial_extract_datasources.** HC#9 flagged datasources with reason. Empty `[]` when all extracts completed cleanly.
 - **datasources[].calcs[].** Every calc with full 5-dimension documentation.
 - **datasources[].calcs[].datasource_qualifier.** Datasource name, redundantly included on each calc for downstream consumption without traversal.
-- **datasources[].calcs[].fields_referenced.** Resolved via `resolve-field`. Unresolved references render as `"unresolved: <raw_reference>"` per HC#7.
+- **datasources[].calcs[].fields_referenced.** Resolved via `resolve-field`. Unresolved references render as `"unresolved: <raw_reference>"` per HC#7. Sets render as `"set (not resolvable): <raw_reference>"`, parameters found in the Parameters datasource as `"parameter: <name>"`, and permission-restricted fields as `"access-restricted: <raw_reference>"`.
 - **datasources[].calcs[].uses / used_by.** Reference graph. Empty `[]` for calcs with no dependencies.
-- **datasources[].calcs[].author_caption / author_annotation.** Preserved verbatim per HC#11. `null` if not present.
+- **datasources[].calcs[].dependents_count.** Number of calcs that reach this calc through used-by links at any level.
+- **datasources[].calcs[].author_caption / author_annotation.** Preserved verbatim per HC#11. `author_caption` is the field comment (the column's `<desc>`), not the `caption` attribute (the display name); `author_annotation` is the formula's `//` comment lines. `null` if not present.
+- **dead_calcs.** Calcs used by no other calc and on no sheet or dashboard. `[]` if none. Never includes a calc on `usage_not_confirmed`.
+- **usage_not_confirmed.** Calcs with no other use that a data app may use, or that may be used by a sheet whose content isn't readable (`data_apps.md`). Consumers treat them as usage not confirmed, never as unused or dead. `[]` if none.
+- **changes_since_last_run.** Comparison with a `calc_documentation/1` from earlier in the same session; `null` if there was none.
 - **datasources[].calcs[].in_cycle.** True if this calc participates in any detected cycle.
 - **top_referenced_calcs.** Convenience field for downstream skills to identify high-value calcs quickly. Sorted by used_by_count descending. Cap at 5 entries.
 - **routing.** Downstream skill routing flags based on findings:

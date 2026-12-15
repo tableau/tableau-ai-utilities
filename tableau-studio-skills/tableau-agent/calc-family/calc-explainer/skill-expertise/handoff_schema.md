@@ -1,6 +1,8 @@
 # Handoff Schema for `calc_explanation/1` (Locked)
 
-Every successful `calc-explainer` invocation emits this schema. Downstream skills (`calc-debugger`, `calc-optimizer`, `workbook-auditor`) may consume it. Schema is versioned; unknown versions refused by downstream per HC#8.
+Every successful `calc-explainer` invocation emits this schema. Downstream skills (`calc-debugger`, `calc-optimizer`, `workbook-auditor`) may consume it. Schema is versioned; unknown versions refused by downstream per HC#8 (refuse to fabricate).
+
+**Where it is emitted.** Not shown in the default chat output. When the user accepts a downstream routing or asks for the handoff, the payload is emitted once as a fenced YAML block after the explanation, so it stays in the conversation for the consuming skill. A saved explanation file ends with the same block.
 
 ## Full Schema
 
@@ -16,13 +18,15 @@ author_caption: {verbatim_or_null}
 aggregation_type: {row-level | aggregate | LOD-fixed | LOD-include | LOD-exclude | table-calc | unclassified | conflict}
 pattern_matched: {pattern_name_from_explanation_patterns_md | none}
 dimensions:
-  what_it_computes: {prose_string_3_to_5_sentences}
-  why_structured_this_way: {prose_string_3_to_5_sentences}
-  how_it_fits: {prose_string_3_to_5_sentences}
-  what_to_expect_at_runtime: {prose_string_3_to_5_sentences}
+  what_it_computes: {prose_string_3_sentences_or_1_in_short_mode}
+  why_structured_this_way: {prose_string_3_sentences_or_1_in_short_mode}
+  how_it_fits: {prose_string_3_sentences_or_1_in_short_mode}
+  what_to_expect_at_runtime: {prose_string_3_sentences_or_1_in_short_mode}
 reference_graph:
   parents: [{list_of_field_or_calc_names}]
   children: [{list_of_calc_names_using_this}]
+  worksheets: [{list_of_worksheet_names_using_this_or_empty}]
+  sets: [{list_of_set_names_referenced_or_empty}]
   cross_datasource_references: [{list_or_empty}]
   unresolved: [{list_or_empty}]
 routing_offered:
@@ -49,15 +53,15 @@ run_metadata:
 ## Field-by-Field
 
 - **schema_version.** Always exactly `calc_explanation/1`.
-- **calc_name / datasource_name.** Target calc identity. Disambiguated if the workbook has same-named calcs across datasources per HC#13.
-- **signal_source.** `handoff` if calc_documentation/1 was in session context AND referenced this calc; `local_extract` otherwise. Per HC#12.
+- **calc_name / datasource_name.** Target calc identity. Disambiguated if the workbook has same-named calcs across datasources per HC#13 (guide the user actively).
+- **signal_source.** `handoff` if calc_documentation/1 was in session context AND referenced this calc; `local_extract` otherwise. Per HC#12 (handoff-or-local source labeled). Shown to the user only as the plain-language Source line.
 - **handoff_reference.** ID of the calc_documentation/1 report consumed, or null if signal_source is local_extract.
-- **formula.** Verbatim from workbook XML. Same source as calc-documenter.
-- **author_caption.** Preserved verbatim per HC#11. Null if not present.
+- **formula.** Verbatim from workbook XML. Same source as calc-documenter. Always the full text, even when the chat display is truncated at 300 characters.
+- **author_caption.** Preserved verbatim per HC#11 (author caption preserved). Null if not present.
 - **aggregation_type.** One of six types from calc-documenter's classification. If cited from handoff, reused verbatim. If re-derived locally, matches the same six-type set per `explanation_patterns.md` precedence rules.
-- **pattern_matched.** Name of the pattern from `explanation_patterns.md` that fired for Dimension 2. `none` if no pattern matched (renders as "non-canonical structure" in prose per HC#4).
-- **dimensions.** Four fixed keys with 3-5 sentences each. Empty-state prose for absent references per HC#7.
-- **reference_graph.** Parents (uses), children (used by), cross-datasource references, unresolved references. Same shape as calc-documenter's per-calc entry but only for the target calc.
+- **pattern_matched.** Id of the pattern from `explanation_patterns.md` that fired for Dimension 2 (the chat describes it in plain words; the id appears only here). `none` if no pattern matched (renders as "non-canonical structure" in prose per HC#4, locked four-dimension model).
+- **dimensions.** Four fixed keys with exactly 3 sentences each (1 in short mode). Empty-state prose for absent references per HC#7 (sentinel discipline).
+- **reference_graph.** Parents (uses), children (used by), worksheets that use the calc, referenced sets (confirmed from workbook XML because sets are invisible to `resolve-field`), cross-datasource references, unresolved references. Same shape as calc-documenter's per-calc entry but only for the target calc. Lists are never truncated here.
 - **routing_offered.** Downstream routing offered post-delivery based on user question or explanation content:
   - `calc_debugger: true` if user asked about NULLs or the explanation surfaces a NULL-handling pattern.
   - `calc_optimizer: true` if user asked about performance or the explanation surfaces an optimize-candidate pattern (e.g., string-boolean-in-two-branches).
@@ -95,12 +99,12 @@ run_metadata:
 **"Unresolved-reference explanation":**
 
 - `reference_graph.unresolved` list has at least one entry.
-- Dimension 3 prose notes the resolution failure per HC#9.
+- Dimension 3 prose notes the resolution failure per HC#9 (partial-info handling).
 - Skill does not fabricate the missing reference.
 
 **"Ambiguous-name explanation":**
 
-- Skill asked one clarifying question per HC#13 before proceeding.
+- Skill asked one clarifying question per HC#13 (guide the user actively) before proceeding.
 - Handoff includes the datasource that was resolved.
 
 **"Stale-handoff explanation" (V5 fallback):**
@@ -114,4 +118,4 @@ run_metadata:
 
 ## Refuse to Guess
 
-If any required field cannot be populated, refuse delivery per HC#8. Never fake a pattern match. Never fabricate a reference. Never bypass HC#11 (author caption verbatim).
+If any required field cannot be populated, refuse delivery per HC#8 (refuse to fabricate). Never fake a pattern match. Never fabricate a reference. Never bypass HC#11 (author caption verbatim).

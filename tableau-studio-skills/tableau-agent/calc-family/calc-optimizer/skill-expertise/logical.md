@@ -29,7 +29,6 @@ Row-level logical operators, conditionals, and user-context predicates. Signatur
 | USERNAME | `USERNAME()` | String | Current username. |
 | USEREMAIL | `USEREMAIL()` | String | 2023.3+. Current user's email. |
 | USERDOMAIN | `USERDOMAIN()` | String | Domain portion of username. |
-| ISUSERADMIN | `ISUSERADMIN()` | Boolean | TRUE if user is site admin. |
 | ISFULLNAME | `ISFULLNAME(string)` | Boolean | TRUE if current user matches. |
 | ISUSERNAME | `ISUSERNAME(string)` | Boolean | TRUE if current user matches. |
 | ISMEMBEROF | `ISMEMBEROF(group_name)` | Boolean | TRUE if user is in group. |
@@ -39,7 +38,7 @@ Row-level logical operators, conditionals, and user-context predicates. Signatur
 - Boolean flag: `[Sales] > 500` returns Boolean directly, no IF needed.
 - NULL-safe default: `IFNULL([Field], 0)`.
 - Range bucketing: `IF [Sales] < 100 THEN 'Low' ELSEIF [Sales] < 500 THEN 'Med' ELSE 'High' END`.
-- Row-level security proxy: `IF [Region] = USERDOMAIN() OR ISUSERADMIN() THEN [Sales] END`.
+- Row-level security proxy: `IF ISMEMBEROF("Admins") OR [Region] = USERDOMAIN() THEN [Sales] END`.
 
 ## R-BOOL-01 Discipline
 

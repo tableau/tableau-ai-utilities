@@ -4,7 +4,7 @@ Maps author's natural-language what-if question to the right W-mechanism (W1-W6)
 
 ## Classification rules
 
-Apply in order. First match wins.
+Check the question against every rule and collect all rules that match. If exactly one rule matches, use it. If 2 or more match, ask the locked clarifier in "Ambiguous questions" and classify on the answer. If none match, use "Non-standard questions". Rule 6's "if" plus formula-shape signal is a fallback: it counts only when no other rule matches (almost every what-if contains "if"); Rule 6's phrase signals always count.
 
 ### Rule 1. Single-value reference
 
@@ -42,7 +42,7 @@ Apply in order. First match wins.
 
 **Match signals (locked exact-match list, case-insensitive).** "overlay," "compare to," "actual vs," "side by side," "on the same chart as."
 
-**Example.** "Show actual revenue vs. what revenue would be at target."
+**Example.** "Overlay actual sales vs. sales if we grew 10%." ("Show actual revenue vs. what revenue would be at target" also matches Rule 1 "target", so it gets the W1 or W5 clarifier.)
 
 **Classification.** W5 dual-axis overlay.
 
@@ -60,13 +60,13 @@ Apply in order. First match wins.
 
 **Example.** "Let the user pick a growth rate from 0 to 50% and update the chart."
 
-**Classification.** Parameter-only. Emit honest-limitation verdict (HC-3) with manual Desktop parameter path. State plainly that parameter authoring is weak in the current agent and recommend manual Desktop creation.
+**Classification.** Parameter-only. Offer the parameter route as an option (HC-3): the manual Desktop parameter path, or the built-in authoring skill (`tableau-desktop-authoring`), which can create the parameter after the author confirms but cannot change its value afterward. Also offer a fixed-value W1-W6 fallback if one fits.
 
 ### Rule 8. Monte Carlo or probabilistic
 
 **Match signals (locked exact-match list, case-insensitive).** "simulate," "probability," "distribution of outcomes," "monte carlo," "random."
 
-**Example.** "Simulate revenue outcomes if churn is between 5 and 15%."
+**Example.** "Simulate revenue outcomes for churn from 5 to 15%." (With "between", it also matches Rule 2 and gets the W2 or simulation clarifier.)
 
 **Classification.** Out of scope. Emit honest-limitation verdict. Recommend external modeling (R, Python, Excel) and import results back into Tableau.
 
@@ -82,9 +82,25 @@ Apply in order. First match wins.
 
 When the author's question matches two or more rules:
 
-1. Ask one clarifying question. Example: "Do you want a line at a specific value (W1), or do you want to see the projected trend (W3)?"
+1. Ask one clarifying question using the locked wording below, so the same ambiguous question always gets the same clarifier.
 2. Classify based on the answer.
 3. Do not pick for the author.
+
+**Locked clarifier.** Two rules: "Do you want {A} ({label A}), or {B} ({label B})?" Three or more: "Do you want {A} ({label A}), {B} ({label B}), or {C} ({label C})?" List the matched rules in rule-number order, using these locked phrases:
+
+| Rule | Phrase | Label |
+|---|---|---|
+| 1 | a line at a specific value | W1 |
+| 2 | a shaded band between two values | W2 |
+| 3 | the current trend projected forward | W3 |
+| 4 | a comparison of which members would move in or out of a group | W4 |
+| 5 | actual and hypothetical side by side on the same chart | W5 |
+| 6 | a reusable calculated field with the hypothetical built in | W6 |
+| 7 | a value the viewer can change themselves | needs a parameter |
+| 8 | a simulation of many possible outcomes | out of scope |
+| 9 | a statistical prediction with confidence bounds | Tableau Forecast |
+
+Example (Rules 1 and 3): "Do you want a line at a specific value (W1), or the current trend projected forward (W3)?"
 
 ## Non-standard questions
 
@@ -100,7 +116,8 @@ Example response: "I cannot map this question to a mechanism in my catalog. Coul
 | "Shade the 25th-75th percentile" | W2 | Range, "shade" |
 | "Where will revenue be in a year" | W3 | Projection, "where will" |
 | "Who moves into the top-10 if they grow 20%" | W4 | Membership, "moves into" |
-| "Overlay target on actuals" | W5 | Overlay, "overlay on" |
+| "Overlay a 10% lift on actuals" | W5 | Overlay, "overlay" |
+| "Overlay target on actuals" | W1 or W5 (clarifier) | "target" (Rule 1) and "overlay" (Rule 5) both match |
 | "Create a calc for revenue +20%" | W6 | Baked-in field, "create a calc" |
 | "Let the user choose growth 0-50%" | Parameter-only | Slider / user choice |
 | "Simulate outcomes with random churn" | Out of scope | Monte Carlo |

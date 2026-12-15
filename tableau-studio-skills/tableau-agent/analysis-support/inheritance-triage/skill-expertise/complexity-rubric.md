@@ -24,7 +24,9 @@ Sheets scoring 11-12 clamp to 10. In practice very few sheets hit above 10.
 - 2 points: 500-5000 marks.
 - 3 points: 5000+ marks.
 
-**Evidence source.** `get-summary-data` on the worksheet. If not called, author-reported ("about how many marks are on this sheet"). If neither available, default to 1 point and note "unverified mark count."
+**Evidence source.** `get-summary-data` on the worksheet (`maxRows: 1000`), issued with the sheet's `get-xml` call; the returned row count is the mark-count proxy. If not called, author-reported ("about how many marks are on this sheet"). If neither available, default to 1 point and note "unverified mark count."
+
+**Row cap.** `get-summary-data` returns at most 1000 rows, so a returned count of exactly 1000 means "1000 or more": score 2 (500-5000), and score 3 only when the author reports 5000+ marks. Rows approximate marks (one row per mark on most chart types); say "mark count from summary rows" in the factor breakdown.
 
 **Why it matters.** Dense sheets are harder to read and often harder to maintain. The score flags density as a complexity factor, not a quality judgment (HC-8).
 
@@ -45,7 +47,7 @@ Sheets scoring 11-12 clamp to 10. In practice very few sheets hit above 10.
 - 0 points: no table calcs on the sheet.
 - 1 point: at least one table calc on the sheet (quick table calcs count: Running Total, Difference From, Percent Difference, etc.).
 
-**Evidence source.** `get-xml` (`kind: worksheet`) on the worksheet itself. Table-calc pills are marked with a delta glyph in the per-worksheet XML. Note: `get-xml` (`kind: dashboard`) returns zone layout only and does not carry shelf-level pill annotations; use `get-xml` (`kind: worksheet`) for this check.
+**Evidence source.** `get-xml` (`kind: worksheet`) on the worksheet itself, plus the calc text from `list-available-fields`. The delta glyph on a table-calc pill exists only in the Desktop UI, not in the XML. In the worksheet XML, a quick table calc shows as a table-calc derivation on the field instance (for example a `pcto` (percent of total) or `rsum` (running total) prefix, or a `table-calc` element); a calc whose formula uses table-calc functions (RUNNING_, WINDOW_, RANK, INDEX, LOOKUP, TOTAL, FIRST, LAST, SIZE, PREVIOUS_VALUE) also counts. Note: `get-xml` (`kind: dashboard`) returns zone layout only and does not carry shelf-level pill annotations; use `get-xml` (`kind: worksheet`) for this check.
 
 **Why it matters.** Table calcs operate on viz state, not underlying data. Order-of-operations surprises are common when inheriting a sheet with table calcs.
 
@@ -98,7 +100,9 @@ The output must never say "this sheet is wrong" or "simplify this sheet." It nam
 - **Hidden sheets.** Score them, flag that they are hidden, and sort to the bottom of the ranked list.
 - **Sheets used only in dashboard actions.** Score normally. The inheriting author may need to understand them to understand the dashboard.
 - **Empty sheets.** Skip (score N/A). Route to worksheet-cleanup for the actual cleanup.
+- **Data app sheets.** Not empty: a data app (custom extension) has no shelf fields to score. Not scored, never N/A, never routed to worksheet-cleanup. A shelf-less sheet that can't be confirmed either way is "unscored (content not readable)" (`data_apps.md`).
 - **Sheets referencing deleted fields.** Score what can be scored. Flag the broken reference in the output.
+- **Sheets using sets or parameters.** A set filter, or a parameter-driven filter (for example a calc comparing a field to a parameter), on the Filters shelf counts toward C5 like any other filter. Sets are not visible to `list-available-fields`, so a set on the sheet can't be traced for C2 or C6: treat it as a raw field and add "set not traced" to that sheet's factor breakdown.
 
 ## Tie-breaking
 

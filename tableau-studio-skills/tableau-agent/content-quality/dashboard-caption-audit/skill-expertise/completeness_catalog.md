@@ -33,14 +33,15 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 
 ## DC-CAPTION-02 Dashboard-Caption-Missing
 
-**Check.** Every dashboard has a caption (subtitle) text if the dashboard's design intent implies one.
+**Check.** Every dashboard carries a context line (subtitle) in a text object. Dashboards have no native caption feature (only worksheets do), so a non-empty text object on the dashboard is the caption equivalent. Never look for a `<caption>` element on the dashboard.
 
 **Signals evaluated.**
 
-- Read `<dashboard>` element for `<caption>` child or dedicated caption text object.
-- Empty caption text or missing element fires this rule.
+- Read the dashboard's zones from `get-xml` (`kind: dashboard`, or the whole-workbook read).
+- Find text zones: `<zone type-v2='text'>` in current files, `<zone type='text'>` in older files, or `<text-object>`.
+- A text zone counts when its `<formatted-text>` content is non-empty after whitespace trim. The dashboard title does not count, and neither does a zone holding a data app sheet or a dashboard extension (`data_apps.md`).
 
-**Fires when.** Dashboard has no caption text present.
+**Fires when.** The dashboard has no text zone with non-empty content. (An empty text zone also fires DC-TEXT-EMPTY-05; both findings are reported.)
 
 **Severity.** Info. Captions are optional in most published workbooks; absence is a design choice more often than a defect.
 
@@ -53,10 +54,10 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 **Signals evaluated.**
 
 - Read `<worksheet>` element from `get-xml` (`kind: worksheet`) for each worksheet on a dashboard.
-- Look for `<title>` child with non-empty text.
+- Look for `<title>` child with non-empty text. An absent `<title>` element means the worksheet still uses its default title, which displays the sheet name.
 - Detect hidden-title states (`style='hidden'`, `show='false'`).
 
-**Fires when.** Worksheet on the dashboard has no `<title>` child, OR title is hidden, OR title text is empty after whitespace trim.
+**Fires when.** Worksheet on the dashboard has its title hidden, OR a `<title>` element is present but its text is empty after whitespace trim. An absent `<title>` element (default title showing the sheet name) does not fire this rule; if the sheet name itself is auto-generated (`Sheet 3`), DC-DEFAULT-NAME-06 fires instead.
 
 **Severity.** Warning. Missing worksheet title on a dashboard is a visible defect.
 
@@ -86,7 +87,7 @@ Every finding cites one of these rule IDs. No fabricated rules; no severity reas
 - Read `<zone type='text'>` or `<text-object>` elements from `get-xml` (`kind: dashboard`).
 - Look for `<formatted-text>` child with non-empty content.
 
-**Fires when.** Text object zone exists but has no `<formatted-text>` content, OR content is empty string after whitespace trim.
+**Fires when.** Text object zone exists but has no `<formatted-text>` content, OR content is empty string after whitespace trim. Never fires on a zone holding a data app sheet or a dashboard extension: those are not text objects (`data_apps.md`).
 
 **Severity.** Warning. Empty text zones render as blank rectangles on the dashboard.
 

@@ -57,7 +57,7 @@ notes: {optional_free_text}
 - **run_metadata.fallback_paths_used:** list of documented fallback paths triggered (e.g., `get-xml-fallback-to-list-available-fields`).
 - **handoff_ready:** `true` if the report is complete and downstream skills can consume it. `false` if there are unrecoverable gaps.
 - **handoff_block_reason:** required when `handoff_ready: false`. Concise reason string.
-- **notes:** optional free-text for reporter comments.
+- **notes:** optional free-text for reporter comments. When the dashboard holds data apps or extensions, list them here with the not-applicable skips and any "linkage not confirmed" parameters (`data_apps.md`). Not-applicable skips never go in `unscanned_checks` and don't set `handoff_ready: false`.
 
 ## Downstream Consumer Expectations
 

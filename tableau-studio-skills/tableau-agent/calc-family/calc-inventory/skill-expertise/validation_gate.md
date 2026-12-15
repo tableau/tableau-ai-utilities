@@ -1,8 +1,8 @@
-# Validation Gate (Read-Only, 3 Checks)
+# Validation Gate (Read-Only, 4 Checks)
 
-Every inventory passes all 3 checks before delivery. Any failure blocks delivery per HC#8. Fail-open is NOT applied — the skill is read-only, so a V-gate failure means the inventory itself is incomplete or inconsistent, not a mutation risk. Refuse delivery and diagnose.
+Every inventory passes all 4 checks before delivery. Any failure blocks delivery per HC#8. Fail-open is NOT applied — the skill is read-only, so a V-gate failure means the inventory itself is incomplete or inconsistent, not a mutation risk. Refuse delivery and diagnose.
 
-Different from calc-writer/debugger/optimizer/linter's 8-check gate because calc-inventory doesn't author anything. The 3-check gate is scoped to what a read-only cataloging skill can and must verify.
+Different from calc-writer/debugger/optimizer/linter's 8-check gate because calc-inventory doesn't author anything. The 4-check gate is scoped to what a read-only cataloging skill can and must verify.
 
 ## V1 — Entry Completeness
 
@@ -39,15 +39,30 @@ Verification steps:
 Verification steps:
 1. For every entry, iterate `references.nested_calcs`. Each name MUST match another entry's `calc_name` in the inventory.
 2. If a name does not match, move it from `references.nested_calcs` to `references.external_references` with a `notes` block explaining why (e.g., "references a calc from a different DS", "references a deleted or renamed calc").
-3. Cycle detection: depth-first traversal from every root calc (a calc with no downstream references). Termination on revisiting an already-marked node. Cycles are reported in top-level `cycle_report`, NOT silently included in `nested_calcs`.
+3. Cycle detection: depth-first traversal starting from every calc in the inventory, not only root calcs (a pure cycle such as A → B → A has no root, so a roots-only start misses it). A cycle is found when the traversal reaches a calc already on the current path. Cycles are reported in top-level `cycle_report`, NOT silently included in `nested_calcs`. Tableau rejects circular calc definitions, so this is a defensive check and `cycle_report` is normally empty; a found cycle usually means a broken or hand-edited calc.
 
 **Fail action:** V3 does NOT block delivery — unresolved references are moved to `external_references` with rationale. Cycles are reported, not resolved. V3 failure only blocks delivery if the reconciliation itself is broken (e.g., a name resolves to two different entries, which V2 should have caught first).
+
+## V4 — Pre-Report Audit
+
+**Check:** the rendered report agrees with the YAML it ships with.
+
+Verification steps:
+1. Summary "N calcs cataloged" equals `total_count` and the length of `calcs`.
+2. Summary "X unused" equals the length of `unused_calcs`, and the chat unused list names exactly the calcs in `unused_calcs`.
+3. Summary "Y with style flags" equals the number of entries with a non-empty `style_violations`; "Z with performance flags" equals the number with a non-empty `perf_advisory_flags`.
+4. Every name in `unused_calcs` has `usage.flag: unused`, and no calc referenced by another entry's `references.nested_calcs` is in `unused_calcs`.
+5. Cycles shown in the report equal the entries in `cycle_report`.
+6. Under the overflow or Summary mode rules, the "{K} other calcs" count equals `total_count` minus the rows shown.
+
+**Fail action:** recompute the summary and lists from the `calcs` entries (the entries are the source of truth), then re-run V4 once. If it still fails, refuse delivery and diagnose.
 
 ## Gate Execution Order
 
 1. V1 (entry completeness) first — cheapest to run, catches most failures.
 2. V2 (batch reconciliation) next — validates the inventory shape.
-3. V3 (reference-graph consistency) last — depends on V1 + V2 passing to have complete data.
+3. V3 (reference-graph consistency) next — depends on V1 + V2 passing to have complete data.
+4. V4 (pre-report audit) last — runs on the rendered report and final YAML.
 
 ## What V-Gate Does NOT Check
 
