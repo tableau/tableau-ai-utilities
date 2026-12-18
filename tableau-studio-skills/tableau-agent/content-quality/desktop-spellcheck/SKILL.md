@@ -101,7 +101,7 @@ This prevents 20-minute scans on workbooks that are already clean while never pr
 
 For each scoped category:
 
-**Default — one whole-workbook read.** Call `get-xml` (`kind: none`) once and take every scoped worksheet and dashboard category (titles, captions, text objects, tooltips, annotations, member aliases) from it, using the locations in `skill-expertise/xml_extraction_patterns.md`. Call `list-available-fields` and `get-datasources` in parallel for field aliases, calc names and parameters. If the whole-workbook read succeeds, skip the per-sheet reads in Tier 1. If it fails, times out or comes back truncated, use Tier 1.
+**Default — one whole-workbook read.** Call `get-xml` (no `kind`) once and take every scoped worksheet and dashboard category (titles, captions, text objects, tooltips, annotations, member aliases) from it, using the locations in `skill-expertise/xml_extraction_patterns.md`. Call `list-available-fields` and `get-datasources` in parallel for field aliases, calc names and parameters. If the whole-workbook read succeeds, skip the per-sheet reads in Tier 1. If it fails, times out or comes back truncated, use Tier 1.
 
 **Tier 1 — per-sheet MCP reads (when the whole-workbook read is unavailable).**
 - Worksheet titles/captions/tooltips/annotations: `get-xml` (`kind: worksheet`) on each standalone worksheet.
@@ -113,7 +113,7 @@ For each scoped category:
 **Wide workbooks.** When Tier 1 is used and the inventory has more than 100 worksheets and dashboards, read in batches of 25 and post a one-line progress note after each batch (for example "Read 50 of 180 sheets"). When total findings exceed 200, the full report goes to a file only; chat gets the compact summary, never the full report.
 
 **Tier 2 — disk fallback when Tier 1 fails.**
-If `get-xml` (`kind: worksheet`) returns an error on a dashboard-bound sheet (documented flakiness) and the whole-workbook read has not been tried yet, try `get-xml` (`kind: none`) once and take that sheet's text from it. Only if that also fails, ask the user for the `.twb` or `.twbx` path. Parse the XML directly. See `skill-expertise/xml_extraction_patterns.md` for the exact XPath-equivalent locations for each text category.
+If `get-xml` (`kind: worksheet`) returns an error on a dashboard-bound sheet (documented flakiness) and the whole-workbook read has not been tried yet, try `get-xml` (no `kind`) once and take that sheet's text from it. Only if that also fails, ask the user for the `.twb` or `.twbx` path. Parse the XML directly. See `skill-expertise/xml_extraction_patterns.md` for the exact XPath-equivalent locations for each text category.
 
 **Never guess.** If both tiers fail for a sheet, add it to the Not Scanned list in the final report and continue with what you have.
 
@@ -181,10 +181,10 @@ All tools are read-only. Tool names never appear in the user-facing report.
 |---|---|---|---|
 | 2.5 | `get-sheets` | Worksheet and dashboard inventory | Once per run; reuse a same-session result for the same unchanged workbook |
 | 2.5 | `get-workbook-extensions` | Which worksheets are data apps and which dashboards hold extensions, and whether each is packaged or loaded from a web address (`skill-expertise/data_apps.md`) | Once per run, with `get-sheets`. If unavailable or it fails twice, use rung 2 of detection |
-| 3 (default) | `get-xml` (`kind: none`) | Whole-workbook XML: titles, captions, text objects, tooltips, annotations, member aliases | Once. If it fails, times out or is truncated, use Tier 1 |
+| 3 (default) | `get-xml` (no `kind`) | Whole-workbook XML: titles, captions, text objects, tooltips, annotations, member aliases | Once. If it fails, times out or is truncated, use Tier 1 |
 | 3 | `list-available-fields`, `get-datasources` | Field aliases, calc names, parameter names and labels | In parallel with each other; independent of `get-xml` |
 | 3 (Tier 1) | `get-xml` as listed in Step 3 Tier 1 | Per-sheet reads when the whole-workbook read is unavailable | Standalone worksheets first, then dashboards; batches of 25 on workbooks with more than 100 sheets |
-| 3 (Tier 2) | none (file the user supplies) | Disk parse of the `.twb` or `.twbx` | Only after `get-xml` (`kind: none`) has also failed; ask for the path once |
+| 3 (Tier 2) | none (file the user supplies) | Disk parse of the `.twb` or `.twbx` | Only after `get-xml` (no `kind`) has also failed; ask for the path once |
 | Verification | `get-xml` (same read as the original) | Spot-check re-read | Only when total findings > 20 |
 | Optional | `activate-sheet`, then `capture-window-screenshot` | Show the user where a finding appears | Only on request; switch back to the user's sheet afterwards; never a text source |
 
@@ -214,7 +214,7 @@ After returning the report, offer this:
 | Workbook has no worksheets or dashboards | User pointed at an empty workbook | Report No stakeholder-visible text found. Confirm you are pointed at the correct workbook. |
 | Same string flagged 20+ times across the workbook | Likely a real term that should be allow-listed | Include in Allow-list suggestions section prominently |
 | Tool calls hang or fail while a dialog is open in Desktop | A modal dialog is blocking the agent | Ask the user to dismiss the dialog, then retry the blocked call once. |
-| Whole-workbook `get-xml` (`kind: none`) read times out or is truncated | Very large workbook XML | Fall back to the Tier 1 per-sheet reads (batches of 25 on wide workbooks). Anything still unread goes to Not Scanned with the reason. |
+| Whole-workbook `get-xml` (no `kind`) read times out or is truncated | Very large workbook XML | Fall back to the Tier 1 per-sheet reads (batches of 25 on wide workbooks). Anything still unread goes to Not Scanned with the reason. |
 | `get-workbook-extensions` is unavailable, fails twice, or doesn't name sheets | Tool missing from this build, or its output has no sheet names | Use rung 2 of detection (the Step 3 worksheet XML) in `skill-expertise/data_apps.md` and say in the header that data apps were found from sheet contents. If that can't tell either, list shelf-less sheets in Not Scanned as "content not readable", never as empty. |
 | An extension is listed but its sheet can't be matched to a worksheet name | Name mismatch in the extension list | Add `Extension "<name>": sheet not identified` to Not Scanned, and give every shelf-less worksheet a "content not readable" line (text inside it not checked). |
 | A worksheet has no fields on any shelf, and the extension list was available and doesn't name it | A normal sheet with nothing on it | Treat it as a normal sheet: scan its title and caption as usual, no Not Scanned line. |

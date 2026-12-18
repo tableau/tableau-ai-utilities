@@ -177,7 +177,7 @@ COLOR: None (single color) or [Category] for side-by-side distributions
 
 1. Check the real min/max of the measure first (put MIN/MAX on a throwaway detail/tooltip encoding and read with `get-summary-data`, or reason from `list-available-fields` if the range is obviously small/discrete). Don't guess a bin size blind.
 2. If the measure is a small-range discrete integer (e.g. order quantity 1-14), bin width 1 is correct and the "bin" is just the value itself — author a dimension calc via `author-calc` with `role: dimension`, formula `FLOOR([Measure])` (or `FLOOR([Measure]/binwidth)*binwidth` for a real bin width), caption e.g. "[Measure] Bin".
-3. Resolve the new calc's `column_ref` (it will be `[none:Calculation_XXXX:ok]` — an ordinal dimension instance), put it on Columns, and put `[cnt:Entity:qk]` (or `[cntd:Entity:qk]`) on Rows via `add-field` + `apply-worksheet`.
+3. Resolve the new calc's `columnRef` (it will be `[none:Calculation_XXXX:ok]` — an ordinal dimension instance), put it on Columns, and put `[cnt:Entity:qk]` (or `[cntd:Entity:qk]`) on Rows via `add-field` + `apply-worksheet`.
 4. Verify with `get-summary-data` on the two fields before reporting done — one row per bin value, monotonic bin axis, plausible counts.
 
 **Creating the bin:**

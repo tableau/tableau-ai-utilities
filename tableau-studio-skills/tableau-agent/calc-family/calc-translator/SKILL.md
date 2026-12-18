@@ -46,7 +46,7 @@ Translates a single calc expression from SQL, Excel, or Power BI DAX into a work
 - Data source connection setup or ETL
 - Query performance tuning on the source system
 - Parameter creation (out of scope; source parameter references become a handoff to the built-in authoring skill (`tableau-desktop-authoring`) or manual instructions)
-- Set or hierarchy creation — sets have no `column_ref` any tool can resolve (invisible to `list-available-fields`, `resolve-field`, and shelf placement regardless of creation method), so this is unresolvable through current tools. If a translation request also asks for a Top-N Set, propose a `RANK()`-based table calc filter instead (see Common Mistakes) — and hand the Filters-shelf placement to Worksheet Builder, which places filters through the worksheet XML (table-calc filters weren't covered by the 2026-12-03 re-test, so it gives manual steps if the read-back fails)
+- Set or hierarchy creation — sets have no `columnRef` any tool can resolve (invisible to `list-available-fields`, `resolve-field`, and shelf placement regardless of creation method), so this is unresolvable through current tools. If a translation request also asks for a Top-N Set, propose a `RANK()`-based table calc filter instead (see Common Mistakes) — and hand the Filters-shelf placement to Worksheet Builder, which places filters through the worksheet XML (table-calc filters weren't covered by the 2026-12-03 re-test, so it gives manual steps if the read-back fails)
 - Any mutation of the source SQL / Excel / DAX artifact
 - Deep performance optimization (defers to calc-optimizer)
 
@@ -77,7 +77,7 @@ Translates a single calc expression from SQL, Excel, or Power BI DAX into a work
 
 1. **Verification is mandatory.** Every translated calc is verified via get-summary-data on a scratch worksheet. If verification is impossible (data source disconnected, sheet creation blocked, cloud timeout), state "Unable to verify" explicitly and refuse to declare the translation complete.
 
-2. **Parameter-safe write path.** If the target data source contains any parameter-referencing calc (detected by scanning existing calc formulas for `[Parameters].` references), do not invoke `build-and-apply-worksheet` or `bind-template` with `auto_apply`. The corruption is silent and undetectable via formula readback. Use `add-worksheet` plus `add-field` only.
+2. **Parameter-safe write path.** If the target data source contains any parameter-referencing calc (detected by scanning existing calc formulas for `[Parameters].` references), do not invoke `apply-worksheet` with a `templatePlan` or `bind-template` with `autoApply`. The corruption is silent and undetectable via formula readback. Use `add-worksheet` plus `add-field` only, then `apply-worksheet` on the staged `worksheetFile`.
 
 3. **Bare parameter names.** When a translation includes a parameter reference, the Tableau formula uses the bare parameter name, never `[Parameters].[X]`. Double-qualification breaks author-calc silently.
 

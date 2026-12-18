@@ -20,7 +20,7 @@ The SKILL.md Error Handling table keeps one short detection and recovery rule pe
 
 **Detection:** The server-side Top-N splice only handles a single flat ranking — it cant express a rank that restarts per partition
 
-**Recovery:** Dont retry the templates `top_n` param. Build the base chart without `top_n` first, then add a per-partition rank manually: `author-calc` a `RANK(SUM([Measure]))` field, set its Compute Using (`ordering-type=Field`, `ordering-field=`) to the RANKED dimension (not the partition dimension — whatevers on the shelf but unaddressed becomes the automatic partition), then add a quantitative range filter (`included-values=in-range`, `min`/`max`) on that rank CI. See `calc_templates.md` → TOP N Per Group / Facet.
+**Recovery:** Dont retry the templates `topN` param. Build the base chart without `topN` first, then add a per-partition rank manually: `author-calc` a `RANK(SUM([Measure]))` field, set its Compute Using (`ordering-type=Field`, `ordering-field=`) to the RANKED dimension (not the partition dimension — whatevers on the shelf but unaddressed becomes the automatic partition), then add a quantitative range filter (`included-values=in-range`, `min`/`max`) on that rank CI. See `calc_templates.md` → TOP N Per Group / Facet.
 
 ***
 
@@ -90,13 +90,13 @@ The SKILL.md Error Handling table keeps one short detection and recovery rule pe
 
 **Detection:** The no-LLM classifier optimizes for *a* valid binding, not necessarily the grain the user meant; color-by-dimension is a color encoding, not an aggregation key, but auto-bind can still aggregate to it
 
-**Recovery:** After any `bind-template` auto_apply for scatter/correlation charts or any ask with colored by X, verify actual mark count via `get-xml` (`kind: worksheet`) or `get-summary-data` before reporting success. If marks collapsed to just the color dimensions cardinality, rebuild manually with a row-level identifier (e.g. Order ID) added to Detail so marks dont collapse. Confirmed 2026-08-06 on Orders Dirty (pie-by-Category bound the raw string field; scatter-by-Category collapsed ~1000 orders into 5 dots).
+**Recovery:** After any `bind-template` `autoApply` for scatter/correlation charts or any ask with colored by X, verify actual mark count via `get-xml` (`kind: worksheet`) or `get-summary-data` before reporting success. If marks collapsed to just the color dimensions cardinality, rebuild manually with a row-level identifier (e.g. Order ID) added to Detail so marks dont collapse. Confirmed 2026-08-06 on Orders Dirty (pie-by-Category bound the raw string field; scatter-by-Category collapsed ~1000 orders into 5 dots).
 
 ***
 
 ## 10. `refine-worksheet` errors on calc-backed measures
 
-**Failure:** `refine-worksheet` (`top_n`, `sort_direction`, `sort_by_field`) errors out whenever the measure on the shelf is a calculated field — including a plain `SUM()` cleanup wrapper, not just LOD/FIXED calcs
+**Failure:** `refine-worksheet` (`topN`, `sortDirection`, `sortByField`) errors out whenever the measure on the shelf is a calculated field — including a plain `SUM()` cleanup wrapper, not just LOD/FIXED calcs
 
 **Detection:** The refinement tools splice logic only handles native-field computed-sort/top-N XML shapes; any calc-backed measure trips the guard regardless of what the calc does
 
@@ -108,7 +108,7 @@ The SKILL.md Error Handling table keeps one short detection and recovery rule pe
 
 **Failure:** User asks for a Set (IN/OUT)
 
-**Detection:** Sets are not resolvable via `resolve-field`/`list-available-fields` and get silently dropped by `build-and-apply-worksheet`, regardless of how they were created or configured (see `skill-expertise/filter_context_gaps.md`)
+**Detection:** Sets are not resolvable via `resolve-field`/`list-available-fields` and get silently dropped when placed on a shelf, regardless of how they were created or configured (see `skill-expertise/filter_context_gaps.md`)
 
 **Recovery:** Default: give manual Desktop instructions for creating the set (Data pane → Create → Set, General tab for a member list or Condition tab for a formula/wildcard) rather than calling `author-set` — the tools output is equally unusable either way, so calling it adds no value when the set needs to actually work. Prefer a calculated field (`IF [field] = "X" THEN "X" ELSE "Other" END`) instead when native Set semantics (set actions, Show/Hide members) arent specifically needed — its fully verifiable. Only call `author-set` if the user explicitly wants a placeholder object despite the limitation, and say so plainly when you do.
 
@@ -126,7 +126,7 @@ The SKILL.md Error Handling table keeps one short detection and recovery rule pe
 
 ## 13. Same preflight error list on every apply
 
-**Failure:** Every `bind-template`/`build-and-apply-worksheet` apply fails with the SAME long list of preflight errors (undeclared calcs, malformed qualified names, invalid column-instance pivots, date fields bound as raw strings) regardless of chart type, fields, or build path tried
+**Failure:** Every `bind-template`/`apply-worksheet` apply fails with the SAME long list of preflight errors (undeclared calcs, malformed qualified names, invalid column-instance pivots, date fields bound as raw strings) regardless of chart type, fields, or build path tried
 
 **Detection:** Two possible causes, and they require different responses — do NOT assume its workbook corruption without testing first
 

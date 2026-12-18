@@ -50,7 +50,7 @@ Compares against exactly one baseline. Multi-snapshot history ("show me changes 
 ## What you'll need
 
 - Tableau Studio with the workbook open and the datasource connected
-- The MCP tools Workbook Auditor uses: `get-sheets`, `get-datasources`, `list-available-fields` (verbosity: full), `get-sheets` (`kind: worksheet` or `kind: dashboard`), `get-xml` (`kind: worksheet`; fallback for missing formulas, capped at 5 calcs per run), `get-xml` (`kind: none`; whole-workbook mode, for parameters and sets), `Read`, `Write`
+- The MCP tools Workbook Auditor uses: `get-sheets`, `get-datasources`, `list-available-fields` (verbosity: full), `get-sheets` (`kind: worksheet` or `kind: dashboard`), `get-xml` (`kind: worksheet`; fallback for missing formulas, capped at 5 calcs per run), `get-xml` (no `kind`; whole-workbook mode, for parameters and sets), `Read`, `Write`
 - A saved workbook so the snapshot writes next to it. If the workbook path resolves inside a temp directory (matched against a locked list of temp-path substrings: `\Temp\`, `/Temp/`, `AppData\Local\Temp`, `TableauTemp`, `AppData\Local\Tableau\Tableau\Caches`, `%TMP%`, `%TEMP%`), Workbook Auditor asks where to save instead.
 - On the first run against a workbook, no prior snapshot exists. Workbook Auditor tells you plainly, writes the baseline, and stops there. Future runs diff against it.
 

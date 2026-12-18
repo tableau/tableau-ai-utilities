@@ -177,7 +177,7 @@ COLOR: None (single color) or [Category] for side-by-side distributions
 
 1. Check the real min/max of the measure first (put MIN/MAX on a throwaway detail/tooltip encoding and read with `get-summary-data`, or reason from `list-available-fields` if the range is obviously small/discrete). Don't guess a bin size blind.
 2. If the measure is a small-range discrete integer (e.g. order quantity 1-14), bin width 1 is correct and the "bin" is just the value itself — author a dimension calc via `author-calc` with `role: dimension`, formula `FLOOR([Measure])` (or `FLOOR([Measure]/binwidth)*binwidth` for a real bin width), caption e.g. "[Measure] Bin".
-3. Resolve the new calc's `column_ref` (it will be `[none:Calculation_XXXX:ok]` — an ordinal dimension instance), put it on Columns, and put `[cnt:Entity:qk]` (or `[cntd:Entity:qk]`) on Rows via `add-field` + `apply-worksheet`.
+3. Resolve the new calc's `columnRef` (it will be `[none:Calculation_XXXX:ok]` — an ordinal dimension instance), put it on Columns, and put `[cnt:Entity:qk]` (or `[cntd:Entity:qk]`) on Rows via `add-field` + `apply-worksheet`.
 4. Verify with `get-summary-data` on the two fields before reporting done — one row per bin value, monotonic bin axis, plausible counts.
 
 **Creating the bin:**
@@ -241,7 +241,7 @@ REFERENCE LINE: [Target value] | per cell | short marker line
 
 **Clarify first — "heatmap" is ambiguous.** When the ask is "heatmap of [measure] by [dim A] and [dim B]," people commonly mean a **highlight table** (numeric value shown per cell, shaded by color intensity), not a color-only grid with no labels. Ask which one before building unless already specified: "Highlight table (numbers + color)" vs. "Pure heatmap (color only, no numbers)."
 
-**No dedicated crosstab template exists.** `bind-template` misroutes this ask (e.g. to `trend-line-chart`), and the only heatmap-named template (`change-over-time-calendar-heatmap`) is a year×month calendar heatmap that drops any additional categorical dimension. Build manually:
+**Primary path: `bind-template`.** It binds this ask to `correlation-highlight-table`: two categorical dimensions on Rows and Columns, the measure on color, text and tooltip, Square marks with labels on (confirmed 2026-12-17 on Profit by Category x Region). For the pure color-only variant, `remove-field` the measure from text, then `apply-worksheet`. Don't use `change-over-time-calendar-heatmap` unless the ask is year × month; it drops any additional categorical dimension. Target spec:
 
 ```
 MARK TYPE: Square
@@ -251,13 +251,13 @@ COLOR: [Measure] | SUM
 TEXT: [Measure] | SUM (highlight-table variant only — omit for a pure color-only heatmap)
 ```
 
-**Build steps (same path as the SKILL.md Phase 4 heatmap early exit):**
+**Manual fallback, only if `bind-template` fails:**
 1. `add-worksheet` to create a blank sheet.
 2. `add-field`: dimension A → rows, dimension B → cols, measure → color, and (highlight-table variant only) the same measure → text.
 3. `get-xml` (`kind: worksheet`), set `<mark class="Square">` (plus the `mark-labels-show`/`mark-labels-cull` format attrs for the highlight-table variant), then `apply-worksheet` once.
 4. Verify cell count via `get-summary-data` — rows × cols members should equal the returned row count.
 
-**Fallback (older route), only if step 2 fails:** scaffold via any two-field template (e.g. `magnitude-simple-bar` with dimension A + measure), then hand-edit the worksheet XML — add dimension B's column def/column-instance, set `<mark class="Square">`, put each dimension on its own shelf (rows/cols), and encode the measure on `color` (+ `text` and `mark-labels-show`/`mark-labels-cull` format attrs for the highlight-table variant). Remove any stale title/axis-title text left over from the scaffold template. Then run step 4.
+**Older fallback, only if step 2 of the manual fallback fails:** scaffold via any two-field template (e.g. `magnitude-simple-bar` with dimension A + measure), then hand-edit the worksheet XML — add dimension B's column def/column-instance, set `<mark class="Square">`, put each dimension on its own shelf (rows/cols), and encode the measure on `color` (+ `text` and `mark-labels-show`/`mark-labels-cull` format attrs for the highlight-table variant). Remove any stale title/axis-title text left over from the scaffold template. Then run step 4.
 
 ***
 

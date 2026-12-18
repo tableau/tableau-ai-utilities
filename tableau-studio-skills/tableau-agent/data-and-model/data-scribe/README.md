@@ -48,7 +48,7 @@ Calculated fields output in dependency order (leaf calcs first, compound calcs a
 
 - Tableau Studio with the workbook open and the datasource actively connected
 - A saved workbook so Data Scribe can write the dictionary next to it. If the workbook path resolves inside a temp directory (e.g. `AppData\Local\Temp`), you'll be asked where to save instead of defaulting there.
-- The MCP tools Data Scribe uses: `get-sheets`, `get-datasources`, `get-workbook-extensions`, `list-available-fields` (verbosity: full), `get-xml` (`kind: none` and `kind: worksheet`), `add-worksheet`, `delete-sheet`, `add-field`, `apply-worksheet`, `get-summary-data`, `resolve-field`, `Write`
+- The MCP tools Data Scribe uses: `get-sheets`, `get-datasources`, `get-workbook-extensions`, `list-available-fields` (verbosity: full), `get-xml` (no `kind` and `kind: worksheet`), `add-worksheet`, `delete-sheet`, `add-field`, `apply-worksheet`, `get-summary-data`, `resolve-field`, `Write`
 - File format preference: plain text (`.txt`) or Markdown (`.md`). Data Scribe asks; no silent default.
 
 ## Example walkthrough
@@ -114,11 +114,11 @@ The file itself follows the template in `skill-expertise/output_template.md`: a 
 - **Sets and Hierarchies are not scanned.** No reliable discovery tool exists for this environment. The Notes section states this explicitly rather than silently omitting the sections.
 - **Parameters come from the workbook XML.** If the whole-workbook read fails, Data Scribe falls back to calc formula scanning, and a parameter no calc references won't appear; it then says so plainly ("no parameters found via calc scanning — this does not guarantee none exist").
 - **Parameter allowable values are best-effort.** One `resolve-field` attempt per parameter, then the Parameters datasource read; if neither yields a domain, Data Scribe records "unknown — check parameter definition in Desktop" and moves on. Never calls `author-parameter` to probe (this skill is read-only).
-- **Hard stop on parameter-referencing calcs during sampling.** If any calc on the datasource references a parameter, Data Scribe will not call `build-and-apply-worksheet` or worksheet-mutating tools during Phase 4. This is a confirmed unresolved corruption risk. Sample values won't be gathered in that case; the file states this plainly.
+- **Hard stop on parameter-referencing calcs during sampling.** If any calc on the datasource references a parameter, Data Scribe will not call `bind-template` or worksheet-mutating tools during Phase 4. This is a confirmed unresolved corruption risk. Sample values won't be gathered in that case; the file states this plainly.
 - **Cloud connections may return timeouts.** Snowflake, BigQuery, Databricks, Redshift, and similar have higher per-query latency. A timeout is treated as a dropped connection, not a tool outage, and affected fields get "Cloud connection timeout — retry after re-authenticating in Desktop."
 - **Very large live connections (300+ fields) sample fewer rows.** Default `maxRows: 100` on those to keep response time reasonable.
 - **Can't see inside data apps.** It finds them and skips the checks that read shelves: fields a data app may use are marked usage not confirmed instead of unused, and app sheets are never reused for sampling.
-- **Blended (not related) datasources have a real tool limitation.** `build-and-apply-worksheet` refuses to bind fields from two different datasources onto one template. Sampling each blended datasource's own fields works normally; sampling cross-datasource blend behavior requires you to build the minimal worksheet manually in Desktop.
+- **Blended (not related) datasources have a real tool limitation.** `bind-template` refuses to bind fields from two different datasources onto one template. Sampling each blended datasource's own fields works normally; sampling cross-datasource blend behavior requires you to build the minimal worksheet manually in Desktop.
 
 ## Troubleshooting
 

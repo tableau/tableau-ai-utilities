@@ -44,7 +44,7 @@ Terminology consistency ("Target" vs "Budget", "customer" vs "client") is delibe
 ## What you'll need
 
 - Tableau Studio with the workbook open
-- The MCP tools Desktop Spellcheck uses: `get-xml` (`kind: worksheet`), `list-available-fields`, `get-datasources`, `get-sheets`, plus `get-xml` (`kind: none`) for the default whole-workbook read
+- The MCP tools Desktop Spellcheck uses: `get-xml` (`kind: worksheet`), `list-available-fields`, `get-datasources`, `get-sheets`, plus `get-xml` (no `kind`) for the default whole-workbook read
 - `skill-expertise/allow-list.txt`, which ships with the skill and is pre-filled with Tableau, Salesforce, and common business terms. Add your own terms to it. If it's missing, a minimal fallback list is used and a warning is printed.
 - **Keep a copy of your added terms before updating the skill.** Installing a new version replaces `skill-expertise/allow-list.txt`; merge your terms back in afterward.
 - For dashboard-bound sheets where `get-xml` (`kind: worksheet`) fails, you'll be asked for the `.twb` or `.twbx` file path so the XML can be parsed directly from disk.

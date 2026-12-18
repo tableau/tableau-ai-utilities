@@ -40,7 +40,7 @@ Opinionated by design. It picks the best chart and explains why in one sentence.
 ## What you'll need
 
 - Tableau Studio with a datasource actively connected
-- The MCP tools Worksheet Builder uses: `list-available-fields`, `resolve-field`, `bind-template`, `refine-worksheet`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `author-calc`, `get-xml` (`kind: worksheet`), `get-summary-data`
+- The MCP tools Worksheet Builder uses: `list-available-fields`, `resolve-field`, `bind-template`, `refine-worksheet`, `add-field`, `remove-field`, `list-templates`, `build-worksheets-from-templates`, `apply-worksheet`, `author-calc`, `get-xml` (`kind: worksheet`), `get-summary-data`
 - If your build needs a parameter, Worksheet Builder first checks for a suitable existing one. If none fits, it proposes the name, type, allowable values and default, creates it with `author-parameter` only after you approve, and confirms it landed before using it.
 
 ## Example walkthrough

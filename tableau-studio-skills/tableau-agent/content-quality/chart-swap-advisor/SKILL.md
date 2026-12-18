@@ -108,7 +108,7 @@ Full detail in `skill-expertise/anti_patterns.md`. Summary:
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `bind-template`, `build-and-apply-worksheet`, `author-calc`, `add-field`, `remove-field`, or any mutating tool. Every recommendation is a Worksheet Builder handoff or a manual Desktop instruction the user applies.
+**HC#1 Read-only always.** Never invoke `bind-template`, `author-calc`, `add-field`, `remove-field`, or any mutating tool. Every recommendation is a Worksheet Builder handoff or a manual Desktop instruction the user applies.
 
 **HC#2 One worksheet per run.** Multi-worksheet advisory is refused. Users invoke separately per worksheet, or route to `viz-planner` for dashboard-level chart-mix.
 

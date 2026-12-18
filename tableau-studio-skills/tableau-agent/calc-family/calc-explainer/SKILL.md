@@ -76,14 +76,14 @@ Every explanation includes these four dimensions in this order:
 
 - **Phase 0 Scope.** Confirm workbook is open via `get-sheets`. If the user says "this calc" without a name, call `get-desktop-state` for the active sheet, read that sheet with `get-xml` (kind: worksheet), and use the calc on it if exactly one calc (a field with a formula) is used there; if there are several, list them and ask which one; if there are none, ask for the calc name. If no calc is named or implied, ask for the calc name. Call `list-available-fields` once and keep the result for Phase 2. Resolve via `resolve-field`. If ambiguous across datasources and the user did not name one, ask one clarifying question.
 - **Phase 1 Handoff Check.** Look for `calc_documentation/1` handoff in session context. If present AND references the target calc, use it for Dimension 3 (reference-graph) and Dimension 4 (aggregation classification). Set `handoff_consumed: true`. Otherwise proceed to Phase 2.
-- **Phase 2 Local Extract (if no handoff).** Read the formula from the Phase 0 `list-available-fields` result (do not call it again). **Formula-not-returned branch:** if that result has no formula text for the target calc, read the calc's definition from one `get-xml` (kind: none) call; if the formula is still empty, deliver with a `Partial:` line naming the dimensions not checked (Dimensions 1, 2 and 4 need the formula; Dimension 3 children can still be built) and render those dimensions as "Not checked: formula text unavailable." Parse formula for field references. Resolve each via `resolve-field`. Classify aggregation via `explanation_patterns.md` precedence rules (same six types as calc-documenter). Build the local reference graph from one `get-xml` (kind: none) read (reuse it if the branch above already made it): scan the other calcs in the same datasource for references to this calc (used-by list), and scan each worksheet for use of the calc (worksheets list). Search by the calc's internal name (for example `[Calculation_123...]`) as well as its caption, because formulas and worksheets in the XML refer to calcs by internal name.
+- **Phase 2 Local Extract (if no handoff).** Read the formula from the Phase 0 `list-available-fields` result (do not call it again). **Formula-not-returned branch:** if that result has no formula text for the target calc, read the calc's definition from one `get-xml` (no `kind`) call; if the formula is still empty, deliver with a `Partial:` line naming the dimensions not checked (Dimensions 1, 2 and 4 need the formula; Dimension 3 children can still be built) and render those dimensions as "Not checked: formula text unavailable." Parse formula for field references. Resolve each via `resolve-field`. Classify aggregation via `explanation_patterns.md` precedence rules (same six types as calc-documenter). Build the local reference graph from one `get-xml` (no `kind`) read (reuse it if the branch above already made it): scan the other calcs in the same datasource for references to this calc (used-by list), and scan each worksheet for use of the calc (worksheets list). Search by the calc's internal name (for example `[Calculation_123...]`) as well as its caption, because formulas and worksheets in the XML refer to calcs by internal name.
 - **Phase 3 Compose Explanation.** For each of the four dimensions, generate exactly 3 sentences (1 in short mode) grounded in the extracted signals. Cite formula substrings, referenced calcs, and matched patterns. When more than one pattern matches, cite them in the `explanation_patterns.md` Pattern Precedence order (outermost structural pattern first, then the inner detail).
 - **Phase 4 Validate.** Run the V-gate (V1-V6): dimension coverage, formula citation, reference grounding, handoff-or-local source labeled, formula-hash cross-check, and runtime-type consistency.
 - **Phase 5 Deliver.** Compact single-tier chat output. Optional handoff to calc-debugger if user asks about NULL behavior, or to calc-optimizer if user asks about performance.
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, `build-and-apply-worksheet`, or any mutating tool. Explanation is emitted; nothing is written back to the workbook.
+**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, `apply-worksheet`, or any mutating tool. Explanation is emitted; nothing is written back to the workbook.
 
 **HC#2 One calc per run.** Multi-calc explanations refused; route to `calc-documenter` for bulk. User invokes calc-explainer separately per calc.
 
@@ -99,7 +99,7 @@ Every explanation includes these four dimensions in this order:
 
 **HC#8 Refuse to fabricate.** V-gate refuses explanations that cite formula substrings not present in the actual formula, or reference calcs not present in the workbook.
 
-**HC#9 Partial-info handling.** If the calcs formula references a field that `resolve-field` cannot locate (deleted, renamed), render as `unresolved: <raw>` and note the resolution failure in Dimension 3 rather than fabricating. Sets are invisible to `resolve-field` and `list-available-fields`, so before labeling a reference unresolved, search the `get-xml` (kind: none) read for a set (`<group>` entry) with that name; if found, list it as `set: <name>` instead.
+**HC#9 Partial-info handling.** If the calcs formula references a field that `resolve-field` cannot locate (deleted, renamed), render as `unresolved: <raw>` and note the resolution failure in Dimension 3 rather than fabricating. Sets are invisible to `resolve-field` and `list-available-fields`, so before labeling a reference unresolved, search the `get-xml` (no `kind`) read for a set (`<group>` entry) with that name; if found, list it as `set: <name>` instead.
 
 **HC#10 Adjacent-skill routing.** Route every out-of-scope request to the peer named in Do NOT Trigger On; never perform that peer's task here.
 
@@ -176,13 +176,13 @@ V-gate failure on V1-V4 or V6 blocks delivery per HC#8 (refuse to fabricate). V5
 
 - **Phase 0.** `get-desktop-state` only when the user says "this calc" without a name, then `get-xml` (kind: worksheet) on the active sheet. `get-sheets` (never twice per run). `list-available-fields` for calc lookup (once; the result is reused in Phase 2). `resolve-field` on the target calc name.
 - **Phase 1.** In-memory handoff check. No tool calls.
-- **Phase 2 (if no handoff).** Formula text from the Phase 0 `list-available-fields` result on the target datasource. `get-xml` (kind: none), once: formula fallback when the text was not returned, set check per HC#9 (partial-info handling), and the used-by scan (other calcs in the same datasource and every worksheet, matched on the calc's internal name and caption). `resolve-field` per formula reference (batched, 20 per parallel call).
+- **Phase 2 (if no handoff).** Formula text from the Phase 0 `list-available-fields` result on the target datasource. `get-xml` (no `kind`), once: formula fallback when the text was not returned, set check per HC#9 (partial-info handling), and the used-by scan (other calcs in the same datasource and every worksheet, matched on the calc's internal name and caption). `resolve-field` per formula reference (batched, 20 per parallel call).
 - **Phase 3-4.** In-memory composition and validation. No tool calls.
 - **Phase 5.** Chat delivery. No tool calls unless the user asks to save the explanation.
 
-**Batching rules.** `resolve-field` batches capped at 20 per parallel call (matches calc-documenter HC#5, batching cap). Never call `get-sheets` or `list-available-fields` twice per run. Call `get-xml` (kind: none) at most once per run.
+**Batching rules.** `resolve-field` batches capped at 20 per parallel call (matches calc-documenter HC#5, batching cap). Never call `get-sheets` or `list-available-fields` twice per run. Call `get-xml` (no `kind`) at most once per run.
 
-**Scale.** The used-by list always comes from the one `get-xml` (kind: none) read, never from per-calc reads, including for datasources with more than 100 calcs. Cap the children and worksheet display per the Overflow rule (10, then "+N more").
+**Scale.** The used-by list always comes from the one `get-xml` (no `kind`) read, never from per-calc reads, including for datasources with more than 100 calcs. Cap the children and worksheet display per the Overflow rule (10, then "+N more").
 
 **Early-exit condition.** If the calc name doesnt resolve after user disambiguation, exit gracefully with Calc {name} not found in the open workbook. Closest matches: {top 3}. Which one?
 
@@ -225,7 +225,7 @@ Emits `calc_explanation/1` per `skill-expertise/handoff_schema.md`. Consumed by:
 | Calc name ambiguous across datasources | Ask one clarifying question with datasource names. |
 | `get-sheets` fails | Retry once. If still failing, exit gracefully. |
 | `list-available-fields` returns partial | Exit with explicit failure per Known Limitations; do not fabricate. |
-| Formula text not returned for the target calc | Read it from `get-xml` (kind: none). If still empty, deliver with `Partial:` naming the dimensions not checked (Phase 2 formula-not-returned branch). |
+| Formula text not returned for the target calc | Read it from `get-xml` (no `kind`). If still empty, deliver with `Partial:` naming the dimensions not checked (Phase 2 formula-not-returned branch). |
 | `resolve-field` returns no match for a formula reference | Check the `get-xml` read for a set with that name; if found, list as `set: <name>`. Otherwise render as `unresolved: <raw>` in Dimension 3 per HC#9 (partial-info handling). |
 | A modal dialog in Desktop blocks tool calls (calls hang or fail while a dialog is open) | Ask the user to dismiss the dialog in Tableau Desktop, then retry the call once. |
 | Handoff exists but doesnt reference the target calc | Fall back to local extract per HC#12 (handoff-or-local source labeled). Note in `signal_source: local_extract`. |

@@ -67,7 +67,7 @@ notes: {optional_free_text}
 
 ## Downstream Consumer Expectations
 
-- **`worksheet-builder`.** Consumes `recommendation.rebuild_handoff_payload` when verdict is Swap Recommended or Anti-Pattern Block. Presents its own build plan to the user for approval before invoking `bind-template` or `build-and-apply-worksheet`.
+- **`worksheet-builder`.** Consumes `recommendation.rebuild_handoff_payload` when verdict is Swap Recommended or Anti-Pattern Block. Presents its own build plan to the user for approval before invoking `bind-template`.
 - **`viz-planner`.** Consumes multiple recommendations to inform dashboard-level chart-mix decisions.
 - **`workbook-auditor`.** Consumes recommendations to enrich change digests when the user rebuilds.
 

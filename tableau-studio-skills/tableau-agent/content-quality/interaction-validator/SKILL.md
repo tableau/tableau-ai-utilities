@@ -6,7 +6,7 @@ description: "Use when the user says 'Test my actions', 'is this filter working?
 # Interaction Validator
 
 Post-build behavioral verification for dashboard wiring. Action and zone
-configuration is readable (`get-xml` `kind: none` for actions, `kind: dashboard`
+configuration is readable (`get-xml` with no `kind` for actions, `kind: dashboard`
 for zones), so the Structural Check confirms each action's source, targets and
 field mapping and each zone's visibility binding, and quotes the configuration
 behind every structural finding. No tool fires an interaction (see Platform
@@ -41,7 +41,7 @@ Phases below point here instead of repeating dated notes.
 - **No tool sets an existing parameter's value.** `author-parameter` is create-only (details in Phase 1), so the parameter sweep can't run.
 - **No tool simulates a mark selection.** Filter, set and highlight actions fire on select or hover, so none of them can be triggered.
 - **Filters shelf:** reachable since 2026-12-03 only by editing and applying worksheet XML, which mutates the sheet. This read-only skill never does it, and a Filters-shelf filter isn't the same event as a mark selection anyway.
-- **Action and zone configuration is readable.** `get-xml` (`kind: none`) returns the whole workbook, including every action's source, targets and field setting; `get-xml` (`kind: dashboard`) returns the dashboard's zones and, where set, their visibility binding. The Structural Check uses both.
+- **Action and zone configuration is readable.** `get-xml` (no `kind`) returns the whole workbook, including every action's source, targets and field setting; `get-xml` (`kind: dashboard`) returns the dashboard's zones and, where set, their visibility binding. The Structural Check uses both.
 - **Sets** are invisible to the field tools (`list-available-fields`, `resolve-field`); find a set's name in a set action's configuration or a calc formula, or ask the user.
 - **Modal dialogs** in Desktop can block tool calls; ask the user to dismiss them.
 
@@ -55,7 +55,7 @@ Phases below point here instead of repeating dated notes.
 - `list-available-fields` — field landscape and type metadata
 - `get-summary-data` — read actual data (baseline health, tooltip field presence)
 - `get-xml` (`kind: dashboard`) — Structural Check: zones, member sheets and zone visibility bindings of the target dashboard
-- `get-xml` (`kind: none`) — Structural Check: whole-workbook XML; read only the actions, the Parameters data source and the datasource sections (extract or live)
+- `get-xml` (no `kind`) — Structural Check: whole-workbook XML; read only the actions, the Parameters data source and the datasource sections (extract or live)
 - `activate-sheet` + `capture-window-screenshot` — Phase 4, optional: one screenshot of the dashboard to see which zones are showing right now. `activate-sheet` only changes which tab is showing; switch back to the user's sheet afterwards.
 
 ### Not Supported (platform gaps)
@@ -65,7 +65,7 @@ Phases below point here instead of repeating dated notes.
 - Mark selection simulation — no tool exists for this
 
 **get-summary-data**
-- `worksheet` (string, optional if only one sheet) — target sheet name/id
+- `worksheetId` (string, required) — target worksheet id from `get-sheets`, not the sheet name
 - `columns` (array of strings, optional) — field names to include; omit for all shelved fields
 - `maxRows` (integer, default 200, max 1000, optional)
 - Returns: untyped tabular data matching the worksheets current shelf/encoding state. Row shape is not formally specified by the platform — parse dynamically based on what comes back.
@@ -142,7 +142,7 @@ The Structural Check reads below can be issued together with the baseline `get-s
 
 Runs on every validation. It reads how the wiring is configured; it cannot fire an interaction, so a clean structural result means "wiring present and consistent", never PASS.
 
-1. **Reads (issue together):** `get-xml` (`kind: dashboard`) for the target dashboard: member sheets, zones, and any zone visibility binding (the field or parameter a zone's visibility is tied to). `get-xml` (`kind: none`): the whole workbook. Actions are stored at workbook level, so read every action's name, type, trigger (select, hover or menu), source sheet(s), target sheets (or target dashboard minus any excluded sheets) and, for filter actions, the field setting (All Fields, or Selected Fields with source-to-target field pairs). Keep only actions whose source is this dashboard or a sheet on it. From the same read, note the Parameters data source and whether each datasource is an extract or live; ignore everything else.
+1. **Reads (issue together):** `get-xml` (`kind: dashboard`) for the target dashboard: member sheets, zones, and any zone visibility binding (the field or parameter a zone's visibility is tied to). `get-xml` (no `kind`): the whole workbook. Actions are stored at workbook level, so read every action's name, type, trigger (select, hover or menu), source sheet(s), target sheets (or target dashboard minus any excluded sheets) and, for filter actions, the field setting (All Fields, or Selected Fields with source-to-target field pairs). Keep only actions whose source is this dashboard or a sheet on it. From the same read, note the Parameters data source and whether each datasource is an extract or live; ignore everything else.
 2. **Action rules.** Apply in this order and stop at the first failure for that action:
    - **S1 Source:** every source sheet is a member sheet of this dashboard. Fail: Dead Wiring, "source sheet [X] is not on this dashboard".
    - **S2 Target:** every target sheet exists in the workbook, and a target on this dashboard is one of its member sheets. Fail: Dead Wiring, "target [X] not found".
@@ -409,7 +409,7 @@ test (e.g. no parameters exist).
 | Parameter change fails | Report could not test [parameter] — verify it exists and has a valid domain and move on. |
 | `author-parameter` errors caption collision when trying to change an existing parameters value | This is the expected outcome (see Platform Status), not a transient failure — do not retry. Report per Phase 1s guidance: no tool sets an existing parameters value; give manual test instructions instead. |
 | Filter/set action test needs to simulate a mark selection | No tool does this (see Platform Status). A Filters-shelf filter isn't a valid proxy, and this read-only skill doesn't edit sheets to stage one. Do not stage an `add-field` edit and leave it unapplied as a substitute — report cannot verify, manual check required per Phases 2-3s guidance instead. |
-| `get-xml` (`kind: dashboard` or `kind: none`) fails or times out | Retry once. Still failing: mark the Structural Check "not checked", fall back to name-based zone detection and manual checks, and say so in the Summary. |
+| `get-xml` (`kind: dashboard` or no `kind`) fails or times out | Retry once. Still failing: mark the Structural Check "not checked", fall back to name-based zone detection and manual checks, and say so in the Summary. |
 | A tool call hangs or returns a garbled result (a Desktop dialog may be open) | Ask the user to dismiss any open dialog in Tableau Desktop, then retry once. Don't keep issuing calls while a dialog may be blocking. |
 | Dashboard has 8+ candidate source sheets | Cap at 6 (or user-specified cap), ask the user which to prioritize. |
 | Set detection fails | Report the limitation, ask the user to name the set. |

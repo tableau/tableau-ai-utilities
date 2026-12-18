@@ -114,7 +114,7 @@ Full detail lives in `skill-expertise/preflight_catalog.md`. Summary:
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, `build-and-apply-worksheet`, or any mutating tool. Every finding is a Desktop-fix instruction the user applies manually.
+**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, or any mutating tool. Every finding is a Desktop-fix instruction the user applies manually.
 
 **HC#2 One dashboard per run.** Multi-dashboard audits require the user to invoke the skill once per dashboard. Batching is refused per HC#3.
 

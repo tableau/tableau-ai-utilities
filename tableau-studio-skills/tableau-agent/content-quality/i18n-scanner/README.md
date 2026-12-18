@@ -44,7 +44,7 @@ Severity is locked to three tiers by pattern match, not by model judgment. A har
 ## What you'll need
 
 - Tableau Studio with the workbook you want scanned already open and connected
-- The MCP tools i18n Scanner uses: `get-datasources`, `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet`, `kind: dashboard`, `kind: none`), `Read`, `Write`
+- The MCP tools i18n Scanner uses: `get-datasources`, `list-available-fields`, `get-sheets`, `get-xml` (`kind: worksheet`, `kind: dashboard`, no `kind`), `Read`, `Write`
 - A save location for the two output files (defaults to your Downloads folder)
 - Optional: a target audience note ("EU customers", "Japan"). Affects Critical severity assignment for date-format collisions and currency findings. If unspecified, i18n Scanner defaults to "general international" and applies Critical to any US-specific hard-coding.
 

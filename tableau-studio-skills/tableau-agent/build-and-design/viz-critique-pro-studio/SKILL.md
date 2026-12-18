@@ -247,7 +247,7 @@ Ethics-capped scores use the tier of the cap, not the raw score. Never sarcastic
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `bind-template`, `build-and-apply-worksheet`, `author-calc`, or any mutating tool. Every recommendation is Desktop-manual or a routing to a build skill.
+**HC#1 Read-only always.** Never invoke `bind-template`, `apply-worksheet`, `author-calc`, or any mutating tool. Every recommendation is Desktop-manual or a routing to a build skill.
 
 **HC#2 One dashboard per run.** Multi-dashboard critiques refused. Users invoke separately.
 

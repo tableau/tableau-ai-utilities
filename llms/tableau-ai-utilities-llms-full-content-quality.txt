@@ -64,7 +64,7 @@ Source: https://tableau.github.io/tableau-ai-utilities/tableau-studio-skills/tab
 # Interaction Validator
 
 Post-build behavioral verification for dashboard wiring. Action and zone
-configuration is readable (`get-xml` `kind: none` for actions, `kind: dashboard`
+configuration is readable (`get-xml` with no `kind` for actions, `kind: dashboard`
 for zones), so the Structural Check confirms each action's source, targets and
 field mapping and each zone's visibility binding, and quotes the configuration
 behind every structural finding. No tool fires an interaction (see Platform
@@ -99,7 +99,7 @@ Phases below point here instead of repeating dated notes.
 - **No tool sets an existing parameter's value.** `author-parameter` is create-only (details in Phase 1), so the parameter sweep can't run.
 - **No tool simulates a mark selection.** Filter, set and highlight actions fire on select or hover, so none of them can be triggered.
 - **Filters shelf:** reachable since 2026-12-03 only by editing and applying worksheet XML, which mutates the sheet. This read-only skill never does it, and a Filters-shelf filter isn't the same event as a mark selection anyway.
-- **Action and zone configuration is readable.** `get-xml` (`kind: none`) returns the whole workbook, including every action's source, targets and field setting; `get-xml` (`kind: dashboard`) returns the dashboard's zones and, where set, their visibility binding. The Structural Check uses both.
+- **Action and zone configuration is readable.** `get-xml` (no `kind`) returns the whole workbook, including every action's source, targets and field setting; `get-xml` (`kind: dashboard`) returns the dashboard's zones and, where set, their visibility binding. The Structural Check uses both.
 - **Sets** are invisible to the field tools (`list-available-fields`, `resolve-field`); find a set's name in a set action's configuration or a calc formula, or ask the user.
 - **Modal dialogs** in Desktop can block tool calls; ask the user to dismiss them.
 
@@ -113,7 +113,7 @@ Phases below point here instead of repeating dated notes.
 - `list-available-fields` — field landscape and type metadata
 - `get-summary-data` — read actual data (baseline health, tooltip field presence)
 - `get-xml` (`kind: dashboard`) — Structural Check: zones, member sheets and zone visibility bindings of the target dashboard
-- `get-xml` (`kind: none`) — Structural Check: whole-workbook XML; read only the actions, the Parameters data source and the datasource sections (extract or live)
+- `get-xml` (no `kind`) — Structural Check: whole-workbook XML; read only the actions, the Parameters data source and the datasource sections (extract or live)
 - `activate-sheet` + `capture-window-screenshot` — Phase 4, optional: one screenshot of the dashboard to see which zones are showing right now. `activate-sheet` only changes which tab is showing; switch back to the user's sheet afterwards.
 
 ### Not Supported (platform gaps)
@@ -123,7 +123,7 @@ Phases below point here instead of repeating dated notes.
 - Mark selection simulation — no tool exists for this
 
 **get-summary-data**
-- `worksheet` (string, optional if only one sheet) — target sheet name/id
+- `worksheetId` (string, required) — target worksheet id from `get-sheets`, not the sheet name
 - `columns` (array of strings, optional) — field names to include; omit for all shelved fields
 - `maxRows` (integer, default 200, max 1000, optional)
 - Returns: untyped tabular data matching the worksheets current shelf/encoding state. Row shape is not formally specified by the platform — parse dynamically based on what comes back.
@@ -200,7 +200,7 @@ The Structural Check reads below can be issued together with the baseline `get-s
 
 Runs on every validation. It reads how the wiring is configured; it cannot fire an interaction, so a clean structural result means "wiring present and consistent", never PASS.
 
-1. **Reads (issue together):** `get-xml` (`kind: dashboard`) for the target dashboard: member sheets, zones, and any zone visibility binding (the field or parameter a zone's visibility is tied to). `get-xml` (`kind: none`): the whole workbook. Actions are stored at workbook level, so read every action's name, type, trigger (select, hover or menu), source sheet(s), target sheets (or target dashboard minus any excluded sheets) and, for filter actions, the field setting (All Fields, or Selected Fields with source-to-target field pairs). Keep only actions whose source is this dashboard or a sheet on it. From the same read, note the Parameters data source and whether each datasource is an extract or live; ignore everything else.
+1. **Reads (issue together):** `get-xml` (`kind: dashboard`) for the target dashboard: member sheets, zones, and any zone visibility binding (the field or parameter a zone's visibility is tied to). `get-xml` (no `kind`): the whole workbook. Actions are stored at workbook level, so read every action's name, type, trigger (select, hover or menu), source sheet(s), target sheets (or target dashboard minus any excluded sheets) and, for filter actions, the field setting (All Fields, or Selected Fields with source-to-target field pairs). Keep only actions whose source is this dashboard or a sheet on it. From the same read, note the Parameters data source and whether each datasource is an extract or live; ignore everything else.
 2. **Action rules.** Apply in this order and stop at the first failure for that action:
    - **S1 Source:** every source sheet is a member sheet of this dashboard. Fail: Dead Wiring, "source sheet [X] is not on this dashboard".
    - **S2 Target:** every target sheet exists in the workbook, and a target on this dashboard is one of its member sheets. Fail: Dead Wiring, "target [X] not found".
@@ -467,7 +467,7 @@ test (e.g. no parameters exist).
 | Parameter change fails | Report could not test [parameter] — verify it exists and has a valid domain and move on. |
 | `author-parameter` errors caption collision when trying to change an existing parameters value | This is the expected outcome (see Platform Status), not a transient failure — do not retry. Report per Phase 1s guidance: no tool sets an existing parameters value; give manual test instructions instead. |
 | Filter/set action test needs to simulate a mark selection | No tool does this (see Platform Status). A Filters-shelf filter isn't a valid proxy, and this read-only skill doesn't edit sheets to stage one. Do not stage an `add-field` edit and leave it unapplied as a substitute — report cannot verify, manual check required per Phases 2-3s guidance instead. |
-| `get-xml` (`kind: dashboard` or `kind: none`) fails or times out | Retry once. Still failing: mark the Structural Check "not checked", fall back to name-based zone detection and manual checks, and say so in the Summary. |
+| `get-xml` (`kind: dashboard` or no `kind`) fails or times out | Retry once. Still failing: mark the Structural Check "not checked", fall back to name-based zone detection and manual checks, and say so in the Summary. |
 | A tool call hangs or returns a garbled result (a Desktop dialog may be open) | Ask the user to dismiss any open dialog in Tableau Desktop, then retry once. Don't keep issuing calls while a dialog may be blocking. |
 | Dashboard has 8+ candidate source sheets | Cap at 6 (or user-specified cap), ask the user which to prioritize. |
 | Set detection fails | Report the limitation, ask the user to name the set. |
@@ -655,7 +655,7 @@ This prevents 20-minute scans on workbooks that are already clean while never pr
 
 For each scoped category:
 
-**Default — one whole-workbook read.** Call `get-xml` (`kind: none`) once and take every scoped worksheet and dashboard category (titles, captions, text objects, tooltips, annotations, member aliases) from it, using the locations in `skill-expertise/xml_extraction_patterns.md`. Call `list-available-fields` and `get-datasources` in parallel for field aliases, calc names and parameters. If the whole-workbook read succeeds, skip the per-sheet reads in Tier 1. If it fails, times out or comes back truncated, use Tier 1.
+**Default — one whole-workbook read.** Call `get-xml` (no `kind`) once and take every scoped worksheet and dashboard category (titles, captions, text objects, tooltips, annotations, member aliases) from it, using the locations in `skill-expertise/xml_extraction_patterns.md`. Call `list-available-fields` and `get-datasources` in parallel for field aliases, calc names and parameters. If the whole-workbook read succeeds, skip the per-sheet reads in Tier 1. If it fails, times out or comes back truncated, use Tier 1.
 
 **Tier 1 — per-sheet MCP reads (when the whole-workbook read is unavailable).**
 - Worksheet titles/captions/tooltips/annotations: `get-xml` (`kind: worksheet`) on each standalone worksheet.
@@ -667,7 +667,7 @@ For each scoped category:
 **Wide workbooks.** When Tier 1 is used and the inventory has more than 100 worksheets and dashboards, read in batches of 25 and post a one-line progress note after each batch (for example "Read 50 of 180 sheets"). When total findings exceed 200, the full report goes to a file only; chat gets the compact summary, never the full report.
 
 **Tier 2 — disk fallback when Tier 1 fails.**
-If `get-xml` (`kind: worksheet`) returns an error on a dashboard-bound sheet (documented flakiness) and the whole-workbook read has not been tried yet, try `get-xml` (`kind: none`) once and take that sheet's text from it. Only if that also fails, ask the user for the `.twb` or `.twbx` path. Parse the XML directly. See `skill-expertise/xml_extraction_patterns.md` for the exact XPath-equivalent locations for each text category.
+If `get-xml` (`kind: worksheet`) returns an error on a dashboard-bound sheet (documented flakiness) and the whole-workbook read has not been tried yet, try `get-xml` (no `kind`) once and take that sheet's text from it. Only if that also fails, ask the user for the `.twb` or `.twbx` path. Parse the XML directly. See `skill-expertise/xml_extraction_patterns.md` for the exact XPath-equivalent locations for each text category.
 
 **Never guess.** If both tiers fail for a sheet, add it to the Not Scanned list in the final report and continue with what you have.
 
@@ -735,10 +735,10 @@ All tools are read-only. Tool names never appear in the user-facing report.
 |---|---|---|---|
 | 2.5 | `get-sheets` | Worksheet and dashboard inventory | Once per run; reuse a same-session result for the same unchanged workbook |
 | 2.5 | `get-workbook-extensions` | Which worksheets are data apps and which dashboards hold extensions, and whether each is packaged or loaded from a web address (`skill-expertise/data_apps.md`) | Once per run, with `get-sheets`. If unavailable or it fails twice, use rung 2 of detection |
-| 3 (default) | `get-xml` (`kind: none`) | Whole-workbook XML: titles, captions, text objects, tooltips, annotations, member aliases | Once. If it fails, times out or is truncated, use Tier 1 |
+| 3 (default) | `get-xml` (no `kind`) | Whole-workbook XML: titles, captions, text objects, tooltips, annotations, member aliases | Once. If it fails, times out or is truncated, use Tier 1 |
 | 3 | `list-available-fields`, `get-datasources` | Field aliases, calc names, parameter names and labels | In parallel with each other; independent of `get-xml` |
 | 3 (Tier 1) | `get-xml` as listed in Step 3 Tier 1 | Per-sheet reads when the whole-workbook read is unavailable | Standalone worksheets first, then dashboards; batches of 25 on workbooks with more than 100 sheets |
-| 3 (Tier 2) | none (file the user supplies) | Disk parse of the `.twb` or `.twbx` | Only after `get-xml` (`kind: none`) has also failed; ask for the path once |
+| 3 (Tier 2) | none (file the user supplies) | Disk parse of the `.twb` or `.twbx` | Only after `get-xml` (no `kind`) has also failed; ask for the path once |
 | Verification | `get-xml` (same read as the original) | Spot-check re-read | Only when total findings > 20 |
 | Optional | `activate-sheet`, then `capture-window-screenshot` | Show the user where a finding appears | Only on request; switch back to the user's sheet afterwards; never a text source |
 
@@ -768,7 +768,7 @@ After returning the report, offer this:
 | Workbook has no worksheets or dashboards | User pointed at an empty workbook | Report No stakeholder-visible text found. Confirm you are pointed at the correct workbook. |
 | Same string flagged 20+ times across the workbook | Likely a real term that should be allow-listed | Include in Allow-list suggestions section prominently |
 | Tool calls hang or fail while a dialog is open in Desktop | A modal dialog is blocking the agent | Ask the user to dismiss the dialog, then retry the blocked call once. |
-| Whole-workbook `get-xml` (`kind: none`) read times out or is truncated | Very large workbook XML | Fall back to the Tier 1 per-sheet reads (batches of 25 on wide workbooks). Anything still unread goes to Not Scanned with the reason. |
+| Whole-workbook `get-xml` (no `kind`) read times out or is truncated | Very large workbook XML | Fall back to the Tier 1 per-sheet reads (batches of 25 on wide workbooks). Anything still unread goes to Not Scanned with the reason. |
 | `get-workbook-extensions` is unavailable, fails twice, or doesn't name sheets | Tool missing from this build, or its output has no sheet names | Use rung 2 of detection (the Step 3 worksheet XML) in `skill-expertise/data_apps.md` and say in the header that data apps were found from sheet contents. If that can't tell either, list shelf-less sheets in Not Scanned as "content not readable", never as empty. |
 | An extension is listed but its sheet can't be matched to a worksheet name | Name mismatch in the extension list | Add `Extension "<name>": sheet not identified` to Not Scanned, and give every shelf-less worksheet a "content not readable" line (text inside it not checked). |
 | A worksheet has no fields on any shelf, and the extension list was available and doesn't name it | A normal sheet with nothing on it | Treat it as a normal sheet: scan its title and caption as usual, no Not Scanned line. |
@@ -935,12 +935,12 @@ Read-only scanner for Tableau Studio workbooks that surfaces localization risks 
 | `get-sheets` | Broader workbook-state check (parameters, sets, hierarchies) to inventory parameter labels. | Never skip. |
 | `get-xml` (`kind: worksheet`) | Read tooltip templates, title formatting, and caption text for a specific worksheet when list-available-fields doesnt surface them at sufficient fidelity. | Skip if get-xml (kind=worksheet) has proven unreliable this session (falls back to noting UNSCANNED for that worksheet in the findings report). |
 | `get-xml` (`kind: dashboard`) | Read each dashboard's title and text objects at text fidelity. Batched like worksheets (10 at a time on large workbooks). | Skip only if the workbook has zero dashboards. If it fails on a dashboard, log UNSCANNED-DASHBOARD-TEXT for it. |
-| `get-xml` (`kind: none`) | One read of the whole workbook XML for the Workbook Locale setting and any member aliases or field captions that `list-available-fields` doesnt show. | Never skip. If it fails, log UNSCANNED-WORKBOOK-SETTINGS and still recommend checking File > Workbook Locale. |
+| `get-xml` (no `kind`) | One read of the whole workbook XML for the Workbook Locale setting and any member aliases or field captions that `list-available-fields` doesnt show. | Never skip. If it fails, log UNSCANNED-WORKBOOK-SETTINGS and still recommend checking File > Workbook Locale. |
 | `get-workbook-extensions` | Which worksheets are data apps and which dashboards hold extensions, and whether each is packaged or loaded from a web address (`skill-expertise/data_apps.md`, Detection). Call once, in the Phase 0 batch. | Never skip. If it is unavailable or fails twice, use rung 2 of detection. |
 | `Read` | Phase 0: read a prior `{workbook-name}_i18n.csv` at the save location, if one exists. Phase 4.5: re-read both written files. | Skip the Phase 0 read if no prior CSV exists. Never skip Phase 4.5. |
 | `Write` | Write two output files: `{workbook-name}_i18n.csv` and `{workbook-name}_i18n_findings.md` to the users Downloads folder (or an alternate location). | Never skip both. Skip the CSV only if the scan surfaces zero user-facing strings (extremely unusual, indicates a scan failure worth flagging). |
 
-**Never call any mutation tool.** No `author-calc`, no `add-field`, no `add-worksheet` for scratch worksheets, no `build-and-apply-worksheet`, no `bind-template`. This skills only writes are to the two output files, never to the workbook.
+**Never call any mutation tool.** No `author-calc`, no `add-field`, no `add-worksheet` for scratch worksheets, no `bind-template`. This skills only writes are to the two output files, never to the workbook.
 
 **One workbook per run.** Do not scan multiple workbooks in one invocation. Each workbook gets its own complete Phase 0-5 cycle with its own CSV and findings file.
 
@@ -963,7 +963,7 @@ Read-only scanner for Tableau Studio workbooks that surfaces localization risks 
 
 6. **Blank workbook floor.** If the workbook has fewer than 3 worksheets, no dashboards, and fewer than 10 user-facing strings across all fields and objects, decline to run a full scan by default. Testing something this thin produces noise. Instead, recommend the user either add substantive content first or explain what theyre actually trying to audit, and say they can reply scan anyway. If they do, run the full scan and note Below blank-workbook floor; scanned at the user's request in the Summary. Text inside data apps isn't counted; if the workbook has data apps, say the count may be low because their text lives in the apps.
 
-7. **Parameter-safe reading.** If the target data source contains parameter-referencing calcs (detected via `[Parameters].` in existing calc formulas), do not attempt to read via any worksheet-mutating tool. Use `list-available-fields`, `get-xml` (`kind: worksheet`, `kind: dashboard` or `kind: none`), and `get-sheets` only. This skill never invokes `build-and-apply-worksheet` regardless of data source, but the parameter-safe posture reinforces the read-only design.
+7. **Parameter-safe reading.** If the target data source contains parameter-referencing calcs (detected via `[Parameters].` in existing calc formulas), do not attempt to read via any worksheet-mutating tool. Use `list-available-fields`, `get-xml` (`kind: worksheet`, `kind: dashboard`, or no `kind` for the whole workbook), and `get-sheets` only. This skill never invokes `bind-template` regardless of data source, but the parameter-safe posture reinforces the read-only design.
 
 8. **CSV encoding is UTF-8 with BOM.** So that Excel on Windows opens it with correct multi-byte character rendering. Translators frequently open the CSV in Excel; a BOM prevents mojibake for non-ASCII source strings. **How to actually produce the BOM with the `Write` tool:** prepend the literal Unicode BOM character (U+FEFF) as the very first character of the file content passed to `Write`. This only reliably lands as `EF BB BF` bytes when writing to a path that does not already exist (a fresh filename, or the same path after the user has deleted the old file). Overwriting an existing file at the same path with new content that starts with U+FEFF has been observed to NOT add the BOM — the tool appears to preserve the original files encoding on overwrite rather than re-encoding from the new content. If a CSV must be rewritten (e.g., after a Phase 3.5 validation-gate mismatch), write it to a new filename or ask the user to delete the existing file first, then confirm the BOM landed by asking the user to check their editors encoding indicator (e.g., Notepad++ bottom-right status bar, VS Code status bar) before treating Hard Constraint 8 as satisfied.
 
@@ -998,7 +998,7 @@ Scan before delivering the output files:
 
 ### Phase 0 — Intake and Setup
 
-Batching: issue get-datasources, list-available-fields, get-sheets, get-xml (`kind: none`) and get-workbook-extensions in one turn.
+Batching: issue get-datasources, list-available-fields, get-sheets, get-xml (no `kind`) and get-workbook-extensions in one turn.
 
 **Large-workbook batching:** if the workbook has more than 30 worksheets, dont issue `get-xml` (`kind: worksheet`) calls one at a time as you go — group worksheets into batches (e.g., 10 at a time) and note scan progress in chat between batches (scanned 10 of 34 worksheets...). Batch `get-xml` (`kind: dashboard`) calls the same way. This keeps per-batch latency predictable and gives the user a visible progress signal on large scans.
 
@@ -1007,7 +1007,7 @@ Batching: issue get-datasources, list-available-fields, get-sheets, get-xml (`ki
    - Save location for the two output files (default: Downloads folder).
    - Target audience note, optional: is this dashboard being localized to a specific region (e.g., EU customers or Japan)? This affects Critical severity assignment for date-format collisions and currency-symbol findings. If unspecified, the scanner defaults to general international and applies Critical to any US-specific hard-coding.
 3. Check for parameter-referencing calcs on connected data sources. Note in the findings report if present (does not change scan behavior, since the skill is fully read-only regardless).
-3a. **Data app detection.** Follow `skill-expertise/data_apps.md` (Detection), using the `get-workbook-extensions` result and the `get-xml` (`kind: none`) read from this batch. Mark each worksheet as data app, possible data app, content not readable, or normal, and apply that file's table in every later phase. If the file won't open: treat any sheet named by `get-workbook-extensions` as a data app, inventory only the text its XML holds, never apply the scratch-sheet pattern to it, and say "not scanned: text inside data app X".
+3a. **Data app detection.** Follow `skill-expertise/data_apps.md` (Detection), using the `get-workbook-extensions` result and the `get-xml` (no `kind`) read from this batch. Mark each worksheet as data app, possible data app, content not readable, or normal, and apply that file's table in every later phase. If the file won't open: treat any sheet named by `get-workbook-extensions` as a data app, inventory only the text its XML holds, never apply the scratch-sheet pattern to it, and say "not scanned: text inside data app X".
 4. Apply the Blank-workbook floor (Hard Constraint 6). Decline if below the threshold, unless the user says scan anyway.
 5. **Source language.** If the user states it, use it. Otherwise take the language of the majority of worksheet and dashboard titles, and say which you assumed in the Summary. If the source is not English, read every English-only pattern below as source-language-only; never tag non-English text as English-only. If titles mix languages, note Mixed-language workbook in the Summary and add the string's language to each row's `translator_notes`.
 6. **Existing language switching.** If a string parameter's allowable values are language names or codes (e.g., English, Deutsch, EN, DE, fr-FR) and calcs branch on it (`CASE [Language] WHEN "EN" ...`), the workbook already localizes those calcs. Note it in the Summary. String literals inside those language branches keep their locked tier (Hard Constraint 10), with a translator note: Inside a language-switch branch; add or check the branch for each target language.
@@ -1050,7 +1050,7 @@ Populate `severity` and `pattern_matched` columns for every row.
 
 Add `translator_notes` where the pattern indicates a specific translation gotcha (e.g., This currency symbol is hard-coded; translator should replace with a locale-aware format string, or the calc needs rewriting).
 
-**Workbook Locale check.** From the `get-xml` (`kind: none`) read: if the workbook locale is set to one specific locale rather than Automatic, record a Warning finding (findings report only, not a CSV row, since there is no string to translate). Fix: set File > Workbook Locale to Automatic so numbers and dates render in each viewer's locale, or to the target locale for a per-locale build. If the XML shows Automatic or no locale setting, add one Summary line: Workbook Locale: Automatic or not set in the workbook; confirm under File > Workbook Locale. If the read failed, list UNSCANNED-WORKBOOK-SETTINGS.
+**Workbook Locale check.** From the `get-xml` (no `kind`) read: if the workbook locale is set to one specific locale rather than Automatic, record a Warning finding (findings report only, not a CSV row, since there is no string to translate). Fix: set File > Workbook Locale to Automatic so numbers and dates render in each viewer's locale, or to the target locale for a per-locale build. If the XML shows Automatic or no locale setting, add one Summary line: Workbook Locale: Automatic or not set in the workbook; confirm under File > Workbook Locale. If the read failed, list UNSCANNED-WORKBOOK-SETTINGS.
 
 ### Phase 3 — Write the CSV
 
@@ -1200,7 +1200,7 @@ Locked tables used in Phase 2. Multiple patterns can match one string; assign th
 | A `list-*` tool returns partial or garbled results | Retry once. If still partial, note the affected section as UNSCANNED in the findings report and continue scanning whats readable. |
 | `get-xml` (`kind: worksheet`) fails on a specific worksheet | Log as UNSCANNED-TOOLTIPS in the findings report for that worksheet. Do not retry more than once. Continue with the rest of the scan. |
 | `get-xml` (`kind: dashboard`) fails on a specific dashboard | Retry once. Then log UNSCANNED-DASHBOARD-TEXT for that dashboard in the findings report and continue. |
-| `get-xml` (`kind: none`) fails | Retry once. Then log UNSCANNED-WORKBOOK-SETTINGS (Workbook Locale and any aliases or captions only the workbook XML shows), recommend checking File > Workbook Locale manually, and continue. |
+| `get-xml` (no `kind`) fails | Retry once. Then log UNSCANNED-WORKBOOK-SETTINGS (Workbook Locale and any aliases or captions only the workbook XML shows), recommend checking File > Workbook Locale manually, and continue. |
 | Workbook below the Blank-workbook floor | Decline the run by default. Suggest the user add substantive content or clarify their goal, and say they can reply scan anyway to run it regardless. |
 | An output file already exists at the save location (`{workbook-name}_i18n.csv` or `_i18n_findings.md`) | Never overwrite. Write to the next free name (`{workbook-name}_i18n_v2.csv`, `_v3`, and the matching findings name), which also keeps the BOM reliable (Hard Constraint 8). Report the actual paths. |
 | Save-location path is invalid or write-protected | Ask the user for an alternate location. Do not partial-write. |
@@ -1381,7 +1381,7 @@ Full detail in `skill-expertise/anti_patterns.md`. Summary:
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `bind-template`, `build-and-apply-worksheet`, `author-calc`, `add-field`, `remove-field`, or any mutating tool. Every recommendation is a Worksheet Builder handoff or a manual Desktop instruction the user applies.
+**HC#1 Read-only always.** Never invoke `bind-template`, `author-calc`, `add-field`, `remove-field`, or any mutating tool. Every recommendation is a Worksheet Builder handoff or a manual Desktop instruction the user applies.
 
 **HC#2 One worksheet per run.** Multi-worksheet advisory is refused. Users invoke separately per worksheet, or route to `viz-planner` for dashboard-level chart-mix.
 
@@ -1646,7 +1646,7 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
   - **Reuse session context.** If a `get-sheets` result for the same, unchanged workbook is already in the session, reuse it instead of calling again. If a prior `caption_audit_report/1` for this workbook is in the session, offer a delta run (see Phase 6 for the shape) instead of a fresh full report; the XML is still re-read, since fixes can only be confirmed from current XML.
   - **Override points (no follow-up question needed).** The user may say up front: a dashboard subset ("only Sales Overview"), "skip caption rules" (DC-CAPTION-02 and DC-WS-CAPTION-04 are not evaluated; DC-DEVICE-07 then checks only the title arm; the report header says "Caption rules skipped at your request"), or "full re-scan" (ignore a prior report). Honor these as stated.
   - **No dashboards.** If the workbook has worksheets but zero dashboards, stop after Phase 0: say no dashboards were found, give the worksheet count, explain that this audit covers dashboards and the worksheets placed on them, and point to `publish-readiness` for default sheet names and missing titles across the workbook. Emit `caption_audit_report/1` with `dashboards_audited: 0` and `findings: []`.
-- **Phase 1 Inventory.** **Default: one whole-workbook read.** Call `get-xml` (`kind: none`) once and take every dashboard's title, text objects, zones and device layouts, and every placed worksheet's title and caption, from it. If it fails, times out or is truncated, fall back to the per-item reads: for each dashboard, read `get-xml` (`kind: dashboard`) for title/caption XML and text-object elements; for each worksheet on the dashboard, read `get-xml` (`kind: worksheet`) for title/caption XML. Batch by dashboard per HC#5 (10 sheets per parallel `get-xml` (`kind: worksheet`) call, sequence remaining). **Dedupe:** a worksheet placed on several dashboards is read once; its XML is reused for every placement, and findings are still reported per dashboard placement.
+- **Phase 1 Inventory.** **Default: one whole-workbook read.** Call `get-xml` (no `kind`) once and take every dashboard's title, text objects, zones and device layouts, and every placed worksheet's title and caption, from it. If it fails, times out or is truncated, fall back to the per-item reads: for each dashboard, read `get-xml` (`kind: dashboard`) for title/caption XML and text-object elements; for each worksheet on the dashboard, read `get-xml` (`kind: worksheet`) for title/caption XML. Batch by dashboard per HC#5 (10 sheets per parallel `get-xml` (`kind: worksheet`) call, sequence remaining). **Dedupe:** a worksheet placed on several dashboards is read once; its XML is reused for every placement, and findings are still reported per dashboard placement.
 - **Phase 1a Data app detection.** Follow `skill-expertise/data_apps.md` (Detection). Rung 1 uses the `get-workbook-extensions` result from Phase 0; rung 2 uses the Phase 1 worksheet XML. Mark each placed worksheet as data app, possible data app, content not readable, or normal, and each dashboard that has a dashboard extension, then apply that file's table in Phases 2 to 5. If the file won't open: treat any sheet or dashboard named by `get-workbook-extensions` as a data app or extension, never fire DC-TEXT-EMPTY-05 on its zone, keep the title, caption and name rules, and say "not scanned: text inside data app X".
 - **Phase 2 Detect Completeness.** Apply the 8-rule catalog to every dashboard, worksheet, and text object. A zone holding a data app sheet or a dashboard extension is a valid zone, not a text object: it never fires DC-TEXT-EMPTY-05 and never counts as the caption for DC-CAPTION-02, while the title, caption and name rules still apply to the sheet. Every failing element gets its own finding record (do not collapse multiple worksheet-level failures under one rule into a single finding) — a dashboard with 3 worksheets missing titles reports 3 DC-WS-TITLE-03 findings, one per worksheet, matching the per-element counts shown in the Tier A/B templates. Do not fabricate findings; every rule fire cites specific XML evidence.
 - **Phase 3 Assemble Report.** Group findings by dashboard (primary) then by severity (Warning → Info). Every finding includes a Desktop-fix instruction. Report shape follows `skill-expertise/report_template.md`.
@@ -1656,7 +1656,7 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `bind-template`, `build-and-apply-worksheet`, `author-calc`, or any mutating tool. Every recommendation is Desktop-manual.
+**HC#1 Read-only always.** Never invoke `bind-template`, `author-calc`, or any mutating tool. Every recommendation is Desktop-manual.
 
 **HC#2 One workbook per run.** Multi-workbook audits refused. Users invoke separately.
 
@@ -1718,7 +1718,7 @@ File-save discipline: user opts in, format confirmed, path confirmed (Windows: `
 
 **V1 Rule Coverage.** Every rule ID (DC-TITLE-01 through DC-TITLE-08) evaluated on every applicable element. Empty findings list is a legitimate outcome (workbook fully labeled). Rules the user asked to skip (Phase 0 override) count as covered only when the report header names them as skipped.
 
-**V2 Evidence Citation.** Every finding cites specific XML evidence from `get-xml` (`kind: none`, `kind: dashboard` or `kind: worksheet`). No fabricated findings.
+**V2 Evidence Citation.** Every finding cites specific XML evidence from `get-xml` (no `kind`, `kind: dashboard` or `kind: worksheet`). No fabricated findings.
 
 **V3 Handoff Completeness.** Every field in `caption_audit_report/1` populated per `skill-expertise/handoff_schema.md`.
 
@@ -1731,7 +1731,7 @@ V-gate failure blocks delivery per HC#8.
 ## Tool Sequence
 
 - **Phase 0.** `get-sheets` (never twice per run). `get-sheets` (`kind: dashboard`) for enumeration. `get-workbook-extensions` once: which worksheets are data apps and which dashboards hold extensions, and whether each is packaged or loaded from a web address (`skill-expertise/data_apps.md`). If it is unavailable or fails twice, use rung 2 of detection.
-- **Phase 1 (default).** `get-xml` (`kind: none`) once for the whole workbook. If it fails, times out or is truncated, use the fallback below.
+- **Phase 1 (default).** `get-xml` (no `kind`) once for the whole workbook. If it fails, times out or is truncated, use the fallback below.
 - **Phase 1 (fallback).** `get-xml` (`kind: dashboard`) per dashboard (batched). `get-xml` (`kind: worksheet`) per worksheet on each dashboard (batched, 10 per parallel call). Read each distinct worksheet once, even if it sits on several dashboards.
 - **Phase 2-3.** In-memory rule evaluation and report assembly. No tool calls.
 - **Phase 4.** Chat delivery. No tool calls. **Optional, on request only:** to show the user an unlabeled zone, `activate-sheet` the dashboard, take one `capture-window-screenshot`, then switch back to the sheet the user was on. The screenshot shows only what is on screen and is never evidence for a finding (V2 stays XML-only).
@@ -1760,9 +1760,9 @@ Emits `caption_audit_report/1` per `skill-expertise/handoff_schema.md`. Consumed
 | Workbook not open | Ask: Please open the workbook you'd like audited. |
 | A modal dialog in Desktop blocks tool calls | Ask the user to dismiss the dialog, then retry the blocked call once. |
 | `get-sheets` fails | Retry once. If still failing, exit gracefully. |
-| `get-xml` (`kind: dashboard`) returns partial | If the whole-workbook `get-xml` (`kind: none`) read has not been tried yet, try it once and take that dashboard from it. If that also fails, flag UNSCANNED for that dashboard per HC#9. |
+| `get-xml` (`kind: dashboard`) returns partial | If the whole-workbook `get-xml` (no `kind`) read has not been tried yet, try it once and take that dashboard from it. If that also fails, flag UNSCANNED for that dashboard per HC#9. |
 | `get-xml` (`kind: worksheet`) returns garbled | Retry once per sheet. If still failing, mark that sheet UNSCANNED. |
-| Whole-workbook `get-xml` (`kind: none`) fails, times out or is truncated | Fall back to the per-dashboard and per-worksheet reads (Tool Sequence, Phase 1 fallback). Do not retry the whole-workbook read. |
+| Whole-workbook `get-xml` (no `kind`) fails, times out or is truncated | Fall back to the per-dashboard and per-worksheet reads (Tool Sequence, Phase 1 fallback). Do not retry the whole-workbook read. |
 | Workbook has 0 dashboards | Exit with No dashboards found; nothing to audit. If it has worksheets, follow the Phase 0 "No dashboards" branch. |
 | Workbook has 10+ dashboards | Ask user to scope; default to all. |
 | `get-workbook-extensions` is unavailable, fails twice, or doesn't name sheets | Use rung 2 of detection (the Phase 1 worksheet XML) in `skill-expertise/data_apps.md`, and say data apps were found from sheet contents. If that can't tell either, name shelf-less sheets on the Data apps line as "content not readable", never empty. All 8 rules still run on them. |
@@ -1836,7 +1836,7 @@ Skill: I only review labels, so I can't apply caption changes directly. Every re
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-xml` (`kind: none`, `kind: dashboard` or `kind: worksheet`), `get-workbook-extensions`, and optionally `activate-sheet` + `capture-window-screenshot` on request).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-xml` (no `kind`, `kind: dashboard` or `kind: worksheet`), `get-workbook-extensions`, and optionally `activate-sheet` + `capture-window-screenshot` on request).
 
 ## Graceful Degradation
 
@@ -1974,7 +1974,7 @@ Full detail lives in `skill-expertise/drift_catalog.md`. Summary:
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, `build-and-apply-worksheet`, or any mutating tool. Every finding is a Desktop-fix instruction the user applies manually via right-click > Format > select field/axis/tooltip > adjust.
+**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, or any mutating tool. Every finding is a Desktop-fix instruction the user applies manually via right-click > Format > select field/axis/tooltip > adjust.
 
 **HC#2 One workbook per run.** Multi-workbook audits are refused. Users invoke separately per workbook.
 
@@ -2190,7 +2190,7 @@ Author has a dashboard with populated captions and tooltips that read poorly. Wa
 
 **Floating text objects.** Text zones are read from `get-xml` (`kind: dashboard`) whether tiled or floating; T3 and T6 apply to them.
 
-**Story-point captions.** Only on request. Read the story with `get-xml` (`kind: none`) and check each story-point caption against T1 and T6. If the captions cannot be found in the XML, say they were not checked and give the manual path (open the story and review each story-point caption in place).
+**Story-point captions.** Only on request. Read the story with `get-xml` (no `kind`) and check each story-point caption against T1 and T6. If the captions cannot be found in the XML, say they were not checked and give the manual path (open the story and review each story-point caption in place).
 
 **One sheet in several zones.** Tooltips, captions and titles belong to the worksheet, so read it once and report each finding once, noting "appears in {N} zones". One fix applies everywhere the sheet is shown.
 
@@ -2207,7 +2207,7 @@ Author has a dashboard with populated captions and tooltips that read poorly. Wa
 
 ## Workflow
 
-**Tools used.** `activate-sheet` (before each `get-xml` (`kind: worksheet`) read, then back to the dashboard; not a mutation), `get-xml` (`kind: none`; story-point captions, only on request), `get-sheets` (`kind: dashboard`; to enumerate dashboards and confirm which is the target), `get-sheets` (`kind: worksheet`; to enumerate sheets on the target dashboard and resolve zone-to-sheet mapping for T4 complexity scoring), `list-available-fields` (to resolve technical field names for jargon rewrites in T1 and T2 and to detect tooltip-field mismatches for T5), `get-xml` (`kind: dashboard`; reads dashboard-level title/context-caption and layout only; used for T3), `get-xml` (`kind: worksheet`; load-bearing read for current tooltip templates, worksheet captions, and axis-label text per sheet contained in the target dashboard; used for T1, T2, T4, T5; call once per contained sheet, never once for the whole dashboard, since this data does not exist at the dashboard-XML level), `get-sheets` (to pull data-source names for Analyst and External voice rewrites that benefit from "sourced from X" context; ensure the data-source context is in hand for those two audiences, which may mean a fresh call on a first run or reusing an already-in-hand read on a subsequent mid-session voice change. Skip this call entirely for Executive and Operations audiences, which do not surface data-source detail in their rewrite patterns), `get-workbook-extensions` (once, in step 1: which worksheets are data apps and which dashboards hold extensions, and whether each is packaged or loaded from a web address; see `skill-expertise/data_apps.md`).
+**Tools used.** `activate-sheet` (before each `get-xml` (`kind: worksheet`) read, then back to the dashboard; not a mutation), `get-xml` (no `kind`; story-point captions, only on request), `get-sheets` (`kind: dashboard`; to enumerate dashboards and confirm which is the target), `get-sheets` (`kind: worksheet`; to enumerate sheets on the target dashboard and resolve zone-to-sheet mapping for T4 complexity scoring), `list-available-fields` (to resolve technical field names for jargon rewrites in T1 and T2 and to detect tooltip-field mismatches for T5), `get-xml` (`kind: dashboard`; reads dashboard-level title/context-caption and layout only; used for T3), `get-xml` (`kind: worksheet`; load-bearing read for current tooltip templates, worksheet captions, and axis-label text per sheet contained in the target dashboard; used for T1, T2, T4, T5; call once per contained sheet, never once for the whole dashboard, since this data does not exist at the dashboard-XML level), `get-sheets` (to pull data-source names for Analyst and External voice rewrites that benefit from "sourced from X" context; ensure the data-source context is in hand for those two audiences, which may mean a fresh call on a first run or reusing an already-in-hand read on a subsequent mid-session voice change. Skip this call entirely for Executive and Operations audiences, which do not surface data-source detail in their rewrite patterns), `get-workbook-extensions` (once, in step 1: which worksheets are data apps and which dashboards hold extensions, and whether each is packaged or loaded from a web address; see `skill-expertise/data_apps.md`).
 
 Steps:
 

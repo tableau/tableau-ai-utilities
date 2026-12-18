@@ -54,7 +54,7 @@ Do NOT trigger on: connecting to a new data source (`data-source-connector`); da
 
 - `get-datasources` — Phase 0 (enumerate DS, table count).
 - `list-available-fields` (verbosity: full) — Phase 1 (enumerate fields, detect candidate keys).
-- `list-datasource-logical-tables` — Phase 1.5 (current model: are the two tables separate logical tables, which means related, or inside one logical table, which means joined). Add `get-xml` (`kind: none`) only if the logical-table list does not settle it.
+- `list-datasource-logical-tables` — Phase 1.5 (current model: are the two tables separate logical tables, which means related, or inside one logical table, which means joined). Add `get-xml` (no `kind`) only if the logical-table list does not settle it.
 - `get-summary-data` — Phase 2 (sample uniqueness ratios for cardinality inference).
 - `get-sheets` + `get-xml` (`kind: worksheet`) — Phase 4 and Phase 5 (which measures are placed on shelves). Read each worksheet once, up to 10 per parallel call; reuse the result.
 
@@ -98,7 +98,7 @@ Above the threshold, report cardinality as verified with the actual COUNTD/COUNT
 
 1. **Phase 0 Intake.** Confirm target data source via `get-datasources`. If the users prompt already names two specific tables from that data source, treat that as satisfying the Phase 5 pick two narrowing and proceed directly to Phase 1 on that pair — do not refuse. Otherwise, if three+ tables, execute N-table refusal (Phase 5). If single table, execute single-table refusal per Edge-Case Boundary.
 2. **Phase 1 Inventory.** Batch-call `list-available-fields` (verbosity: full) for both tables in one pass. Detect candidate keys per Key-Detection Rules precedence table. Before recommending a new LOD fix later in the workflow, scan existing calcs for one whose formula already matches an F-patterns fix signature (e.g., contains `FIXED` plus the candidate key field). If a matching calc already exists, report it instead of proposing a duplicate, and route to `calc-writer` only if the existing calc needs to be verified or adjusted.
-3. **Phase 1.5 Read Current Model.** Call `list-datasource-logical-tables` (and `get-xml` (`kind: none`) only if needed) to learn whether the pair is joined (one logical table) or related (two logical tables). If the workbook XML shows the relationship's Performance Options (cardinality, referential integrity), note them for comparison only; they never replace sampled evidence (HC#3). Use the result to tailor Phase 3:
+3. **Phase 1.5 Read Current Model.** Call `list-datasource-logical-tables` (and `get-xml` (no `kind`) only if needed) to learn whether the pair is joined (one logical table) or related (two logical tables). If the workbook XML shows the relationship's Performance Options (cardinality, referential integrity), note them for comparison only; they never replace sampled evidence (HC#3). Use the result to tailor Phase 3:
    - **Already a relationship.** The relationship does not duplicate measures, so skip the doubling diagnosis for this pair. If the user reports doubling, say the cause is not this relationship and point to a join inside one logical table (the physical layer) or a calc. If the recommendation is also a relationship, say "already in place" rather than recommending it again. If set Performance Options disagree with the sampled cardinality, flag the mismatch and give the Desktop path to correct them.
    - **Already joined.** Run the full diagnosis; fanning applies.
    - **Model read fails.** Continue, and say the current model was not read.
