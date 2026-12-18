@@ -79,7 +79,7 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
   - **Reuse session context.** If a `get-sheets` result for the same, unchanged workbook is already in the session, reuse it instead of calling again. If a prior `caption_audit_report/1` for this workbook is in the session, offer a delta run (see Phase 6 for the shape) instead of a fresh full report; the XML is still re-read, since fixes can only be confirmed from current XML.
   - **Override points (no follow-up question needed).** The user may say up front: a dashboard subset ("only Sales Overview"), "skip caption rules" (DC-CAPTION-02 and DC-WS-CAPTION-04 are not evaluated; DC-DEVICE-07 then checks only the title arm; the report header says "Caption rules skipped at your request"), or "full re-scan" (ignore a prior report). Honor these as stated.
   - **No dashboards.** If the workbook has worksheets but zero dashboards, stop after Phase 0: say no dashboards were found, give the worksheet count, explain that this audit covers dashboards and the worksheets placed on them, and point to `publish-readiness` for default sheet names and missing titles across the workbook. Emit `caption_audit_report/1` with `dashboards_audited: 0` and `findings: []`.
-- **Phase 1 Inventory.** **Default: one whole-workbook read.** Call `get-xml` (`kind: none`) once and take every dashboard's title, text objects, zones and device layouts, and every placed worksheet's title and caption, from it. If it fails, times out or is truncated, fall back to the per-item reads: for each dashboard, read `get-xml` (`kind: dashboard`) for title/caption XML and text-object elements; for each worksheet on the dashboard, read `get-xml` (`kind: worksheet`) for title/caption XML. Batch by dashboard per HC#5 (10 sheets per parallel `get-xml` (`kind: worksheet`) call, sequence remaining). **Dedupe:** a worksheet placed on several dashboards is read once; its XML is reused for every placement, and findings are still reported per dashboard placement.
+- **Phase 1 Inventory.** **Default: one whole-workbook read.** Call `get-xml` (no `kind`) once and take every dashboard's title, text objects, zones and device layouts, and every placed worksheet's title and caption, from it. If it fails, times out or is truncated, fall back to the per-item reads: for each dashboard, read `get-xml` (`kind: dashboard`) for title/caption XML and text-object elements; for each worksheet on the dashboard, read `get-xml` (`kind: worksheet`) for title/caption XML. Batch by dashboard per HC#5 (10 sheets per parallel `get-xml` (`kind: worksheet`) call, sequence remaining). **Dedupe:** a worksheet placed on several dashboards is read once; its XML is reused for every placement, and findings are still reported per dashboard placement.
 - **Phase 1a Data app detection.** Follow `skill-expertise/data_apps.md` (Detection). Rung 1 uses the `get-workbook-extensions` result from Phase 0; rung 2 uses the Phase 1 worksheet XML. Mark each placed worksheet as data app, possible data app, content not readable, or normal, and each dashboard that has a dashboard extension, then apply that file's table in Phases 2 to 5. If the file won't open: treat any sheet or dashboard named by `get-workbook-extensions` as a data app or extension, never fire DC-TEXT-EMPTY-05 on its zone, keep the title, caption and name rules, and say "not scanned: text inside data app X".
 - **Phase 2 Detect Completeness.** Apply the 8-rule catalog to every dashboard, worksheet, and text object. A zone holding a data app sheet or a dashboard extension is a valid zone, not a text object: it never fires DC-TEXT-EMPTY-05 and never counts as the caption for DC-CAPTION-02, while the title, caption and name rules still apply to the sheet. Every failing element gets its own finding record (do not collapse multiple worksheet-level failures under one rule into a single finding) — a dashboard with 3 worksheets missing titles reports 3 DC-WS-TITLE-03 findings, one per worksheet, matching the per-element counts shown in the Tier A/B templates. Do not fabricate findings; every rule fire cites specific XML evidence.
 - **Phase 3 Assemble Report.** Group findings by dashboard (primary) then by severity (Warning → Info). Every finding includes a Desktop-fix instruction. Report shape follows `skill-expertise/report_template.md`.
@@ -89,7 +89,7 @@ Device-layout inheritance duplicates are reported **once on the Desktop parent**
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `bind-template`, `build-and-apply-worksheet`, `author-calc`, or any mutating tool. Every recommendation is Desktop-manual.
+**HC#1 Read-only always.** Never invoke `bind-template`, `author-calc`, or any mutating tool. Every recommendation is Desktop-manual.
 
 **HC#2 One workbook per run.** Multi-workbook audits refused. Users invoke separately.
 
@@ -151,7 +151,7 @@ File-save discipline: user opts in, format confirmed, path confirmed (Windows: `
 
 **V1 Rule Coverage.** Every rule ID (DC-TITLE-01 through DC-TITLE-08) evaluated on every applicable element. Empty findings list is a legitimate outcome (workbook fully labeled). Rules the user asked to skip (Phase 0 override) count as covered only when the report header names them as skipped.
 
-**V2 Evidence Citation.** Every finding cites specific XML evidence from `get-xml` (`kind: none`, `kind: dashboard` or `kind: worksheet`). No fabricated findings.
+**V2 Evidence Citation.** Every finding cites specific XML evidence from `get-xml` (no `kind`, `kind: dashboard` or `kind: worksheet`). No fabricated findings.
 
 **V3 Handoff Completeness.** Every field in `caption_audit_report/1` populated per `skill-expertise/handoff_schema.md`.
 
@@ -164,7 +164,7 @@ V-gate failure blocks delivery per HC#8.
 ## Tool Sequence
 
 - **Phase 0.** `get-sheets` (never twice per run). `get-sheets` (`kind: dashboard`) for enumeration. `get-workbook-extensions` once: which worksheets are data apps and which dashboards hold extensions, and whether each is packaged or loaded from a web address (`skill-expertise/data_apps.md`). If it is unavailable or fails twice, use rung 2 of detection.
-- **Phase 1 (default).** `get-xml` (`kind: none`) once for the whole workbook. If it fails, times out or is truncated, use the fallback below.
+- **Phase 1 (default).** `get-xml` (no `kind`) once for the whole workbook. If it fails, times out or is truncated, use the fallback below.
 - **Phase 1 (fallback).** `get-xml` (`kind: dashboard`) per dashboard (batched). `get-xml` (`kind: worksheet`) per worksheet on each dashboard (batched, 10 per parallel call). Read each distinct worksheet once, even if it sits on several dashboards.
 - **Phase 2-3.** In-memory rule evaluation and report assembly. No tool calls.
 - **Phase 4.** Chat delivery. No tool calls. **Optional, on request only:** to show the user an unlabeled zone, `activate-sheet` the dashboard, take one `capture-window-screenshot`, then switch back to the sheet the user was on. The screenshot shows only what is on screen and is never evidence for a finding (V2 stays XML-only).
@@ -193,9 +193,9 @@ Emits `caption_audit_report/1` per `skill-expertise/handoff_schema.md`. Consumed
 | Workbook not open | Ask: Please open the workbook you'd like audited. |
 | A modal dialog in Desktop blocks tool calls | Ask the user to dismiss the dialog, then retry the blocked call once. |
 | `get-sheets` fails | Retry once. If still failing, exit gracefully. |
-| `get-xml` (`kind: dashboard`) returns partial | If the whole-workbook `get-xml` (`kind: none`) read has not been tried yet, try it once and take that dashboard from it. If that also fails, flag UNSCANNED for that dashboard per HC#9. |
+| `get-xml` (`kind: dashboard`) returns partial | If the whole-workbook `get-xml` (no `kind`) read has not been tried yet, try it once and take that dashboard from it. If that also fails, flag UNSCANNED for that dashboard per HC#9. |
 | `get-xml` (`kind: worksheet`) returns garbled | Retry once per sheet. If still failing, mark that sheet UNSCANNED. |
-| Whole-workbook `get-xml` (`kind: none`) fails, times out or is truncated | Fall back to the per-dashboard and per-worksheet reads (Tool Sequence, Phase 1 fallback). Do not retry the whole-workbook read. |
+| Whole-workbook `get-xml` (no `kind`) fails, times out or is truncated | Fall back to the per-dashboard and per-worksheet reads (Tool Sequence, Phase 1 fallback). Do not retry the whole-workbook read. |
 | Workbook has 0 dashboards | Exit with No dashboards found; nothing to audit. If it has worksheets, follow the Phase 0 "No dashboards" branch. |
 | Workbook has 10+ dashboards | Ask user to scope; default to all. |
 | `get-workbook-extensions` is unavailable, fails twice, or doesn't name sheets | Use rung 2 of detection (the Phase 1 worksheet XML) in `skill-expertise/data_apps.md`, and say data apps were found from sheet contents. If that can't tell either, name shelf-less sheets on the Data apps line as "content not readable", never empty. All 8 rules still run on them. |
@@ -269,7 +269,7 @@ Skill: I only review labels, so I can't apply caption changes directly. Every re
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-xml` (`kind: none`, `kind: dashboard` or `kind: worksheet`), `get-workbook-extensions`, and optionally `activate-sheet` + `capture-window-screenshot` on request).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-xml` (no `kind`, `kind: dashboard` or `kind: worksheet`), `get-workbook-extensions`, and optionally `activate-sheet` + `capture-window-screenshot` on request).
 
 ## Graceful Degradation
 

@@ -44,7 +44,7 @@ The likely cause is that the filter isn't in context. Offer to promote it with t
 **Confirmed 2026-08-04.** `author-set` (mode `empty`) reports success and returns a `setName`, but the resulting set:
 - Does **not** appear in `list-available-fields`' output (checked full verbosity — dimensions and measures both, across all datasources in the workbook).
 - Is **not** resolvable via `resolve-field` — it returns `not_found` with a message asserting the field "genuinely does not exist," even immediately after a fresh live refresh.
-- **Cannot be placed on a shelf** via `build-and-apply-worksheet` — the field gets silently dropped with "All requested fields were dropped."
+- **Cannot be placed on a shelf** via `bind-template` or `apply-worksheet` — the field gets silently dropped with "All requested fields were dropped."
 
 **This holds true regardless of set membership state.** Confirmed by testing at two different points: immediately after creation (empty, `mode: "empty"`, no members assigned) and again after the user manually populated it in Desktop via Create Set → Condition → Custom Value List, adding "California" as an explicit IN member. The set was equally unresolvable both times — this is not a timing/staleness issue or a membership-state issue, it's a category-level exclusion: **sets as a field type are not surfaced by `list-available-fields`, `resolve-field`, or shelf-placement tools in this environment**, independent of how they were created (via `author-set` or natively in Desktop) or how they're configured (empty, fixed member list, condition-based, wildcard).
 

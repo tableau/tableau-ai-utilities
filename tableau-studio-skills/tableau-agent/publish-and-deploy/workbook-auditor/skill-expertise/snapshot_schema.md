@@ -118,7 +118,7 @@ Filename: `[workbook-name]_workbook_snapshot.json`
 | `datasources` | array | Mode B only | One entry per datasource in the workbook |
 | `worksheets` | array | Mode B only | One entry per worksheet |
 | `dashboards` | array | Mode B only | One entry per dashboard |
-| `parameters` | array | Mode B, optional | One entry per parameter, read from the Parameters data source in the workbook XML (`get-xml` `kind: none`). Omit the key (don't write an empty list) if the XML read failed. |
+| `parameters` | array | Mode B, optional | One entry per parameter, read from the Parameters data source in the workbook XML (`get-xml` with no `kind`). Omit the key (don't write an empty list) if the XML read failed. |
 | `sets` | array | Mode B, optional | One entry per set, read from the datasource sections of the workbook XML. Omit the key if the XML read failed. |
 
 **Version rule.** `parameters` and `sets` are optional additions within `schema_version` "1.0": readers must accept 1.0 snapshots without them (older baselines) and skip the Parameters & Sets diff in that case. A snapshot whose `schema_version` is missing or not "1.0" is not diffed; the run becomes a fresh baseline.

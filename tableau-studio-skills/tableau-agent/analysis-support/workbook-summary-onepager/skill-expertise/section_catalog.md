@@ -42,7 +42,7 @@ Workbook has an "About" dashboard whose text zone reads "Q3 sales performance ac
 
 **Signal source (second choice, definitions only):** A data-scribe metric dictionary from this session, or `[datasource-name]_metric_dictionary.md` / `.txt` in the workbook's folder. Use its one-line definitions only for calcs that still exist in `list-available-fields`; label them as from the data dictionary.
 
-**Signal source (fallback):** Local-extract via `list-available-fields` on the primary datasource; rank by the number of worksheets whose XML (from one `get-xml` `kind: none` read) references the calc by internal name or caption, ties name ascending. Explicit label: "ranked by worksheet usage; run calc-documenter for reference-graph-based ranking." If the whole-workbook read fails, rank by name ascending and say so.
+**Signal source (fallback):** Local-extract via `list-available-fields` on the primary datasource; rank by the number of worksheets whose XML (from one `get-xml` with no `kind` read) references the calc by internal name or caption, ties name ascending. Explicit label: "ranked by worksheet usage; run calc-documenter for reference-graph-based ranking." If the whole-workbook read fails, rank by name ascending and say so.
 
 **Primary datasource:** the datasource with the most fields placed on worksheets; ties name ascending. Single-datasource workbooks use that datasource.
 
@@ -118,7 +118,7 @@ Workbook has fresh `caption_audit_report/1` handoff. 3 dashboards: Executive Ove
 
 **Purpose:** Author-declared limitations of the workbook. Answers "what won't work here?" or "what caveats does the reader need?"
 
-**Signal source (preferred):** Author text in the workbook that starts with a limitations heading: any dashboard text zone (from the batched `get-xml` `kind: dashboard` pass) or worksheet caption (from the `get-xml` `kind: none` read). Convention for authors: put a text zone that starts with "Limitations:" on an About dashboard. Workbook descriptions on Server/Cloud are not readable from Desktop.
+**Signal source (preferred):** Author text in the workbook that starts with a limitations heading: any dashboard text zone (from the batched `get-xml` `kind: dashboard` pass) or worksheet caption (from the `get-xml` with no `kind` read). Convention for authors: put a text zone that starts with "Limitations:" on an About dashboard. Workbook descriptions on Server/Cloud are not readable from Desktop.
 
 **Signal source (fallback):** Empty-state prose. Skill does not infer limitations; only surfaces what the author explicitly declared.
 

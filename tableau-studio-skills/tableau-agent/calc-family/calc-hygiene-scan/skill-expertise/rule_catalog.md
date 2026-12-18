@@ -62,14 +62,14 @@ Calc `Profit Ratio` = `SUM([Profit]) / SUM([Sales])` with no caption and no `//`
 **Autofixable:** No (removal is destructive, and no tool can delete a calc; the fix is always the manual Data pane delete, with no routing to another skill)
 **Detection:** Calc has zero references anywhere in the workbook: not used on any worksheet shelf, not referenced in any other calc, not used in any dashboard filter/parameter binding.
 
-**Local usage scan (handoff missing or stale for the calc):** use the one `get-xml` (kind: none) read for the run. Search every worksheet, every dashboard and every other calc's formula for the calc's internal name (for example `[Calculation_123...]`) and for its caption. A match inside the calc's own definition, or in data-source metadata such as folders, does not count. Zero matches fires the rule; if the read failed, emit the `"unable to determine"` sentinel per HC#5.
+**Local usage scan (handoff missing or stale for the calc):** use the one `get-xml` (no `kind`) read for the run. Search every worksheet, every dashboard and every other calc's formula for the calc's internal name (for example `[Calculation_123...]`) and for its caption. A match inside the calc's own definition, or in data-source metadata such as folders, does not count. Zero matches fires the rule; if the read failed, emit the `"unable to determine"` sentinel per HC#5.
 
 **Evidence pattern:** `calc_name: "Legacy Discount Rate"; used_by_worksheets: []; used_by_calcs: []; used_by_dashboards: []; total_reference_count: 0`.
 
 **Edge cases:**
 - Calc used only as a parameter default → still fires (parameter usage doesn't count as "in-use" for this rule).
 - Calc used on a hidden worksheet → does not fire (hidden ≠ unused).
-- Handoff missing/stale for this calc → local usage scan above (one `get-xml` kind: none read).
+- Handoff missing/stale for this calc → local usage scan above (one `get-xml` with no `kind` read).
 - Calc in a data source a data app reads, with zero references → does not fire; "usage not confirmed (may be used by data app "X")". If a shelf-less sheet's content isn't readable, emit the `"unable to determine"` sentinel instead (`data_apps.md`).
 
 **Worked example:**
@@ -118,7 +118,7 @@ By contrast, `IIF(SUM(IIF([A], IIF([B], [C], [D]), [E])) > IIF([F] > 0, [G], [H]
 - Literal is a mathematical constant (0, 1, -1, 100 for percentage conversion) → does not fire (mathematical constants are legitimate hardcoded values).
 - Literal appears in a calc name (e.g., `[Sales Q1 2025]`) rather than the formula → does not count against this rule (naming is CH-NAMING-01's concern).
 
-**Existing parameters:** before writing the Desktop fix, check the Parameters data source in the run's `get-xml` (kind: none) read. If an existing parameter's current value equals the literal, the fix says to replace the literal with that parameter instead of creating a new one, and the evidence names it.
+**Existing parameters:** before writing the Desktop fix, check the Parameters data source in the run's `get-xml` (no `kind`) read. If an existing parameter's current value equals the literal, the fix says to replace the literal with that parameter instead of creating a new one, and the evidence names it.
 
 **Worked example:**
 Calcs `Discount Threshold Check`, `Volume Discount`, `Enterprise Discount` all use `0.15` as a hardcoded discount rate. Fires CH-HARDCODED-05 on all three. Severity Warning. Desktop fix: "Create a `Discount Rate` parameter set to 0.15, then replace the hardcoded `0.15` in all three calcs. Autofixable via calc-linter." If the workbook already has a parameter whose value is 0.15, the fix is instead "Replace `0.15` with the existing `[Discount Rate]` parameter in all three calcs."

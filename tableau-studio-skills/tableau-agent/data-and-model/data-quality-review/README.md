@@ -56,7 +56,7 @@ Proactively offers a quick metadata teaser when a new datasource is connected. D
 ## What you'll need
 
 - Tableau Studio with the datasource actively connected (Desktop live connections only, no published-datasource scans)
-- The MCP tools Data Quality Review uses: `list-available-fields`, `get-datasources`, `resolve-field`, `get-summary-data`, `add-field`, `remove-field`, `build-and-apply-worksheet`, `bind-template`, `apply-worksheet`, `get-xml`, `get-sheets`, `author-calc`, `delete-sheet` (scratch-sheet cleanup, after you say yes)
+- The MCP tools Data Quality Review uses: `list-available-fields`, `get-datasources`, `resolve-field`, `get-summary-data`, `add-field`, `remove-field`, `bind-template`, `apply-worksheet`, `get-xml`, `get-sheets`, `author-calc`, `delete-sheet` (scratch-sheet cleanup, after you say yes)
 - For row-level scans, a sample size preference (default 1,000). Adjustable up to full population.
 - For very large datasources (>1M rows or slow live connections), Data Quality Review flags the size before sampling at the default cap and offers alternatives (date filter, extract review) for full coverage.
 

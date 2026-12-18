@@ -38,9 +38,9 @@ Comprehensive reference of confirmed platform constraints. Every item below was 
 | Limitation | Impact | Workaround |
 |-----------|--------|------------|
 | `get-xml` (`kind: worksheet`) on dashboard-bound sheets (no longer reproduces) | Earlier tests saw repeated 500/operation-failed errors on sheets placed on a dashboard; the 2026-12-03 re-test on Desktop 2026.3.1 did not reproduce them. | Call it on every sheet, including dashboard-bound ones. Keep the fallback: if a call fails, retry once, then use field-usage inference and note "not checked" for that sheet. |
-| `build-and-apply-worksheet` causes calc corruption | Confirmed across 3 independent test runs on datasources with parameter-referencing calcs. Corruption is invisible to formula-text readback (formula reads back unchanged while live behavior is broken). | Hard-stop: never call worksheet-shelf-mutating tools on datasources with parameter-referencing calcs. |
+| One-shot template build-and-apply causes calc corruption | Confirmed across 3 independent test runs on datasources with parameter-referencing calcs. Corruption is invisible to formula-text readback (formula reads back unchanged while live behavior is broken). | Hard-stop: never call worksheet-shelf-mutating tools on datasources with parameter-referencing calcs. |
 | Whole-workbook preflight validation returns cached errors | Can produce a static error list unrelated to what's being built. A KPI bound to an unrelated datasource produced errors referencing fields from a different datasource. | Test against an unrelated datasource before concluding workbook corruption. Suspected validator bug. |
-| `apply-worksheet` intermittently flaky | Can hang behind a blocked Desktop dialog, not just fail cleanly. | Use one-shot builds (`build-and-apply-worksheet`) as default; batch as fallback. Check for blocking modal if call hangs. |
+| `apply-worksheet` intermittently flaky | Can hang behind a blocked Desktop dialog, not just fail cleanly. | Use one-shot builds (`bind-template` with `auto_apply: true`) as default; batch as fallback. Check for blocking modal if call hangs. |
 
 ***
 

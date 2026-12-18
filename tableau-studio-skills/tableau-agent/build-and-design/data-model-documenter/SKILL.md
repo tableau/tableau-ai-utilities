@@ -7,7 +7,7 @@ description: "Use when the user says 'Document this data model', 'export the tab
 
 ## When to use (full trigger detail)
 
-Export a Tableau data sources logical model (tables, relationships, join conditions, calc-to-field dependencies) to a shareable markdown file. Read-only plus one file write per run. Uses get-datasources, list-datasource-logical-tables, get-xml (kind: none) for relationships and join clauses, list-available-fields, get-sheets, one get-summary-data count per table, and get-datasource-underlying-data for tables no sheet exposes. Never overwrites a file: if the name is taken it writes a new one (_v2, _v3). Trigger phrases and exclusions are in Trigger Conditions below.
+Export a Tableau data sources logical model (tables, relationships, join conditions, calc-to-field dependencies) to a shareable markdown file. Read-only plus one file write per run. Uses get-datasources, list-datasource-logical-tables, get-xml (no kind) for relationships and join clauses, list-available-fields, get-sheets, one get-summary-data count per table, and get-datasource-underlying-data for tables no sheet exposes. Never overwrites a file: if the name is taken it writes a new one (_v2, _v3). Trigger phrases and exclusions are in Trigger Conditions below.
 
 ## Purpose
 
@@ -48,7 +48,7 @@ Edge cases (multi-source, federated, blended, single-table, published, tiny and 
 | 2 | `get-sheets` | 1 | Which sheets exist, so you know which tables a sheet exposes | Step 1 |
 | 3 | `list-datasource-logical-tables` | 1 | The logical tables of the target data source (Table Inventory rows) | Step 1 |
 | 4 | `list-available-fields` (verbosity: full) | 1 | Per-table fields, datatypes, roles, calc formulas | Step 1 |
-| 5 | `get-xml` (`kind: none`) | 1b | The whole workbook XML: the target data source's relationship and join definitions (tables on each side, join type, every join clause) and any relationship Performance Options the author set | Steps 1 and 3 |
+| 5 | `get-xml` (no `kind`) | 1b | The whole workbook XML: the target data source's relationship and join definitions (tables on each side, join type, every join clause) and any relationship Performance Options the author set | Steps 1 and 3 |
 | 6 | `get-summary-data` | 3 | One COUNT per table for the row count, and COUNTD/COUNT per candidate key side for cardinality, where an existing sheet exposes the table | Steps 2 and 5 |
 | 7 | `get-datasource-underlying-data` | 3 | Rows of a table no sheet exposes, to count rows and keys without placing a field | Step 3 |
 | 8 | `Write` | 5 | The single output file | Phase 4.5 gate passed |
@@ -102,7 +102,7 @@ Parse calc formula text outer to inner. Never re-order. Deterministic output.
    - **Field appendix (section 5):** included (default) or skipped (the section then renders one line: Skipped at the user's request).
    - **Previous export:** if `{datasource-name}_model.md` (or a `_vN` copy) already exists at the target, `Read` the newest one and take its Generated date for the Previous export line. Do not diff it (current-state export only).
 2. **Phase 1 Inventory.** Batch-call `get-datasources`, `get-sheets`, `list-datasource-logical-tables`, `list-available-fields` (verbosity: full). Tables come from `list-datasource-logical-tables`; fields, datatypes, roles and calc formulas from `list-available-fields`. Record the counts each tool returned (tables, fields, calcs) for V4.
-3. **Phase 1b Read relationships.** Call `get-xml` (`kind: none`) once. In the target data source's definition, read every relationship and join: the tables on each side, the type (relationship, or inner/left/right/full join), every join clause (field pair and operator), and any Performance Options the author set. Record the relationship count for V4. If the call fails, see Error Handling.
+3. **Phase 1b Read relationships.** Call `get-xml` (no `kind`) once. In the target data source's definition, read every relationship and join: the tables on each side, the type (relationship, or inner/left/right/full join), every join clause (field pair and operator), and any Performance Options the author set. Record the relationship count for V4. If the call fails, see Error Handling.
 4. **Phase 2 Calc Dependency Graph.** Parse formula text per Calc-Parsing Precedence table. Build `{calc name} → [ordered references list]` map.
 5. **Phase 3 Row-Count and Cardinality.** One `get-summary-data` COUNT per table that a sheet exposes; `get-datasource-underlying-data` for a table no sheet exposes. For every relationship pair, measure each side per Cardinality Inference above. Cache both. Apply the Sample-Size Reliability Threshold labeling to each independently.
 6. **Phase 4 Assembly.** Fill `skill-expertise/output_template.md`. Sections: metadata, table inventory, relationship map, calc-dependency graph, appendix, Not Extractable.
@@ -152,7 +152,7 @@ Downstream skills refuse unknown schema versions.
 | Very large model (>500 fields) | Batch as for very wide, apply the field-appendix overflow rule in `output_template.md` to every table over 100 fields, and tell the user before starting that the run takes several batches. |
 | Data source with >10 relationship pairs | Batch cardinality measurement in groups of ~5 pairs with inline progress notes. |
 | Sets, hierarchies, parameters | Labeled Not Extractable. Do NOT attempt reference resolution. |
-| `get-xml` (`kind: none`) fails or returns no definition for the target data source | Retry once. Then render the Relationship Map as not extractable: tool failure. Tables, fields and calcs from the other calls still render. |
+| `get-xml` (no `kind`) fails or returns no definition for the target data source | Retry once. Then render the Relationship Map as not extractable: tool failure. Tables, fields and calcs from the other calls still render. |
 | `list-datasource-logical-tables` fails | Retry once. Then take table names from `list-available-fields` if it shows them, and compare V4 against that source; otherwise mark the Table Inventory not extractable: tool failure. |
 | A count or row read (`get-summary-data`, `get-datasource-underlying-data`) hangs with no response | Ask the user to check Desktop for an open dialog and dismiss it, then retry once. If it still hangs, mark that table's row count and cardinality not extractable: tool failure, and continue with the rest. |
 | Sampling returns zero rows | Note row-count unavailable; extract may be disconnected. Proceed with rest. Flag as unverified. |

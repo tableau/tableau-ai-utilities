@@ -77,7 +77,7 @@ Translates a single calc expression from SQL, Excel, or Power BI DAX into a work
 
 1. **Verification is mandatory.** Every translated calc is verified via get-summary-data on a scratch worksheet. If verification is impossible (data source disconnected, sheet creation blocked, cloud timeout), state "Unable to verify" explicitly and refuse to declare the translation complete.
 
-2. **Parameter-safe write path.** If the target data source contains any parameter-referencing calc (detected by scanning existing calc formulas for `[Parameters].` references), do not invoke `build-and-apply-worksheet` or `bind-template` with `auto_apply`. The corruption is silent and undetectable via formula readback. Use `add-worksheet` plus `add-field` only.
+2. **Parameter-safe write path.** If the target data source contains any parameter-referencing calc (detected by scanning existing calc formulas for `[Parameters].` references), do not invoke `apply-worksheet` with a `templatePlan` or `bind-template` with `auto_apply`. The corruption is silent and undetectable via formula readback. Use `add-worksheet` plus `add-field` only, then `apply-worksheet` on the staged `worksheetFile`.
 
 3. **Bare parameter names.** When a translation includes a parameter reference, the Tableau formula uses the bare parameter name, never `[Parameters].[X]`. Double-qualification breaks author-calc silently.
 

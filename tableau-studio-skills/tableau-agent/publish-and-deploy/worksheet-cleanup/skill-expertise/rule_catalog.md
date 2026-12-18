@@ -16,7 +16,7 @@ Locked reference file for worksheet-cleanup's 8-rule cleanup catalog. Cited by H
 **Severity:** Warning
 **Detection:** A worksheet from the `get-sheets` enumeration with `dashboard_placements: []` (zero placements) AND worksheet is not `hidden: true`.
 
-**How `dashboard_placements` is derived (locked).** Never take it from a `get-sheets` field. Derive it from the workbook XML (the whole-workbook `get-xml` (`kind: none`) read, or the per-dashboard reads in the fallback):
+**How `dashboard_placements` is derived (locked).** Never take it from a `get-sheets` field. Derive it from the workbook XML (the whole-workbook `get-xml` (no `kind`) read, or the per-dashboard reads in the fallback):
 1. For every dashboard, collect the `name` attribute of every zone; a worksheet whose name exactly matches (case-sensitive) a zone `name` is placed on that dashboard.
 2. For every story, a worksheet is placed when the story references it directly, or references a dashboard that has the worksheet as a zone. List stories as `Story: {story name}` in `dashboard_placements`.
 3. If dashboards could be read but stories could not, story placement is `"unable to determine"` and the candidate's recommended action is `investigate`, not `remove`.

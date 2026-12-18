@@ -108,7 +108,7 @@ The SKILL.md Error Handling table keeps one short detection and recovery rule pe
 
 **Failure:** User asks for a Set (IN/OUT)
 
-**Detection:** Sets are not resolvable via `resolve-field`/`list-available-fields` and get silently dropped by `build-and-apply-worksheet`, regardless of how they were created or configured (see `skill-expertise/filter_context_gaps.md`)
+**Detection:** Sets are not resolvable via `resolve-field`/`list-available-fields` and get silently dropped when placed on a shelf, regardless of how they were created or configured (see `skill-expertise/filter_context_gaps.md`)
 
 **Recovery:** Default: give manual Desktop instructions for creating the set (Data pane → Create → Set, General tab for a member list or Condition tab for a formula/wildcard) rather than calling `author-set` — the tools output is equally unusable either way, so calling it adds no value when the set needs to actually work. Prefer a calculated field (`IF [field] = "X" THEN "X" ELSE "Other" END`) instead when native Set semantics (set actions, Show/Hide members) arent specifically needed — its fully verifiable. Only call `author-set` if the user explicitly wants a placeholder object despite the limitation, and say so plainly when you do.
 
@@ -126,7 +126,7 @@ The SKILL.md Error Handling table keeps one short detection and recovery rule pe
 
 ## 13. Same preflight error list on every apply
 
-**Failure:** Every `bind-template`/`build-and-apply-worksheet` apply fails with the SAME long list of preflight errors (undeclared calcs, malformed qualified names, invalid column-instance pivots, date fields bound as raw strings) regardless of chart type, fields, or build path tried
+**Failure:** Every `bind-template`/`apply-worksheet` apply fails with the SAME long list of preflight errors (undeclared calcs, malformed qualified names, invalid column-instance pivots, date fields bound as raw strings) regardless of chart type, fields, or build path tried
 
 **Detection:** Two possible causes, and they require different responses — do NOT assume its workbook corruption without testing first
 

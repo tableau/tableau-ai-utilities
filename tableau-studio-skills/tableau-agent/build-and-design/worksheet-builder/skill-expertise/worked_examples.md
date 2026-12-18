@@ -265,7 +265,7 @@ FORMATTING:
 
 1. Propose [Revenue Target] (Float, default 2500000) and, once the user approves, create it with `author-parameter`; verify it with `resolve-field` (see `parameters_known_gaps.md`)
 2. `author-calc` → create [Revenue YTD], [Revenue LY], [YoY Change %], [Status]
-3. Build Sheet 1 (manual — `build-and-apply-worksheet`)
+3. Build Sheet 1 (manual — `add-worksheet` + `add-field`)
 4. Build Sheet 2 (manual)
 5. Build Sheet 3 (manual)
 6. Build Sheet 4 (`bind-template` — simple line)

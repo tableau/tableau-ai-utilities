@@ -7,7 +7,7 @@ A data app (a worksheet app built on the Extensions API) or a viz extension stor
 ## Detection (stop at the first rung that works)
 
 1. **Extension list.** Call `get-workbook-extensions` once, in Phase 0 (step 1a). Record each extension, the worksheet or dashboard it belongs to, and, if the output says so, whether it is packaged in the workbook or loaded from a web address and which data source it reads. A worksheet listed here is a **data app sheet**. A dashboard listed here **has a dashboard extension**.
-2. **Sheet contents.** If that tool is unavailable, fails twice, or returns nothing that names a sheet, use the worksheet sections of the Phase 1 `get-xml` (`kind: none`) read, or the Phase 5 `get-xml` (`kind: worksheet`) reads if that read failed. A worksheet whose XML refers to an extension (a manifest, extension id or package name) and has none of its own fields on Rows, Columns or the Marks card is a **possible data app sheet**.
+2. **Sheet contents.** If that tool is unavailable, fails twice, or returns nothing that names a sheet, use the worksheet sections of the Phase 1 `get-xml` (no `kind`) read, or the Phase 5 `get-xml` (`kind: worksheet`) reads if that read failed. A worksheet whose XML refers to an extension (a manifest, extension id or package name) and has none of its own fields on Rows, Columns or the Marks card is a **possible data app sheet**.
 3. **Can't tell.** If neither rung settles it, a worksheet whose XML read succeeded but shows no fields on any shelf is **content not readable**. It may be a data app, an extension or an unfinished sheet. Never call it empty.
 
 Rung 1 is known in Phase 0; rungs 2 and 3 settle in Phase 1, before Phase 4 picks a sampling sheet and Phase 5 maps usage.

@@ -57,7 +57,7 @@ Do NOT trigger on: connection setup (`data-source-connector`); publishing to Ser
 - `get-sheets` (`kind: worksheet`) — Phase 1 (sheet enumeration for field-placement + filter cross-reference).
 - `get-sheets` (`kind: dashboard`) — Phase 1 (batched with worksheets).
 - `list-available-fields` (verbosity: full) — Phase 1 (field inventory, calc detection, calc formulas for the D3 calc-reference check).
-- `get-xml` (`kind: none`) — Phase 1b (whole workbook XML: the target data source's extract settings, i.e. refresh mode and incremental key if set, extract filters, aggregation, hidden fields).
+- `get-xml` (no `kind`) — Phase 1b (whole workbook XML: the target data source's extract settings, i.e. refresh mode and incremental key if set, extract filters, aggregation, hidden fields).
 - `get-xml` (`kind: worksheet`) — Phase 1 (per sheet: filters, shelves, encodings and tooltips, the evidence for D2, D3 and D4).
 - `get-workbook-extensions` — Phase 1 (batched, once: which worksheets are data apps and which dashboards hold extensions, for Phase 1c; `skill-expertise/data_apps.md`).
 - `get-summary-data` — Phase 2-5 (row-count + aggregation + filter-impact sampling).
@@ -71,7 +71,7 @@ Batch call sequence in this exact order (never mid-workflow re-call):
 1. `get-datasources` (identifies extracts vs. live).
 2. `get-sheets` (`kind: worksheet` or `kind: dashboard`; sheet inventory).
 3. `list-available-fields` (verbosity: full) per data source.
-4. `get-xml` (`kind: none`) once, for the extract settings (Phase 1b).
+4. `get-xml` (no `kind`) once, for the extract settings (Phase 1b).
 5. `get-xml` (`kind: worksheet`) for every worksheet from step 2 that uses the target data source, in batches of 10 sheets with an inline progress note per batch.
 6. `get-workbook-extensions` once (data app detection, Phase 1c).
 
@@ -92,7 +92,7 @@ Impact estimates are reliable when the sample includes at least **1,000 rows**. 
    - **Severity cutoffs:** as in `extract_dimensions.md`. The user may give their own cutoffs; V2 then checks against those, and the Summary states them.
    - **Baseline numbers:** if the user states the current refresh time or extract file size, record them and express each impact against them (e.g., ~38% fewer fields, roughly 1.9 GB of today's 3 GB, with the D3 width caveat). Don't ask for them otherwise.
 2. **Phase 1 Inventory.** Batch-call per Phase 1 Batching Order above. Never re-call mid-workflow.
-3. **Phase 1b Extract Settings.** From the `get-xml` (`kind: none`) read, record for the target data source's extract: refresh mode (full or incremental, and the incremental key if set), existing extract filters, whether aggregation for visible dimensions is on, and hidden fields. Any setting the XML does not show is recorded as not shown in workbook XML; never guess it. Every finding cites the relevant current setting as evidence.
+3. **Phase 1b Extract Settings.** From the `get-xml` (no `kind`) read, record for the target data source's extract: refresh mode (full or incremental, and the incremental key if set), existing extract filters, whether aggregation for visible dimensions is on, and hidden fields. Any setting the XML does not show is recorded as not shown in workbook XML; never guess it. Every finding cites the relevant current setting as evidence.
 3a. **Phase 1c Data App Detection.** Before D2, D3 or D4 use any sheet, follow `skill-expertise/data_apps.md` (Detection): rung 1 uses the `get-workbook-extensions` result, rung 2 the Phase 1 `get-xml` (`kind: worksheet`) reads. Mark each worksheet data app, possible data app, content not readable, or normal, and note which data source each app reads (every audited data source if that isn't known). If the file won't open: treat any sheet named by `get-workbook-extensions` as a data app, leave it out of the D2 and D4 every-sheet comparisons, and add "may be used by data app "X"; check the app first" to every D2, D3 and D4 finding.
 4. **Phase 2 D1 Incremental Refresh Key.** If Phase 1b shows incremental refresh already set, skip D1 sampling and render D1 as None, citing the current key. Otherwise identify candidate keys (datetime or bigint insert timestamps or sequences) via field scan; MIN/MAX sampling gives the range for the impact estimate but cannot prove a key only increases, so ask the user to confirm rows are only appended. If Phase 1b could not show the refresh mode, direct the user to verify current mode in Desktop before applying. Flag Warning if a strong candidate exists. Always include the caveat that incremental refresh does not pick up updated or deleted rows (see `extract_dimensions.md` D1).
 5. **Phase 3 D2 Aggregation.** If row-level extract with every sheet aggregating on the same few dimensions (dimensions read from each sheet's `get-xml` shelves and encodings), recommend aggregation-on-extract with correct grain, with the non-additive caveat in `extract_dimensions.md` D2. Data app sheets are left out of "every sheet"; if an app reads this data source, add the data app line ("check the app before aggregating"). A sheet whose content isn't readable makes D2 partial.
@@ -134,7 +134,7 @@ Downstream skills refuse unknown schema versions.
 | Live connection, no extract | HC#4 refusal. Ask user to create extract first. |
 | No extracts in workbook | Report cleanly: no extracts to audit. Stop after Phase 0 (early exit). |
 | A tool call hangs with no response (`get-xml`, `get-summary-data` or another read) | Ask the user to check Desktop for an open dialog and dismiss it, then retry once. If it still hangs, mark the dimensions that needed that read as not audited: tool did not respond, and continue with the rest. |
-| `get-xml` (`kind: none`) fails | Retry once. Then record every extract setting as not shown in workbook XML, keep the D1 instruction to verify refresh mode in Desktop, and continue. |
+| `get-xml` (no `kind`) fails | Retry once. Then record every extract setting as not shown in workbook XML, keep the D1 instruction to verify refresh mode in Desktop, and continue. |
 | `get-xml` (`kind: worksheet`) fails on a sheet | Retry once. Then mark D2, D3 and D4 partial (Partial: N of M sheets read) and never call a field unused or a filter shared on the strength of the sheets that were read. |
 | Sampling returns zero rows | Report extract appears empty or disconnected. |
 | Sampling partial (some fields returned, others failed) | Proceed with returned fields. Flag failed dimensions as sampling failed: not audited. |

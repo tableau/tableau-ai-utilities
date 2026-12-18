@@ -52,7 +52,7 @@ When verdict is Swap Recommended or Anti-Pattern Block, the handoff includes:
 - **preserve_fields.** List of fields from the current worksheet that should carry into the rebuild.
 - **fields_to_drop.** List of fields not needed in the new chart (rare; usually zero).
 
-Worksheet Builder consumes this payload, presents its own build plan to the user for approval, and only then invokes `bind-template` or `build-and-apply-worksheet`.
+Worksheet Builder consumes this payload, presents its own build plan to the user for approval, and only then invokes `bind-template`.
 
 ## Locked Alternatives (Not Substitutes)
 

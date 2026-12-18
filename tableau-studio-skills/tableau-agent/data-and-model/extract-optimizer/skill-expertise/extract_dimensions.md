@@ -7,7 +7,7 @@ Four locked audit dimensions. Never invent D5. Every finding cites its dimension
 **Signature.** Extract is configured as Full refresh, but the underlying data source has a monotonically increasing datetime or bigint field that would support incremental refresh.
 
 **Detection.**
-- Read the extract's current refresh mode (Full vs. Incremental, and the key if incremental) from the workbook XML read in SKILL.md Phase 1b (`get-xml`, `kind: none`). If it already shows incremental refresh, D1 does not fire: render None and cite the current key. If the XML does not show the mode, say so; do not claim to have checked it.
+- Read the extract's current refresh mode (Full vs. Incremental, and the key if incremental) from the workbook XML read in SKILL.md Phase 1b (`get-xml`, no `kind`). If it already shows incremental refresh, D1 does not fire: render None and cite the current key. If the XML does not show the mode, say so; do not claim to have checked it.
 - Scan fields for incremental-refresh-key candidates: datatypes datetime, date, or bigint; name patterns like `_at`, `updated_at`, `created_at`, `id`, `sequence`, `event_time`.
 - Sample via `get-summary-data` MIN + MAX for the key's range, used in the impact estimate. MIN/MAX cannot prove a key only increases. A strong candidate is one whose name and type mark it as an insert timestamp or sequence and whose rows the user confirms are only ever appended.
 - Report the finding as "candidate key identified". If Phase 1b could not show the current refresh mode, note explicitly that the user should verify it via Data → [datasource] → Extract → Edit before applying.

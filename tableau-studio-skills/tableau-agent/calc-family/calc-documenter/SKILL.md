@@ -79,7 +79,7 @@ Every calc gets the five required dimensions (formula, fields referenced, refere
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, `build-and-apply-worksheet`, or any mutating tool. Documentation is emitted; nothing is written back to the workbook.
+**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, `apply-worksheet`, or any mutating tool. Documentation is emitted; nothing is written back to the workbook.
 
 **HC#2 One workbook per run.** Multi-workbook doc runs refused. Users invoke separately.
 
@@ -288,7 +288,7 @@ Skill: Natural-language explanation of a specific calc is `calc-explainer`s scop
 
 ## MCP Skill Mapping
 
-Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-datasources`, `list-available-fields`, `resolve-field`, `get-xml` (`kind: worksheet`, `kind: dashboard`, or no kind for the whole workbook), `get-workbook-extensions`).
+Desktop-native. No MCP dependency. Uses standard Desktop tools (`get-sheets`, `get-datasources`, `list-available-fields`, `resolve-field`, `get-xml` (`kind: worksheet`, `kind: dashboard`, or no `kind` for the whole workbook), `get-workbook-extensions`).
 
 ## Graceful Degradation
 

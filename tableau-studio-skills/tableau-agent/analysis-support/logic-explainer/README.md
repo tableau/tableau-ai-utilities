@@ -39,7 +39,7 @@ Built for the situation where you inherit or open someone else's workbook and se
 ## What you'll need
 
 - Tableau Studio with the workbook you want explained already open
-- The MCP tools this skill uses: `get-sheets`, `get-xml` (`kind: worksheet`, `kind: dashboard`, or `kind: none` for data source and extract filters), `list-available-fields`, `search-workbook-fields`, and optionally `get-desktop-state` (active sheet) and `activate-sheet` + `capture-window-screenshot` (to confirm which filter cards are on screen)
+- The MCP tools this skill uses: `get-sheets`, `get-xml` (`kind: worksheet`, `kind: dashboard`, or no `kind` for data source and extract filters), `list-available-fields`, `search-workbook-fields`, and optionally `get-desktop-state` (active sheet) and `activate-sheet` + `capture-window-screenshot` (to confirm which filter cards are on screen)
 - Optional: a metric dictionary from `data-scribe` in the same folder as the workbook. If present, this skill will reference it for field meaning rather than re-deriving.
 
 ## Example walkthrough

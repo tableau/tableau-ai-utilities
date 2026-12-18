@@ -88,7 +88,7 @@ Full detail lives in `skill-expertise/drift_catalog.md`. Summary:
 
 ## Hard Constraints
 
-**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, `build-and-apply-worksheet`, or any mutating tool. Every finding is a Desktop-fix instruction the user applies manually via right-click > Format > select field/axis/tooltip > adjust.
+**HC#1 Read-only always.** Never invoke `author-calc`, `bind-template`, or any mutating tool. Every finding is a Desktop-fix instruction the user applies manually via right-click > Format > select field/axis/tooltip > adjust.
 
 **HC#2 One workbook per run.** Multi-workbook audits are refused. Users invoke separately per workbook.
 
