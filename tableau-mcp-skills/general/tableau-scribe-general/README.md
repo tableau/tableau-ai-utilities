@@ -1,10 +1,12 @@
 # Tableau Scribe General
 
-**Version 2.1.2**
+**Version 2.1.3**
 
 A shared Tableau skill for producing evidence-grounded Tableau dashboard documentation and datasource dictionaries.
 
 ## Shared Tableau MCP release
+
+For resource URIs, sandbox setup, the helper command and the fallback, see [Running through MCP](SKILL.md#running-through-mcp).
 
 Use the same skill identifier and complete .tskill revision in Claude and Codex. A provider must expose discovery and retrieval of the entry point and required resources. In a fresh session on each client, record the provider, skill ID, revision and complete resource retrieval before running the same scoped task. A local attachment, successful Python test or Tableau data read proves only that specific step. If the provider cannot serve the skill or a client cannot access its helper, mark the affected check Unverified.
 
@@ -61,7 +63,7 @@ Version 2.1.0 supports inventory-level receipts and ordered calculation inputs b
 
 Version 2.0.0 adds strict input handling, finite-number checks, source locators and timestamps, site-qualified identity, conflict records, scoped query evidence, and inventory reconciliation. Existing 1.0 ledgers remain readable but are not labeled complete without evidence-backed migration. See the evidence contract for the current schema and exit codes.
 
-The `.tskill` file is a ZIP package with `SKILL.md` at its root. Install/extract the complete package through the supported skill workflow; keep the helper and supporting module together. Python 3.10+ and the standard library are sufficient for ledger checks. No plugin installation or live Tableau modification is performed by these helpers.
+The `.tskill` file is a ZIP package with `SKILL.md` at its root. For local installation, extract the complete package. For MCP resource delivery, follow the sandbox steps in SKILL.md. Python 3.10+ and the standard library are sufficient for ledger checks. No plugin installation or live Tableau modification is performed by these helpers.
 
 Local tests check the ledger contract; they do not establish source authenticity, business correctness, live Tableau write-back, or artifact rendering. Use the active document/spreadsheet workflows for requested DOCX/XLSX output and verify those actual deliverables.
 
