@@ -9,6 +9,8 @@ Create documentation that a reader can use without knowing Tableau internals. Gr
 
 ## Running through MCP
 
+**Run the validator first.** Whenever the [Evidence ledger](#evidence-ledger) applies, try steps 1 to 3 before using the fallback, even if the request never mentions validation, Python or a helper. Don't wait for the user to ask, and don't skip the attempt because the files aren't in a local folder.
+
 If the client already provides local skill files, use their paths and go to step 3. Otherwise, Tableau MCP’s `resources/read` returns file contents. The client must create the local directory and files that Python will use.
 
 1. Call `resources/read` once per required file, passing its full `skill://` URI as `uri`. For the helper, retrieve
@@ -24,7 +26,7 @@ If the client already provides local skill files, use their paths and go to step
    python3 "/absolute/path/to/tableau-scribe-general/skill-expertise/validate_evidence.py" "/absolute/path/to/ledger.json" --pretty --require-complete
    ```
 
-**Fallback.** If a required resource cannot be read, the client cannot create the needed files, or Python cannot run, report the blocker. Follow the [manual ledger checklist](#manual-ledger-checklist-when-python-is-unavailable) for the evidence you can inspect. State that the Python validator was not run and identify any checks blocked by missing instructions or evidence.
+**Fallback, only after the attempt fails.** Use it when a required resource cannot be read, the client cannot create the needed files, or Python cannot run. Report the blocker: the step that failed and what it returned. Exit code 1 or 2 is a validator result, not a blocker: report it, and correct the ledger where the evidence allows. Then follow the [manual ledger checklist](#manual-ledger-checklist-when-python-is-unavailable) for the evidence you can inspect. State that the Python validator was not run and identify any checks blocked by missing instructions or evidence.
 
 ## Choose the mode
 
@@ -106,7 +108,7 @@ Track inventoried field IDs against documented, excluded, and unresolved IDs. Ex
 
 ## Evidence ledger
 
-For detailed artifacts or any output that reconciles multiple evidence sources, use the JSON contract in [Evidence contract](skill-expertise/evidence-contract.md). Run the strict validator as described in [Running through MCP](#running-through-mcp).
+For detailed artifacts or any output that reconciles multiple evidence sources, use the JSON contract in [Evidence contract](skill-expertise/evidence-contract.md). Run the strict validator by following [Running through MCP](#running-through-mcp), and attempt it before the manual checklist.
 
 Use schema 2.0 for new ledgers. The helper checks source references and provenance shape, finite values, duplicates, declared query scope, conflicts, and coverage reconciliation. Exit 0 means the requested structural checks passed; exit 1 with `--require-complete` means structurally valid but incomplete/legacy/no-evidence; exit 2 means invalid input or an input-file error. Without the flag, partial ledgers can pass structure checks. Read `summary.completion_status`; never equate a zero exit code with evidence truth.
 
@@ -114,7 +116,7 @@ Legacy ledgers remain readable but report `legacy_unassessed` or `no_evidence`; 
 
 ### Manual ledger checklist when Python is unavailable
 
-Use the same schema and preserve the evidence needed to check the draft.
+Use this only after the validator attempt in [Running through MCP](#running-through-mcp) fails. Use the same schema and preserve the evidence needed to check the draft.
 
 1. Identify the target, site, scope, render/filter state and observation time. Mark unresolved IDs explicitly.
 2. For each claim record observed, inferred, unknown or conflicted status. Link source-backed claims to their actual source locators; explain unknowns and contradictions.
@@ -145,7 +147,7 @@ Use the sections that fit the request. For an existing document, preserve its us
 
 **Caveats and coverage** — [Items covered, excluded or unresolved. Keep any uncertain definition beside its field.]
 
-**Provenance:** [Source/target or supplied artifact and revision] · [observed at] · [filters, period and grain if applicable] · [coverage and gaps] · [ledger validation method and actual outcome]. Mark unavailable items unknown and omit sensitive internal identifiers.
+**Provenance:** [Source/target or supplied artifact and revision] · [observed at] · [filters, period and grain if applicable] · [coverage and gaps] · [ledger validation: validator run with its exit code and `summary.completion_status`, or Manually checked; Python validator not run, with the blocker]. Mark unavailable items unknown and omit sensitive internal identifiers.
 
 ## Authorized documentation writes
 

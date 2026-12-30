@@ -1,6 +1,6 @@
 # Tableau Content Compass General
 
-**Version 2.1.3**
+**Version 2.1.4**
 
 Tableau Content Compass General is a shared Tableau skill for finding existing Tableau views, workbooks, datasources, projects, and Pulse metrics that match a business question. It uses Tableau MCP metadata plus a deterministic evidence-ranking helper to separate strong matches, partial coverage, and likely content gaps.
 

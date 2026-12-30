@@ -1,6 +1,6 @@
 # Tableau Scribe General
 
-**Version 2.1.3**
+**Version 2.1.4**
 
 A shared Tableau skill for producing evidence-grounded Tableau dashboard documentation and datasource dictionaries.
 
