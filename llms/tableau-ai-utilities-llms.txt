@@ -23,7 +23,7 @@ This file is a curated index. Each corpus is SKILL.md plus the README when-to-us
 - [Content Quality — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-content-quality.txt): SKILL.md plus when-to-use from the README for 7 skills
 - [Publish and Deploy — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-publish-and-deploy.txt): SKILL.md plus when-to-use from the README for 8 skills
 - [Studio Utilities — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-studio-utilities.txt): SKILL.md plus when-to-use from the README for 1 skill
-- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 1 skill
+- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 3 skills
 - [Claude Format — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-claude-format.txt): SKILL.md plus when-to-use from the README for 9 skills
 - [Codex Format — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-codex-format.txt): SKILL.md plus when-to-use from the README for 10 skills
 
@@ -195,10 +195,16 @@ This file is a curated index. Each corpus is SKILL.md plus the README when-to-us
 
 ## General
 
-- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 1 skill
+- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 3 skills
 - [Tableau Workbook Inventory](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-workbook-inventory): Overridable. Use when listing or counting published Tableau workbooks on the connected Tableau MCP site, optionally for one project. Not for topic searches or recommendations (use a content search skill), showing a view (use tableau-content-viewer), governance audits, querying data, or editing content.
 - [Tableau Workbook Inventory — SKILL.md](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-workbook-inventory/SKILL): Agent instructions (when to fire, steps, verification)
 - [Tableau Workbook Inventory — download](https://tableau.github.io/tableau-ai-utilities/downloads/tableau-workbook-inventory.zip): Zip of tableau-workbook-inventory/ for the skills directory
+- [Tableau Content Compass General](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-content-compass-general): Overridable. Find and rank existing Tableau content using metadata. Use for dashboard, datasource and Pulse discovery. Do NOT use for visual critique, workbook authoring, field documentation or value queries. If installed, route those requests to `tableau-viz-critique`, `tableau-workbook-authoring` or `tableau-scribe-general` as appropriate; preserve downstream intent in mixed requests. For a request to investigate data accuracy or duplicate records, hand off to `tableau-data-quality-sentinel` if installed.
+- [Tableau Content Compass General — SKILL.md](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-content-compass-general/SKILL): Agent instructions (when to fire, steps, verification)
+- [Tableau Content Compass General — download](https://tableau.github.io/tableau-ai-utilities/downloads/tableau-content-compass-general.zip): Zip of tableau-content-compass-general/ for the skills directory
+- [Tableau Scribe General](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-scribe-general): Overridable. Create or update Tableau dashboard help, data dictionaries, field definitions and metric documentation. Apply approved description writes only when requested and supported. Do NOT use for visual critique, workbook authoring or content discovery alone. If installed, route those requests to `tableau-viz-critique`, `tableau-workbook-authoring` or `tableau-content-compass-general` as appropriate. Label unknown business definitions. For a request to investigate data accuracy or duplicate records, hand off to `tableau-data-quality-sentinel` if installed.
+- [Tableau Scribe General — SKILL.md](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-scribe-general/SKILL): Agent instructions (when to fire, steps, verification)
+- [Tableau Scribe General — download](https://tableau.github.io/tableau-ai-utilities/downloads/tableau-scribe-general.zip): Zip of tableau-scribe-general/ for the skills directory
 
 ## Claude Format
 
