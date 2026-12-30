@@ -1,6 +1,6 @@
 # Tableau Content Compass General
 
-**Version 2.1.4**
+**Version 2.1.5**
 
 Tableau Content Compass General is a shared Tableau skill for finding existing Tableau views, workbooks, datasources, projects, and Pulse metrics that match a business question. It uses Tableau MCP metadata plus a deterministic evidence-ranking helper to separate strong matches, partial coverage, and likely content gaps.
 
@@ -16,7 +16,7 @@ Tableau Content Compass General is a shared Tableau skill for finding existing T
 
 ## Shared Tableau MCP release
 
-For resource URIs, sandbox setup, the helper command and the fallback, see [Running through MCP](SKILL.md#running-through-mcp).
+For resource URIs and how the helper runs, see [Running through MCP](SKILL.md#running-through-mcp) and the Tableau tool plan in SKILL.md.
 
 Use the same skill identifier and complete .tskill revision in Claude and Codex. A provider must expose discovery and retrieval of the entry point and required resources. In a fresh session on each client, record the provider, skill ID, revision and complete resource retrieval before running the same scoped task. A local attachment, successful Python test or Tableau data read proves only that specific step. If the provider cannot serve the skill or a client cannot access its helper, mark the affected check Unverified.
 

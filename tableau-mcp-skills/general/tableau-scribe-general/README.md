@@ -1,12 +1,12 @@
 # Tableau Scribe General
 
-**Version 2.1.4**
+**Version 2.1.5**
 
 A shared Tableau skill for producing evidence-grounded Tableau dashboard documentation and datasource dictionaries.
 
 ## Shared Tableau MCP release
 
-For resource URIs, sandbox setup, the helper command and the fallback, see [Running through MCP](SKILL.md#running-through-mcp).
+For resource URIs and how the helper runs, see [Running through MCP](SKILL.md#running-through-mcp) and the Tableau tool plan in SKILL.md.
 
 Use the same skill identifier and complete .tskill revision in Claude and Codex. A provider must expose discovery and retrieval of the entry point and required resources. In a fresh session on each client, record the provider, skill ID, revision and complete resource retrieval before running the same scoped task. A local attachment, successful Python test or Tableau data read proves only that specific step. If the provider cannot serve the skill or a client cannot access its helper, mark the affected check Unverified.
 
@@ -39,8 +39,7 @@ Use the same skill identifier and complete .tskill revision in Claude and Codex.
 | `skill-expertise/datasource-dictionary.md` | Field/calculation documentation guidance |
 | `skill-expertise/evidence-contract.md` | Evidence-ledger schema |
 | `skill-expertise/output-formats.md` | Markdown, DOCX, XLSX, and update validation |
-| `skill-expertise/validate_evidence.py` | Deterministic evidence-ledger validator |
-| `skill-expertise/ledger_v2.py` | Structured provenance, query-scope, and coverage validation |
+| `skill-expertise/validate_evidence.py` | Deterministic evidence-ledger validator, including provenance, query-scope and coverage checks (a single self-contained file since 2.1.5) |
 | `skill-expertise/review-and-update.md` | Conflict handling, updates, partial write-back, and acceptance scenarios |
 | `skill-expertise/test_validate_evidence.py` | Success, authorization, integrity, and portability tests |
 

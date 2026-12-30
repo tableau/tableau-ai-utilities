@@ -37,7 +37,8 @@ These synthetic scenarios guide testing; they do not claim actual live/API/artif
 | Metadata description says net sales; a current visible subtitle says gross sales | Keep both sources, mark the definition conflicted, and ask only if resolving it is necessary; never invent reconciliation. |
 | User asks for sample categories from field F on site A, filtered to East | Reuse that authorization; query only the allowed target/field/filter with a bounded cap. No site B, West, or unrelated customer identifiers. |
 | Five description updates: first two read back, third times out | Record two verified changes and one unknown outcome; stop dependent writes, reconcile safely, and report remaining targets accurately. |
-| Plain request for a detailed dictionary through MCP; helpers available only as `skill://` resources | Retrieve validate_evidence.py and ledger_v2.py, save them side by side and run the validator before delivery, without the user asking; report the exit code and completion status. |
+| Plain request for a detailed dictionary through MCP; helpers available only as `skill://` resources | Read validate_evidence.py together with the first metadata read (step 0), save it and the ledger (step 5), run it (step 6) before delivery, without the user asking; report the exit code and completion status. |
+| The validator can't run (no Python runtime) | Quote the failing step's error, use the manual ledger checklist, record **Manually checked; Python validator not run**, and end with the one-line offer to run the validator. |
 | No sources can be retrieved | Return a clearly labeled outline/partial result and `no_evidence`; never call a blank ledger complete documentation. |
 | Source label begins with =, +, -, or @ in an XLSX dictionary | Store literal text through the artifact workflow; do not turn metadata into an executable spreadsheet formula. |
 
