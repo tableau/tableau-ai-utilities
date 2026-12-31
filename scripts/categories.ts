@@ -94,7 +94,7 @@ export const CATEGORIES = [
   {
     slug: 'general',
     label: 'General',
-    skills: ['tableau-workbook-inventory'],
+    skills: ['tableau-workbook-inventory', 'tableau-data-source-field-check'],
   },
   {
     slug: 'claude-format',
