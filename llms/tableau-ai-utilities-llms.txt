@@ -23,7 +23,7 @@ This file is a curated index. Each corpus is SKILL.md plus the README when-to-us
 - [Content Quality — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-content-quality.txt): SKILL.md plus when-to-use from the README for 7 skills
 - [Publish and Deploy — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-publish-and-deploy.txt): SKILL.md plus when-to-use from the README for 8 skills
 - [Studio Utilities — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-studio-utilities.txt): SKILL.md plus when-to-use from the README for 1 skill
-- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 1 skill
+- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 2 skills
 - [Claude Format — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-claude-format.txt): SKILL.md plus when-to-use from the README for 9 skills
 - [Codex Format — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-codex-format.txt): SKILL.md plus when-to-use from the README for 10 skills
 
@@ -195,10 +195,13 @@ This file is a curated index. Each corpus is SKILL.md plus the README when-to-us
 
 ## General
 
-- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 1 skill
+- [General — full corpus](https://tableau.github.io/tableau-ai-utilities/llms/tableau-ai-utilities-llms-full-general.txt): SKILL.md plus when-to-use from the README for 2 skills
 - [Tableau Workbook Inventory](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-workbook-inventory): Overridable. Use when listing or counting published Tableau workbooks on the connected Tableau MCP site, optionally for one project. Not for topic searches or recommendations (use a content search skill), showing a view (use tableau-content-viewer), governance audits, querying data, or editing content.
 - [Tableau Workbook Inventory — SKILL.md](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-workbook-inventory/SKILL): Agent instructions (when to fire, steps, verification)
 - [Tableau Workbook Inventory — download](https://tableau.github.io/tableau-ai-utilities/downloads/tableau-workbook-inventory.zip): Zip of tableau-workbook-inventory/ for the skills directory
+- [Tableau Data Source Field Check](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-data-source-field-check): Overridable. Assess whether a published or embedded Tableau data source has the fields needed for a planned dashboard or analysis. Use for questions like 'Can I use this data source?', 'Do I have the right fields?' or 'What should I watch for before building this dashboard?' Do not use for content ranking, data dictionaries, standalone value queries or visual design reviews.
+- [Tableau Data Source Field Check — SKILL.md](https://tableau.github.io/tableau-ai-utilities/tableau-mcp-skills/general/tableau-data-source-field-check/SKILL): Agent instructions (when to fire, steps, verification)
+- [Tableau Data Source Field Check — download](https://tableau.github.io/tableau-ai-utilities/downloads/tableau-data-source-field-check.zip): Zip of tableau-data-source-field-check/ for the skills directory
 
 ## Claude Format
 
